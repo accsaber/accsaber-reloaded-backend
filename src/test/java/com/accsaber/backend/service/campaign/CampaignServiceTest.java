@@ -12,6 +12,7 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
@@ -54,6 +55,7 @@ import com.accsaber.backend.model.dto.request.campaign.CampaignFilter;
 import com.accsaber.backend.model.dto.request.campaign.CampaignTextRequest;
 import com.accsaber.backend.model.dto.request.campaign.CreateCampaignRequest;
 import com.accsaber.backend.model.dto.request.campaign.MoveCampaignElementsRequest;
+import com.accsaber.backend.model.dto.request.campaign.StyleCampaignElementsRequest;
 import com.accsaber.backend.model.dto.request.campaign.SetCampaignItemRequest;
 import com.accsaber.backend.model.dto.request.campaign.UpdateCampaignDifficultyRequest;
 import com.accsaber.backend.model.dto.request.campaign.UpdateCampaignRequest;
@@ -242,8 +244,8 @@ class CampaignServiceTest {
                                 transactionTemplate, access, mapper, requirements, graph);
                 barrierService = new CampaignBarrierService(campaignDifficultyRepository, barrierAffectedRepository,
                                 campaignEvaluationService, access, mapper, graph);
-                canvasService = new CampaignCanvasService(campaignDifficultyRepository, campaignTextRepository,
-                                richTextSanitizer, access);
+                canvasService = new CampaignCanvasService(campaignDifficultyRepository,
+                                campaignDifficultyPathRepository, campaignTextRepository, richTextSanitizer, access);
                 progressService = new CampaignProgressService(campaignRepository, campaignDifficultyRepository,
                                 campaignDifficultyPathRepository, barrierAffectedRepository, userCampaignRepository,
                                 userCampaignScoreRepository, scoreRepository, scoreModifierLinkRepository,
@@ -1698,6 +1700,37 @@ class CampaignServiceTest {
                                         .isInstanceOf(ValidationException.class)
                                         .hasMessageContaining("grid position");
                         verify(campaignDifficultyRepository, never()).saveAll(any());
+                }
+
+                @Test
+                void styleRejectsAnIdOutsideTheCampaign() {
+                        Set<UUID> ids = Set.of(UUID.randomUUID(), UUID.randomUUID());
+                        when(campaignRepository.findByIdAndActiveTrue(campaign.getId()))
+                                        .thenReturn(Optional.of(campaign));
+                        when(campaignDifficultyRepository.applyStyle(campaign.getId(), ids, null, null, 96))
+                                        .thenReturn(1);
+                        StyleCampaignElementsRequest request = new StyleCampaignElementsRequest(List.copyOf(ids), null,
+                                        new StyleCampaignElementsRequest.Style(null, null, 96, null));
+
+                        assertThatThrownBy(() -> canvasService.styleElements(
+                                        CampaignEditor.staff(999L), campaign.getId(), request))
+                                        .isInstanceOf(ResourceNotFoundException.class);
+                }
+
+                @Test
+                void styleRunsNoUpdateForFieldsLeftOut() {
+                        when(campaignRepository.findByIdAndActiveTrue(campaign.getId()))
+                                        .thenReturn(Optional.of(campaign));
+                        StyleCampaignElementsRequest request = new StyleCampaignElementsRequest(
+                                        List.of(UUID.randomUUID()),
+                                        List.of(new StyleCampaignElementsRequest.Connection(UUID.randomUUID(),
+                                                        UUID.randomUUID())),
+                                        new StyleCampaignElementsRequest.Style(null, null, null, null));
+
+                        canvasService.styleElements(CampaignEditor.staff(999L), campaign.getId(), request);
+
+                        verify(campaignDifficultyRepository, never()).applyStyle(any(), any(), any(), any(), any());
+                        verifyNoInteractions(campaignDifficultyPathRepository);
                 }
         }
 }

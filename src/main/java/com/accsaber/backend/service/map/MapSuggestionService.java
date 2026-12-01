@@ -84,6 +84,9 @@ public class MapSuggestionService {
         if (difficulty.getStatus() != MapDifficultyStatus.SUGGESTED) {
             throw new ValidationException("Only suggested difficulties can be added to the queue");
         }
+        if (difficulty.getCreatedBy() == null) {
+            difficulty.setCreatedBy(staffId);
+        }
         UpdateMapStatusRequest request = new UpdateMapStatusRequest();
         request.setStatus(MapDifficultyStatus.QUEUE);
         return mapService.updateStatus(difficultyId, request, staffId);

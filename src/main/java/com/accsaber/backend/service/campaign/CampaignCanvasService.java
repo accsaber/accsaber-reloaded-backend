@@ -15,10 +15,12 @@ import com.accsaber.backend.exception.ResourceNotFoundException;
 import com.accsaber.backend.exception.ValidationException;
 import com.accsaber.backend.model.dto.request.campaign.CampaignTextRequest;
 import com.accsaber.backend.model.dto.request.campaign.MoveCampaignElementsRequest;
+import com.accsaber.backend.model.dto.request.campaign.StyleCampaignElementsRequest;
 import com.accsaber.backend.model.dto.response.campaign.CampaignTextResponse;
 import com.accsaber.backend.model.entity.campaign.Campaign;
 import com.accsaber.backend.model.entity.campaign.CampaignDifficulty;
 import com.accsaber.backend.model.entity.campaign.CampaignText;
+import com.accsaber.backend.repository.campaign.CampaignDifficultyPathRepository;
 import com.accsaber.backend.repository.campaign.CampaignDifficultyRepository;
 import com.accsaber.backend.repository.campaign.CampaignTextRepository;
 import com.accsaber.backend.service.player.RichTextSanitizer;
@@ -34,6 +36,7 @@ public class CampaignCanvasService {
     private static final int MAX_TEXT_CONTENT_LENGTH = 4000;
 
     private final CampaignDifficultyRepository campaignDifficultyRepository;
+    private final CampaignDifficultyPathRepository campaignDifficultyPathRepository;
     private final CampaignTextRepository campaignTextRepository;
     private final RichTextSanitizer richTextSanitizer;
     private final CampaignAccess access;
@@ -139,6 +142,42 @@ public class CampaignCanvasService {
         assertNoGridClash(difficulties);
         campaignDifficultyRepository.saveAll(movedDifficulties);
         campaignTextRepository.saveAll(movedTexts);
+    }
+
+    @Transactional
+    public void styleElements(CampaignEditor editor, UUID campaignId, StyleCampaignElementsRequest request) {
+        CampaignAccess.ensureEditable(access.editableDraftCampaign(editor, campaignId));
+        StyleCampaignElementsRequest.Style style = request.style();
+        if (request.ids() != null) {
+            styleNodes(campaignId, Set.copyOf(request.ids()), style);
+        }
+        if (request.connections() != null && style.connectionColor() != null) {
+            colorConnections(campaignId, Set.copyOf(request.connections()), style.connectionColor());
+        }
+    }
+
+    private void styleNodes(UUID campaignId, Set<UUID> ids, StyleCampaignElementsRequest.Style style) {
+        if (ids.isEmpty() || style.borderColor() == null && style.borderShape() == null && style.size() == null) {
+            return;
+        }
+        int styled = campaignDifficultyRepository.applyStyle(campaignId, ids, style.borderColor(),
+                style.borderShape(), style.size());
+        if (styled != ids.size()) {
+            throw new ResourceNotFoundException("An id in this request is not a node or barrier of the campaign");
+        }
+    }
+
+    private void colorConnections(UUID campaignId, Set<StyleCampaignElementsRequest.Connection> connections,
+            String color) {
+        if (connections.isEmpty()) {
+            return;
+        }
+        UUID[] toIds = connections.stream().map(StyleCampaignElementsRequest.Connection::toId).toArray(UUID[]::new);
+        UUID[] fromIds = connections.stream().map(StyleCampaignElementsRequest.Connection::fromId)
+                .toArray(UUID[]::new);
+        if (campaignDifficultyPathRepository.colorConnections(campaignId, toIds, fromIds, color) < toIds.length) {
+            throw new ResourceNotFoundException("A connection in this request does not exist in the campaign");
+        }
     }
 
     private static void assertNoGridClash(List<CampaignDifficulty> difficulties) {

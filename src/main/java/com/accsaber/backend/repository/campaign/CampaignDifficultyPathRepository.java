@@ -27,4 +27,19 @@ public interface CampaignDifficultyPathRepository extends JpaRepository<Campaign
     @Modifying
     @Query("delete from CampaignDifficultyPath p where p.campaignDifficulty.id = :difficultyId or p.comesFromCampaignDifficulty.id = :difficultyId")
     int deleteAllTouching(@Param("difficultyId") UUID difficultyId);
+
+    @Modifying
+    @Query(value = """
+            UPDATE campaign_difficulty_paths p
+            SET color = :color
+            FROM unnest(CAST(:toIds AS uuid[]), CAST(:fromIds AS uuid[])) AS c(to_id, from_id)
+            JOIN campaign_difficulties cd ON cd.id = c.to_id
+            WHERE cd.campaign_id = :campaignId
+              AND cd.active = true
+              AND p.active = true
+              AND p.campaign_difficulty_id = c.to_id
+              AND p.comes_from_campaign_difficulty_id = c.from_id
+            """, nativeQuery = true)
+    int colorConnections(@Param("campaignId") UUID campaignId, @Param("toIds") UUID[] toIds,
+            @Param("fromIds") UUID[] fromIds, @Param("color") String color);
 }

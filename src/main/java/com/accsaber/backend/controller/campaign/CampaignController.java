@@ -34,6 +34,7 @@ import com.accsaber.backend.model.dto.request.campaign.CampaignTextRequest;
 import com.accsaber.backend.model.dto.request.campaign.CampaignVoteRequest;
 import com.accsaber.backend.model.dto.request.campaign.CreateCampaignRequest;
 import com.accsaber.backend.model.dto.request.campaign.MoveCampaignElementsRequest;
+import com.accsaber.backend.model.dto.request.campaign.StyleCampaignElementsRequest;
 import com.accsaber.backend.model.dto.request.campaign.SetCampaignItemRequest;
 import com.accsaber.backend.model.dto.request.campaign.UpdateCampaignBarrierRequest;
 import com.accsaber.backend.model.dto.request.campaign.UpdateCampaignDifficultyRequest;
@@ -515,6 +516,19 @@ public class CampaignController {
             Authentication authentication,
             @AuthenticationPrincipal PlayerUserDetails principal) {
         canvasService.moveElements(editorFor(authentication, principal), campaignId, request);
+        return ResponseEntity.noContent().build();
+    }
+
+    @Operation(summary = "Bulk style elements", description = "Sets border, size and connection color in one go. "
+            + "A field left out stays as it is.")
+    @PreAuthorize("isAuthenticated()")
+    @PatchMapping("/{campaignId}/styles")
+    public ResponseEntity<Void> styleElementsOnMyCampaign(
+            @PathVariable UUID campaignId,
+            @Valid @RequestBody StyleCampaignElementsRequest request,
+            Authentication authentication,
+            @AuthenticationPrincipal PlayerUserDetails principal) {
+        canvasService.styleElements(editorFor(authentication, principal), campaignId, request);
         return ResponseEntity.noContent().build();
     }
 

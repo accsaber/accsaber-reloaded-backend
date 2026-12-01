@@ -45,15 +45,6 @@ public class UpdateCampaignBarrierRequest {
     @Pattern(regexp = "^$|^#?[A-Za-z0-9]{1,32}$", message = "must be a hex or named color")
     private String checkpointColor;
 
-    @Pattern(regexp = "^$|^#?[A-Za-z0-9]{1,32}$", message = "must be a hex or named color")
-    private String borderColor;
-
-    @Pattern(regexp = "^$|^[A-Za-z0-9 _-]{1,32}$", message = "invalid style token")
-    private String borderShape;
-
-    @PositiveOrZero
-    private Integer size;
-
     @PositiveOrZero
     private Integer checkpointSize;
 

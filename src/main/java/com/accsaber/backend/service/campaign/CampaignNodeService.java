@@ -258,20 +258,11 @@ public class CampaignNodeService {
         if (request.getCheckpointColor() != null) {
             difficulty.setCheckpointColor(request.getCheckpointColor());
         }
-        if (request.getBorderColor() != null) {
-            difficulty.setBorderColor(request.getBorderColor());
-        }
-        if (request.getBorderShape() != null) {
-            difficulty.setBorderShape(request.getBorderShape());
-        }
         if (request.getNodeBorderUrl() != null) {
             difficulty.setNodeBorderUrl(request.getNodeBorderUrl().isBlank() ? null : request.getNodeBorderUrl());
         }
         if (request.getNodeBorderLayer() != null) {
             difficulty.setNodeBorderLayer(request.getNodeBorderLayer());
-        }
-        if (request.getSize() != null) {
-            difficulty.setSize(request.getSize());
         }
         if (request.getCheckpointSize() != null) {
             difficulty.setCheckpointSize(request.getCheckpointSize());

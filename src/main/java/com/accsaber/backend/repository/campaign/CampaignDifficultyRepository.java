@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -30,6 +31,18 @@ public interface CampaignDifficultyRepository extends JpaRepository<CampaignDiff
         long countByCampaign_IdAndBarrierTrueAndActiveTrue(UUID campaignId);
 
         Optional<CampaignDifficulty> findByIdAndActiveTrue(UUID id);
+
+        @Modifying
+        @Query("""
+                        UPDATE CampaignDifficulty cd
+                        SET cd.borderColor = COALESCE(CAST(:borderColor AS string), cd.borderColor),
+                            cd.borderShape = COALESCE(CAST(:borderShape AS string), cd.borderShape),
+                            cd.size = COALESCE(CAST(:size AS integer), cd.size)
+                        WHERE cd.campaign.id = :campaignId AND cd.active = true AND cd.id IN :ids
+                        """)
+        int applyStyle(@Param("campaignId") UUID campaignId, @Param("ids") Collection<UUID> ids,
+                        @Param("borderColor") String borderColor, @Param("borderShape") String borderShape,
+                        @Param("size") Integer size);
 
         @Query("""
                         SELECT cd FROM CampaignDifficulty cd

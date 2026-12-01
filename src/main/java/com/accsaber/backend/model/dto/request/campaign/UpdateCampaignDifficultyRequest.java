@@ -48,20 +48,11 @@ public class UpdateCampaignDifficultyRequest {
     @Pattern(regexp = "^$|^#?[A-Za-z0-9]{1,32}$", message = "must be a hex or named color")
     private String checkpointColor;
 
-    @Pattern(regexp = "^$|^#?[A-Za-z0-9]{1,32}$", message = "must be a hex or named color")
-    private String borderColor;
-
-    @Pattern(regexp = "^$|^[A-Za-z0-9 _-]{1,32}$", message = "invalid style token")
-    private String borderShape;
-
     @Size(max = 512)
     @Pattern(regexp = "^$|^https?://[^\\s\"'<>]+$", message = "must be a valid http(s) URL")
     private String nodeBorderUrl;
 
     private CampaignNodeBorderLayer nodeBorderLayer;
-
-    @PositiveOrZero
-    private Integer size;
 
     @PositiveOrZero
     private Integer checkpointSize;

@@ -113,4 +113,16 @@ class MapSuggestionServiceTest {
         assertThatThrownBy(() -> service.accept(id, UUID.randomUUID())).isInstanceOf(ValidationException.class);
         verifyNoInteractions(mapService);
     }
+
+    @Test
+    void queueingASuggestionCreditsTheStaffMember() {
+        UUID id = UUID.randomUUID();
+        UUID staffId = UUID.randomUUID();
+        MapDifficulty difficulty = MapDifficulty.builder().id(id).status(MapDifficultyStatus.SUGGESTED).build();
+        when(mapDifficultyRepository.findActiveForUpdate(id)).thenReturn(Optional.of(difficulty));
+
+        service.accept(id, staffId);
+
+        assertThat(difficulty.getCreatedBy()).isEqualTo(staffId);
+    }
 }

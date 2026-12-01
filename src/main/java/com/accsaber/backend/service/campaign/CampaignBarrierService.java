@@ -199,15 +199,6 @@ public class CampaignBarrierService {
         if (request.getCheckpointColor() != null) {
             barrier.setCheckpointColor(request.getCheckpointColor());
         }
-        if (request.getBorderColor() != null) {
-            barrier.setBorderColor(request.getBorderColor());
-        }
-        if (request.getBorderShape() != null) {
-            barrier.setBorderShape(request.getBorderShape());
-        }
-        if (request.getSize() != null) {
-            barrier.setSize(request.getSize());
-        }
         if (request.getCheckpointSize() != null) {
             barrier.setCheckpointSize(request.getCheckpointSize());
         }
