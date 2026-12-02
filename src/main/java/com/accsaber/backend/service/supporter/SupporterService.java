@@ -50,6 +50,7 @@ import lombok.extern.slf4j.Slf4j;
 public class SupporterService {
 
     private static final Duration BILLING_CYCLE = Duration.ofDays(30);
+    private static final Duration RENEWAL_GRACE = Duration.ofDays(5);
     private static final Duration ROLE_CORRELATION_WINDOW = Duration.ofMinutes(30);
 
     private final KofiEventRepository kofiEventRepository;
@@ -369,6 +370,11 @@ public class SupporterService {
     private void debitOne(SupporterAccount account) {
         int cost = account.getCurrentTier().getMonthlyCostCents();
         int balance = account.getBalanceCents();
+        if (balance < cost && withinRenewalGrace(account)) {
+            log.info("Supporter account {} balance {}c < tier cost {}c, waiting for a late renewal",
+                    account.getUserId(), balance, cost);
+            return;
+        }
         if (balance >= cost) {
             account.setBalanceCents(balance - cost);
             account.setLastDebitAt(Instant.now());
@@ -388,6 +394,10 @@ public class SupporterService {
             }
         }
         supporterAccountRepository.save(account);
+    }
+
+    private static boolean withinRenewalGrace(SupporterAccount account) {
+        return account.getLastDebitAt().plus(BILLING_CYCLE).plus(RENEWAL_GRACE).isAfter(Instant.now());
     }
 
     private void startTier(SupporterAccount account, SupporterTier tier, int availableCents) {
