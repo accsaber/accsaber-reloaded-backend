@@ -18,8 +18,10 @@ public record EventMissionTargets(
         Double thresholdAp,
         Integer streak,
         Instant rankedBefore,
+        Instant rankedAfter,
         Boolean curatedOnly,
         Boolean requirePass,
+        Boolean requirePb,
         Integer maxPerUser) {
 
     public Long playerIdAsLong() {

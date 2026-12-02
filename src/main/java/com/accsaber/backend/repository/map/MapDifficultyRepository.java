@@ -310,5 +310,6 @@ public interface MapDifficultyRepository extends JpaRepository<MapDifficulty, UU
 
         boolean existsByIdAndBatch_Id(UUID id, UUID batchId);
 
-        boolean existsByIdAndRankedAtBefore(UUID id, java.time.Instant rankedBefore);
+        boolean existsByIdAndRankedAtGreaterThanEqualAndRankedAtBefore(UUID id, java.time.Instant rankedAfter,
+                        java.time.Instant rankedBefore);
 }

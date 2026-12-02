@@ -32,7 +32,7 @@ class EventMissionTargetsTest {
     void roundTripsThroughJson() throws Exception {
         EventMissionTargets original = new EventMissionTargets(UUID.randomUUID(), null, "76561198000000001",
                 null, 5.0, null, 10, null, null, null,
-                Instant.parse("2023-01-01T00:00:00Z"), true, true, 5);
+                Instant.parse("2023-01-01T00:00:00Z"), null, true, true, null, 5);
 
         EventMissionTargets round = mapper.readValue(mapper.writeValueAsString(original),
                 EventMissionTargets.class);

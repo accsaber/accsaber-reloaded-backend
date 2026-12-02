@@ -366,6 +366,26 @@ class MissionProgressServiceTest {
                 }
 
                 @Test
+                void requirePbOnlyCountsPersonalBests() {
+                        UUID batchId = UUID.randomUUID();
+                        UserMission m = mission(MissionType.BATCH_PLAY_N);
+                        m.getTemplate().setEventTargets(new EventMissionTargets(null, null, null, null, null,
+                                        null, 2, null, null, null, null, null, null, null, true, null));
+                        m.setTargetCount(2);
+                        givenMissions(m);
+                        when(batchRepository.findFirstByStatusOrderByReleasedAtDesc(BatchStatus.RELEASED))
+                                        .thenReturn(Optional.of(releasedBatch(batchId)));
+                        when(mapDifficultyRepository.existsByIdAndBatch_Id(mapDifficultyId, batchId))
+                                        .thenReturn(true);
+
+                        service.onScoreSubmitted(new ScoreSubmittedEvent(score(false)));
+                        assertThat(m.getProgressCount()).isZero();
+
+                        service.onScoreSubmitted(new ScoreSubmittedEvent(score(true)));
+                        assertThat(m.getProgressCount()).isEqualTo(1);
+                }
+
+                @Test
                 void latestBatchIsResolvedOncePerScoreAcrossMissions() {
                         UUID batchId = UUID.randomUUID();
                         UserMission a = mission(MissionType.BATCH_PLAY_N);
@@ -409,7 +429,8 @@ class MissionProgressServiceTest {
                         m.setTargetCount(1);
                         m.setTargetRankedBefore(cutoff);
                         givenMissions(m);
-                        when(mapDifficultyRepository.existsByIdAndRankedAtBefore(mapDifficultyId, cutoff))
+                        when(mapDifficultyRepository.existsByIdAndRankedAtGreaterThanEqualAndRankedAtBefore(
+                                        mapDifficultyId, Instant.EPOCH, cutoff))
                                         .thenReturn(true);
 
                         service.onScoreSubmitted(new ScoreSubmittedEvent(score(true)));
@@ -425,7 +446,8 @@ class MissionProgressServiceTest {
                         m.setTargetCount(1);
                         m.setTargetRankedBefore(cutoff);
                         givenMissions(m);
-                        when(mapDifficultyRepository.existsByIdAndRankedAtBefore(mapDifficultyId, cutoff))
+                        when(mapDifficultyRepository.existsByIdAndRankedAtGreaterThanEqualAndRankedAtBefore(
+                                        mapDifficultyId, Instant.EPOCH, cutoff))
                                         .thenReturn(false);
 
                         service.onScoreSubmitted(new ScoreSubmittedEvent(score(true)));
@@ -443,7 +465,26 @@ class MissionProgressServiceTest {
                         service.onScoreSubmitted(new ScoreSubmittedEvent(score(false)));
 
                         assertThat(m.getProgressCount()).isZero();
-                        verify(mapDifficultyRepository, never()).existsByIdAndRankedAtBefore(any(), any());
+                        verify(mapDifficultyRepository, never())
+                                        .existsByIdAndRankedAtGreaterThanEqualAndRankedAtBefore(any(), any(), any());
+                }
+
+                @Test
+                void rankedAfterNarrowsTheWindow() {
+                        Instant from = Instant.parse("2026-01-01T00:00:00Z");
+                        Instant until = Instant.parse("2027-01-01T00:00:00Z");
+                        UserMission m = mission(MissionType.PB_RANKED_BEFORE_N);
+                        m.getTemplate().setEventTargets(new EventMissionTargets(null, null, null, null, null,
+                                        null, 1, null, null, null, until, from, null, null, null, null));
+                        m.setTargetCount(1);
+                        m.setTargetRankedBefore(until);
+                        givenMissions(m);
+                        when(mapDifficultyRepository.existsByIdAndRankedAtGreaterThanEqualAndRankedAtBefore(
+                                        mapDifficultyId, from, until)).thenReturn(true);
+
+                        service.onScoreSubmitted(new ScoreSubmittedEvent(score(true)));
+
+                        assertThat(m.getProgressCount()).isEqualTo(1);
                 }
         }
 
@@ -535,7 +576,7 @@ class MissionProgressServiceTest {
                 private UserMission passOnly(MissionType type) {
                         UserMission m = mission(type);
                         m.getTemplate().setEventTargets(new EventMissionTargets(null, null, null, null, null,
-                                        null, 20, null, null, null, null, null, true, null));
+                                        null, 20, null, null, null, null, null, null, true, null, null));
                         m.setTargetCount(20);
                         return m;
                 }
@@ -723,7 +764,7 @@ class MissionProgressServiceTest {
                         UserMission m = communityMission(MissionType.SCORES_N);
                         m.setTargetCount(500);
                         m.getTemplate().setEventTargets(new EventMissionTargets(null, null, null, null, null,
-                                        null, 500, null, null, null, null, null, null, 5));
+                                        null, 500, null, null, null, null, null, null, null, null, 5));
                         givenCommunity(m);
                         accepting(m, 1.0);
 

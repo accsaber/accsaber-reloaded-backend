@@ -104,7 +104,7 @@ class ClanMissionAssignmentServiceTest {
     }
 
     private EventMissionTargets counterTargets(int count) {
-        return new EventMissionTargets(null, null, null, null, null, null, count, null, null, null, null, null, null,
+        return new EventMissionTargets(null, null, null, null, null, null, count, null, null, null, null, null, null, null, null,
                 null);
     }
 

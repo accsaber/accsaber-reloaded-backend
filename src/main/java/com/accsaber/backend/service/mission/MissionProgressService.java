@@ -206,7 +206,13 @@ public class MissionProgressService {
 
     private boolean isCreditable(UserMission mission, ScoreResponse score) {
         EventMissionTargets targets = mission.getTemplate().getEventTargets();
-        if (targets == null || !Boolean.TRUE.equals(targets.requirePass())) {
+        if (targets == null) {
+            return true;
+        }
+        if (Boolean.TRUE.equals(targets.requirePb()) && !score.isActive()) {
+            return false;
+        }
+        if (!Boolean.TRUE.equals(targets.requirePass())) {
             return true;
         }
         return !score.isPartial() && !modifierCacheService.containsNoFail(score.getModifierIds());
@@ -258,10 +264,10 @@ public class MissionProgressService {
             return 0;
         if (!score.isActive() || mission.getTargetRankedBefore() == null)
             return 0;
-        if (!mapDifficultyRepository.existsByIdAndRankedAtBefore(score.getMapDifficultyId(),
-                mission.getTargetRankedBefore()))
-            return 0;
-        return 1;
+        EventMissionTargets targets = mission.getTemplate().getEventTargets();
+        Instant rankedAfter = targets != null && targets.rankedAfter() != null ? targets.rankedAfter() : Instant.EPOCH;
+        return mapDifficultyRepository.existsByIdAndRankedAtGreaterThanEqualAndRankedAtBefore(
+                score.getMapDifficultyId(), rankedAfter, mission.getTargetRankedBefore()) ? 1 : 0;
     }
 
     private final class EvalContext {
