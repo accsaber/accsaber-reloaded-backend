@@ -27,6 +27,7 @@ public class WebhookSender {
     private final WebhookDeliveryService deliveryService;
     private final WebhookClient client;
     private final WebhookSigner signer;
+    private final DiscordMessages discordMessages;
 
     public void sendDue() {
         for (WebhookDeliveryService.Claimed claimed : deliveryService.claimDue(BATCH)) {
@@ -66,9 +67,9 @@ public class WebhookSender {
                 "X-AccSaber-Signature", signer.sign(timestamp + "." + body));
     }
 
-    private static String body(WebhookFormat format, UUID id, String eventType, Instant createdAt, String data) {
+    private String body(WebhookFormat format, UUID id, String eventType, Instant createdAt, String data) {
         if (format == WebhookFormat.discord) {
-            return DiscordMessages.body(eventType, data);
+            return discordMessages.body(eventType, data);
         }
         return "{\"id\":\"" + id + "\",\"type\":\"" + eventType + "\",\"createdAt\":\"" + createdAt
                 + "\",\"data\":" + data + "}";

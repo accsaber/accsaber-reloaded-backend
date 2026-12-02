@@ -179,9 +179,16 @@ class WebhookDeliveryTest {
     @Nested
     class Discord {
 
+        private final DiscordMessages messages = new DiscordMessages(List.of("accsaber.com"));
+
+        private String body(String eventType, Object payload) throws Exception {
+            return messages.body(eventType, com.accsaber.backend.config.PlainDoubleJackson2Module.mapper()
+                    .writeValueAsString(payload));
+        }
+
         @Test
         void aChatLineNamesTheBridgedSenderAndCanNeverPingAnyone() {
-            String body = DiscordMessages.body("clan.chat.message",
+            String body = messages.body("clan.chat.message",
                     "{\"author\":{\"name\":\"Owner\"},\"senderName\":\"Steve\",\"content\":\"@everyone gg\"}");
 
             assertThat(body).contains("\"content\":\"**Steve**: @everyone gg\"")
@@ -189,13 +196,47 @@ class WebhookDeliveryTest {
         }
 
         @Test
-        void aScoreReadsAsOneLineAndAnUnknownShapeStillSendsSomething() {
-            assertThat(DiscordMessages.body("score.submitted",
-                    "{\"userName\":\"Tiku\",\"songName\":\"Reality Check\",\"difficulty\":\"EXPERT_PLUS\","
-                            + "\"accuracy\":0.9812,\"ap\":612.5}"))
-                    .contains("**Tiku** set 98.12% on **Reality Check** (EXPERT_PLUS) for 612.50 AP");
-            assertThat(DiscordMessages.body("ping", "{}")).contains("AccSaber webhook connected.");
-            assertThat(DiscordMessages.body("something.new", "not json")).contains("something.new");
+        void aScoreLinksThePlayerAndTheMapAndShowsItsNumbers() throws Exception {
+            UUID mapId = UUID.randomUUID();
+            String body = body("score.submitted", com.accsaber.backend.model.dto.response.score.ScoreResponse
+                    .builder().userId("7").userName("Ti_ku").mapId(mapId).songName("Reality Check")
+                    .difficulty(com.accsaber.backend.model.entity.map.Difficulty.EXPERT_PLUS).accuracy(0.9812)
+                    .ap(612.5).rank(3).misses(1).badCuts(1).mapAuthor("Mapper").cdnCoverUrl("https://cdn/c.png")
+                    .build());
+
+            assertThat(body).contains("[**Ti\\\\_ku**](https://accsaber.com/players/7) set **98.12%** on "
+                    + "[**Reality Check**](https://accsaber.com/maps/" + mapId + ") (Expert Plus)")
+                    .contains("{\"name\":\"AP\",\"value\":\"612.50\"")
+                    .contains("{\"name\":\"Rank\",\"value\":\"#3\"")
+                    .contains("{\"name\":\"Misses\",\"value\":\"2\"")
+                    .contains("\"thumbnail\":{\"url\":\"https://cdn/c.png\"}");
+        }
+
+        @Test
+        void aWarNamesBothLeadClansFromTheRealPayload() throws Exception {
+            var red = new com.accsaber.backend.model.dto.response.clan.PublicClanResponse(UUID.randomUUID(), "red",
+                    "Red", "RED", null, null, null, null, null, null);
+            var blue = new com.accsaber.backend.model.dto.response.clan.PublicClanResponse(UUID.randomUUID(), "blue",
+                    "Blue", "BLU", null, null, null, null, null, null);
+            UUID warId = UUID.randomUUID();
+            var war = new com.accsaber.backend.model.dto.response.clan.ClanWarResponse(warId, null, null, null,
+                    null, null, null,
+                    new com.accsaber.backend.model.dto.response.clan.ClanWarTeamResponse(red, 40, 40, List.of()),
+                    new com.accsaber.backend.model.dto.response.clan.ClanWarTeamResponse(blue, 55.5, 55.5,
+                            List.of()),
+                    null, null, Instant.ofEpochSecond(1800000000), null, null, null);
+
+            assertThat(body("clan.war.declared", war))
+                    .contains("[**Red**](https://accsaber.com/clans/red) declared [war](https://accsaber.com/clans/wars/"
+                            + warId + ") on [**Blue**](https://accsaber.com/clans/blue)")
+                    .contains("\"value\":\"40 vs 55.50\"")
+                    .contains("<t:1800000000:R>");
+        }
+
+        @Test
+        void anUnknownShapeStillSendsSomething() {
+            assertThat(messages.body("ping", "{}")).contains("AccSaber webhook connected.");
+            assertThat(messages.body("something.new", "not json")).contains("\"content\":\"something.new\"");
         }
     }
 
