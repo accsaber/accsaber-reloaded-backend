@@ -26,7 +26,8 @@ class PlaylistAssemblerTest {
                 .containsEntry("playlistTitle", "My Title")
                 .containsEntry("playlistAuthor", "AccSaber Reloaded")
                 .containsEntry("image", "data:image/png;base64,AAA")
-                .containsEntry("syncURL", "https://accsaber.test/sync");
+                .containsEntry("syncURL", "https://accsaber.test/sync")
+                .containsEntry("customData", Map.of("syncURL", "https://accsaber.test/sync"));
         assertThat(playlist).containsKey("songs");
     }
 

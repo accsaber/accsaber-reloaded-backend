@@ -37,6 +37,7 @@ public class PlaylistAssembler {
         playlist.put("playlistAuthor", AUTHOR);
         playlist.put("image", imageDataUri);
         playlist.put("syncURL", syncUrl);
+        playlist.put("customData", Map.of("syncURL", syncUrl));
         playlist.put("songs", buildSongs(difficulties));
         return playlist;
     }
