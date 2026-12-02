@@ -15,8 +15,8 @@ public class PublicApiCorsConfigurationSource implements CorsConfigurationSource
     private static final String VERSION_PREFIX = "/v1/";
 
     private final CorsConfiguration firstParty;
-    private final CorsConfiguration publicRead;
-    private final Set<String> publicReadPrefixes;
+    private final CorsConfiguration open;
+    private final Set<String> openPaths;
 
     @Override
     public CorsConfiguration getCorsConfiguration(HttpServletRequest request) {
@@ -27,11 +27,11 @@ public class PublicApiCorsConfigurationSource implements CorsConfigurationSource
         if (firstParty.checkOrigin(origin) != null) {
             return firstParty;
         }
-        return isPublicRead(request.getRequestURI()) ? publicRead : firstParty;
+        return isOpen(request.getRequestURI()) ? open : firstParty;
     }
 
-    private boolean isPublicRead(String path) {
-        return publicReadPrefixes.contains(resolvePrefix(path));
+    private boolean isOpen(String path) {
+        return openPaths.contains(path) || openPaths.contains(resolvePrefix(path));
     }
 
     private static String resolvePrefix(String path) {

@@ -91,7 +91,7 @@ public class FeedBroadcastService {
     @Async("taskExecutor")
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onChatMessage(ChatMessageEvent event) {
-        send("chat message", ChatBroadcast.of(event.channelId(), event.message()), event.sink());
+        send("chat message", ChatBroadcast.of(event.channelId(), event.message(), event.edited()), event.sink());
     }
 
     @Async("taskExecutor")

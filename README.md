@@ -26,7 +26,6 @@ POSTGRES_USER=accsaber
 POSTGRES_PASSWORD=your_password_here
 SPRING_PROFILES_ACTIVE=dev
 JWT_SECRET=your_jwt_secret_here
-SERVICE_API_KEY=your_api_key_here
 ```
 
 ```bash
@@ -94,7 +93,6 @@ src/main/resources/
 | `POSTGRES_USER`           | Yes      | Database username                          |
 | `POSTGRES_PASSWORD`       | Yes      | Database password                          |
 | `JWT_SECRET`              | Yes      | Base64 secret for signing JWT tokens       |
-| `SERVICE_API_KEY`         | Yes      | API key for authenticated score submission |
 | `SPRING_PROFILES_ACTIVE`  | No       | `dev` or `prod` (prod compose hardcodes this) |
 | `GRAFANA_ADMIN_PASSWORD`  | No       | Grafana admin password (default: `admin`)  |
 | `COMPOSE_PROFILES`        | No       | Set to `criteria` to include the local criteria checker sidecar |

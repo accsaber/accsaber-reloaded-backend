@@ -27,7 +27,7 @@ class JwtServiceTest {
 
     @BeforeEach
     void setUp() {
-        jwtService = new JwtService(TEST_SECRET, 3600L, 0L);
+        jwtService = new JwtService(TEST_SECRET, 3600L, 0L, 3600L);
     }
 
     @Test
@@ -67,7 +67,7 @@ class JwtServiceTest {
 
     @Test
     void verify_expiredToken_throwsJwtException() {
-        JwtService shortLivedService = new JwtService(TEST_SECRET, -1L, 0L);
+        JwtService shortLivedService = new JwtService(TEST_SECRET, -1L, 0L, 3600L);
 
         String token = shortLivedService.generateAccessToken(buildStaffUser(StaffRole.RANKING));
 

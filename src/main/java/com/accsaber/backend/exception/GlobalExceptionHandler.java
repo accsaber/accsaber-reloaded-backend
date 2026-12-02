@@ -38,6 +38,21 @@ public class GlobalExceptionHandler {
                 return respond(ex.getStatus(), ex.getErrorCode(), ex.getMessage(), request);
         }
 
+        @ExceptionHandler(ValidationException.class)
+        public ResponseEntity<ErrorResponse> handleFieldValidation(
+                        ValidationException ex, HttpServletRequest request) {
+                log.warn("AccSaber exception: {} - {}", ex.getErrorCode(), ex.getMessage());
+                ErrorResponse.ErrorResponseBuilder response = body(ex.getStatus(), ex.getErrorCode(),
+                                ex.getMessage(), request);
+                if (ex.getField() != null) {
+                        response.fieldErrors(List.of(ErrorResponse.FieldError.builder()
+                                        .field(ex.getField())
+                                        .message(ex.getDetail())
+                                        .build()));
+                }
+                return ResponseEntity.status(ex.getStatus()).body(response.build());
+        }
+
         @ExceptionHandler(MethodArgumentNotValidException.class)
         public ResponseEntity<ErrorResponse> handleValidationException(
                         MethodArgumentNotValidException ex, HttpServletRequest request) {

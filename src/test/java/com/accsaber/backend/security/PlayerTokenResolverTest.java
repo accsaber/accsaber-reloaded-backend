@@ -14,6 +14,8 @@ import org.springframework.http.HttpStatus;
 
 import com.accsaber.backend.model.entity.user.User;
 import com.accsaber.backend.repository.user.UserRepository;
+import com.accsaber.backend.model.entity.application.ApplicationScope;
+import com.accsaber.backend.service.application.ApplicationRevocations;
 import com.accsaber.backend.service.player.DuplicateUserService;
 import com.accsaber.backend.service.staff.JwtService;
 
@@ -29,12 +31,37 @@ class PlayerTokenResolverTest {
     @Mock
     private DuplicateUserService duplicateUserService;
 
+    @Mock
+    private ApplicationRevocations revocations;
+
     @InjectMocks
     private PlayerTokenResolver resolver;
 
     private void playerToken(long tokenUserId, long primaryUserId) {
-        when(jwtService.verify("tok")).thenReturn(new JwtService.VerifiedToken(JwtService.TYPE_PLAYER, Long.toString(tokenUserId), null));
+        when(jwtService.verify("tok")).thenReturn(new JwtService.VerifiedToken(JwtService.TYPE_PLAYER, Long.toString(tokenUserId), null, null, null));
         when(duplicateUserService.resolvePrimaryUserId(tokenUserId)).thenReturn(primaryUserId);
+    }
+
+    @Test
+    void anApplicationTokenOnlyOpensARoomItsScopeCoversAndStopsWhenRevoked() {
+        java.util.UUID application = java.util.UUID.randomUUID();
+        java.time.Instant issuedAt = java.time.Instant.now();
+        when(jwtService.verify("tok")).thenReturn(new JwtService.VerifiedToken(JwtService.TYPE_APPLICATION, "4",
+                "clans.chat.read", application.toString(), issuedAt));
+        when(jwtService.getApplicationAccessTokenTtl()).thenReturn(3600L);
+        when(duplicateUserService.resolvePrimaryUserId(4L)).thenReturn(4L);
+        when(userRepository.findByIdAndActiveTrue(4L))
+                .thenReturn(Optional.of(User.builder().id(4L).active(true).banned(false).build()));
+
+        PlayerTokenResolver.Resolution chat = resolver.resolve("tok", ApplicationScope.CLANS_CHAT_READ);
+
+        assertThat(chat.accepted()).isTrue();
+        assertThat(chat.live().getAsBoolean()).isTrue();
+        assertThat(resolver.resolve("tok").rejection()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(resolver.resolve("tok", ApplicationScope.NOTIFICATIONS_READ).rejection())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        when(revocations.isRevoked(application, 4L, issuedAt)).thenReturn(true);
+        assertThat(chat.live().getAsBoolean()).isFalse();
     }
 
     @Test
@@ -57,7 +84,7 @@ class PlayerTokenResolverTest {
 
     @Test
     void staffTokenIsUnauthorized() {
-        when(jwtService.verify("tok")).thenReturn(new JwtService.VerifiedToken(JwtService.TYPE_STAFF, "x", null));
+        when(jwtService.verify("tok")).thenReturn(new JwtService.VerifiedToken(JwtService.TYPE_STAFF, "x", null, null, null));
 
         assertThat(resolver.resolve("tok").rejection()).isEqualTo(HttpStatus.UNAUTHORIZED);
     }

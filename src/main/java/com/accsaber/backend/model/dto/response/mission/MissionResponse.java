@@ -3,15 +3,16 @@ package com.accsaber.backend.model.dto.response.mission;
 import java.time.Instant;
 import java.util.UUID;
 
+import com.accsaber.backend.model.dto.response.common.PlayerRef;
 import com.accsaber.backend.model.dto.response.item.ItemResponse;
 import com.accsaber.backend.model.dto.response.map.PublicMapDifficultyResponse;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
-import lombok.Builder;
 import lombok.Getter;
+import lombok.experimental.SuperBuilder;
 
 @Getter
-@Builder
+@SuperBuilder
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class MissionResponse {
 
@@ -29,10 +30,8 @@ public class MissionResponse {
     private UUID categoryId;
     private String categoryCode;
 
-    private UUID targetMapDifficultyId;
     private PublicMapDifficultyResponse targetMap;
-    private String targetPlayerId;
-    private String targetPlayerName;
+    private PlayerRef targetPlayer;
 
     private Double targetAcc;
     private Double targetAp;

@@ -22,7 +22,9 @@ import com.accsaber.backend.model.dto.response.player.UserRelationCounts;
 import com.accsaber.backend.model.dto.response.player.UserRelationResponse;
 import com.accsaber.backend.model.dto.response.score.ScoreResponse;
 import com.accsaber.backend.model.entity.user.UserRelationType;
+import com.accsaber.backend.model.entity.application.ApplicationScope;
 import com.accsaber.backend.security.PlayerUserDetails;
+import com.accsaber.backend.security.RequiresScope;
 import com.accsaber.backend.service.infra.CategoryService;
 import com.accsaber.backend.service.player.UserRelationService;
 import com.accsaber.backend.service.score.ScoreQueryService;
@@ -69,6 +71,7 @@ public class UserRelationController {
     }
 
     @Operation(summary = "Follow, rival or block", description = "One directional. They do not get you on their list.")
+    @RequiresScope(ApplicationScope.RELATIONS_WRITE)
     @PostMapping("/me/relations")
     public ResponseEntity<UserRelationResponse> createRelation(
             @Valid @RequestBody UserRelationRequest request,
@@ -79,6 +82,7 @@ public class UserRelationController {
     }
 
     @Operation(summary = "Remove a relation", description = "Takes the relation ID, not the player's ID.")
+    @RequiresScope(ApplicationScope.RELATIONS_WRITE)
     @DeleteMapping("/me/relations/{relationId}")
     public ResponseEntity<Void> deleteRelation(
             @PathVariable UUID relationId,

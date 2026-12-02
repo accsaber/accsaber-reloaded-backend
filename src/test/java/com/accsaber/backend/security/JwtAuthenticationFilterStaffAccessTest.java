@@ -74,7 +74,7 @@ class JwtAuthenticationFilterStaffAccessTest {
     }
 
     private void stubStaffToken(Optional<StaffUser> account) {
-        when(jwtService.verify(TOKEN)).thenReturn(new JwtService.VerifiedToken(JwtService.TYPE_STAFF, STAFF_ID.toString(), null));
+        when(jwtService.verify(TOKEN)).thenReturn(new JwtService.VerifiedToken(JwtService.TYPE_STAFF, STAFF_ID.toString(), null, null, null));
         when(staffUserRepository.findByIdAndActiveTrueAndStatus(STAFF_ID, StaffUserStatus.ACCEPTED))
                 .thenReturn(account);
     }

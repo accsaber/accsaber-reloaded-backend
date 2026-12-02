@@ -7,7 +7,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyFactory;
-import java.security.MessageDigest;
 import java.security.PrivateKey;
 import java.security.Signature;
 import java.security.spec.PKCS8EncodedKeySpec;
@@ -27,6 +26,7 @@ import com.accsaber.backend.model.entity.item.Item;
 import com.accsaber.backend.model.entity.item.UserItemLink;
 import com.accsaber.backend.repository.item.UserItemLinkRepository;
 import com.accsaber.backend.service.player.DuplicateUserService;
+import com.accsaber.backend.util.Tokens;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
@@ -103,7 +103,7 @@ public class ItemFileService {
         payload.put("user", userId);
         payload.put("link", linkId.toString());
         payload.put("issued", Instant.now().toString());
-        payload.put("sha256", HexFormat.of().formatHex(sha256(bundle)));
+        payload.put("sha256", HexFormat.of().formatHex(Tokens.sha256(bundle)));
         return payload.toString().getBytes(StandardCharsets.UTF_8);
     }
 
@@ -146,13 +146,5 @@ public class ItemFileService {
         key = KeyFactory.getInstance("Ed25519").generatePrivate(new PKCS8EncodedKeySpec(encoded));
         signingKey = key;
         return key;
-    }
-
-    private byte[] sha256(byte[] data) {
-        try {
-            return MessageDigest.getInstance("SHA-256").digest(data);
-        } catch (java.security.NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
     }
 }

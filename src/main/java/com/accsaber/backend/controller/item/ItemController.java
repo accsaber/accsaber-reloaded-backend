@@ -38,7 +38,9 @@ import com.accsaber.backend.model.dto.response.item.UserItemResponse;
 import com.accsaber.backend.model.dto.response.statistics.ItemHolderResponse;
 import com.accsaber.backend.model.entity.item.ItemRarity;
 import com.accsaber.backend.model.entity.item.ItemSource;
+import com.accsaber.backend.model.entity.application.ApplicationScope;
 import com.accsaber.backend.security.PlayerUserDetails;
+import com.accsaber.backend.security.RequiresScope;
 import com.accsaber.backend.service.item.ItemDisintegrationService;
 import com.accsaber.backend.service.item.ItemEquipService;
 import com.accsaber.backend.service.item.ItemFileService;
@@ -191,6 +193,7 @@ public class ItemController {
 
     @Operation(summary = "Equip an item", description = "The item type picks the slot. Whatever was there comes off "
             + "on its own.")
+    @RequiresScope(ApplicationScope.PROFILE_WRITE)
     @PostMapping("/users/me/items/equip")
     public ResponseEntity<Void> equip(
             @Valid @RequestBody EquipItemRequest request,
@@ -200,6 +203,7 @@ public class ItemController {
     }
 
     @Operation(summary = "Clear a slot", description = "Pass the type key. The item stays in your inventory.")
+    @RequiresScope(ApplicationScope.PROFILE_WRITE)
     @DeleteMapping("/users/me/items/equip/{typeKey}")
     public ResponseEntity<Void> unequip(
             @PathVariable String typeKey,

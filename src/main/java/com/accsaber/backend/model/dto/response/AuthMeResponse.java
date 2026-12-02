@@ -31,7 +31,7 @@ public class AuthMeResponse {
     @Value
     @Builder
     public static class StaffContext {
-        String staffId;
+        String id;
         String role;
         String status;
     }

@@ -19,8 +19,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.accsaber.backend.model.dto.request.chat.SendChatMessageRequest;
 import com.accsaber.backend.model.dto.response.chat.ChatMessageResponse;
+import com.accsaber.backend.model.entity.application.ApplicationScope;
 import com.accsaber.backend.security.PlayerUserDetails;
+import com.accsaber.backend.security.RequiresScope;
 import com.accsaber.backend.service.campaign.CampaignChatChannel;
+import com.accsaber.backend.service.chat.ChatPost;
 import com.accsaber.backend.service.chat.ChatService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -40,23 +43,25 @@ public class CampaignChatController {
     @Operation(summary = "Campaign chat", description = "Owner and collaborators only, newest last. Also "
             + "live over the campaign presence socket.")
     @PreAuthorize("isAuthenticated()")
+    @RequiresScope(ApplicationScope.CAMPAIGNS_CHAT_READ)
     @GetMapping("/{campaignId}/chat")
     public ResponseEntity<Page<ChatMessageResponse>> listMessages(
             @PathVariable UUID campaignId,
             @AuthenticationPrincipal PlayerUserDetails principal,
             @PageableDefault(size = 50, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
         return ResponseEntity.ok(
-                chatService.getMessages(campaignChatChannel, campaignId, principal.getUserId(), pageable));
+                chatService.getMessages(campaignChatChannel, campaignId, principal, pageable));
     }
 
     @Operation(summary = "Post to campaign chat", description = "Owner and collaborators only. Rate limited.")
     @PreAuthorize("isAuthenticated()")
+    @RequiresScope(ApplicationScope.CAMPAIGNS_CHAT_WRITE)
     @PostMapping("/{campaignId}/chat")
     public ResponseEntity<ChatMessageResponse> sendMessage(
             @PathVariable UUID campaignId,
             @Valid @RequestBody SendChatMessageRequest request,
             @AuthenticationPrincipal PlayerUserDetails principal) {
         return ResponseEntity.status(HttpStatus.CREATED).body(
-                chatService.sendMessage(campaignChatChannel, campaignId, principal.getUserId(), request.getContent()));
+                chatService.sendMessage(campaignChatChannel, campaignId, ChatPost.of(principal, request)));
     }
 }

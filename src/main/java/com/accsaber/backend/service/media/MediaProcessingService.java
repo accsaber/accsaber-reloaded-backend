@@ -89,6 +89,25 @@ public class MediaProcessingService {
                 format);
     }
 
+    public String storeRawFromUrl(String sourceUrl, String subdir, String fileName) {
+        Path temp = null;
+        try {
+            Path directory = baseDir(subdir);
+            Files.createDirectories(directory);
+            temp = Files.createTempFile("cdn-in-", ".bin");
+            downloadTo(sourceUrl, temp);
+            Path target = directory.resolve(fileName);
+            atomicMove(temp, target);
+            makeWorldReadable(target);
+            return cdn.getBaseUrl() + "/" + subdir + "/" + fileName;
+        } catch (IOException e) {
+            log.error("CDN store I/O failure for {}/{}", subdir, fileName, e);
+            throw new MediaProcessingException("Failed to store file");
+        } finally {
+            deleteQuietly(temp);
+        }
+    }
+
     public boolean fileExistsAndNonEmpty(String subdir, String key, MediaFormat format) {
         try {
             return Files.readAttributes(baseDir(subdir).resolve(key + format.extension),

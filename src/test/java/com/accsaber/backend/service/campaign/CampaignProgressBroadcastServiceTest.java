@@ -35,6 +35,8 @@ class CampaignProgressBroadcastServiceTest {
     private CampaignService campaignService;
     @Mock
     private UserRepository userRepository;
+    @Mock
+    private com.accsaber.backend.service.webhook.WebhookPublisher webhooks;
 
     @InjectMocks
     private CampaignProgressBroadcastService service;

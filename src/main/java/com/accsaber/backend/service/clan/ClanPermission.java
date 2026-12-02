@@ -13,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 public enum ClanPermission {
     READ_AUDIT(ClanRole.member),
     CHAT(ClanRole.member),
+    RELAY_CHAT(ClanRole.commander),
     INVITE(ClanRole.officer),
     SUBMIT_PICKS(ClanRole.officer),
     RESOLVE_REQUESTS(ClanRole.officer),

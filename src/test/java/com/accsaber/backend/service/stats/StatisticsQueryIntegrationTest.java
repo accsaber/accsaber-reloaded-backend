@@ -13,18 +13,12 @@ import java.util.function.Function;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
-import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageRequest;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
+import com.accsaber.backend.PostgresQueryTest;
 import com.accsaber.backend.exception.ValidationException;
 import com.accsaber.backend.model.dto.response.statistics.MissionCalibrationResponse;
 import com.accsaber.backend.model.dto.response.statistics.MissionShortfallResponse;
@@ -45,17 +39,9 @@ import com.accsaber.backend.model.entity.user.User;
 
 import jakarta.persistence.EntityManager;
 
-@Tag("integration")
-@Testcontainers
-@DataJpaTest
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({ StatsQueryRunner.class, MissionStatisticsService.class, MissionShortfallService.class,
         CampaignStatisticsService.class, EventStatisticsService.class })
-class StatisticsQueryIntegrationTest {
-
-    @Container
-    @ServiceConnection
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18-alpine");
+class StatisticsQueryIntegrationTest extends PostgresQueryTest {
 
     private static final MissionStatsFilter NO_FILTER = MissionStatsFilter.none();
     private static final CampaignStatsFilter NO_CAMPAIGN_FILTER = CampaignStatsFilter.none();

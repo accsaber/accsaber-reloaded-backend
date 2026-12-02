@@ -9,6 +9,7 @@ import com.accsaber.backend.model.dto.response.map.PublicMapDifficultyResponse;
 import com.accsaber.backend.model.dto.response.mission.EventResponse;
 import com.accsaber.backend.model.dto.response.mission.MissionContributorResponse;
 import com.accsaber.backend.model.dto.response.mission.MissionResponse;
+import com.accsaber.backend.model.dto.response.mission.PluginMissionResponse;
 import com.accsaber.backend.model.entity.Category;
 import com.accsaber.backend.model.entity.map.MapDifficulty;
 import com.accsaber.backend.model.entity.mission.Event;
@@ -37,7 +38,7 @@ public final class MissionMapper {
         MissionTemplate template = m.getTemplate();
         boolean community = m.isCommunity();
         Event event = community ? template.getEvent() : null;
-        return MissionResponse.builder()
+        return PluginMissionResponse.builder()
                 .id(m.getId())
                 .parentMissionId(m.getParentMission() != null ? m.getParentMission().getId() : null)
                 .perMember(isPerMemberParent(m) ? Boolean.TRUE : null)
@@ -56,6 +57,7 @@ public final class MissionMapper {
                 .targetMapDifficultyId(m.getTargetMapDifficulty() != null
                         ? m.getTargetMapDifficulty().getId() : null)
                 .targetMap(targetMap(m.getTargetMapDifficulty()))
+                .targetPlayer(m.getTargetPlayer() != null ? ClanRefCache.playerRef(m.getTargetPlayer()) : null)
                 .targetPlayerId(m.getTargetPlayer() != null
                         ? String.valueOf(m.getTargetPlayer().getId()) : null)
                 .targetPlayerName(m.getTargetPlayer() != null
@@ -93,7 +95,7 @@ public final class MissionMapper {
         Category category = ctx.category(targets);
         MapDifficulty mapDifficulty = ctx.mapDifficulty(targets);
         User player = ctx.player(targets);
-        return MissionResponse.builder()
+        return PluginMissionResponse.builder()
                 .id(t.getId())
                 .code(t.getCode())
                 .name(t.getName())
@@ -104,6 +106,7 @@ public final class MissionMapper {
                 .categoryCode(category != null ? category.getCode() : null)
                 .targetMapDifficultyId(mapDifficulty != null ? mapDifficulty.getId() : null)
                 .targetMap(targetMap(mapDifficulty))
+                .targetPlayer(player != null ? ClanRefCache.playerRef(player) : null)
                 .targetPlayerId(player != null ? String.valueOf(player.getId()) : null)
                 .targetPlayerName(player != null ? player.getName() : null)
                 .targetAcc(targets != null ? roundAcc(targets.acc()) : null)

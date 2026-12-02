@@ -51,6 +51,9 @@ class MapSuggestionServiceTest {
     @Mock
     private TransactionTemplate transactionTemplate;
 
+    @Mock
+    private org.springframework.context.ApplicationEventPublisher eventPublisher;
+
     @InjectMocks
     private MapSuggestionService service;
 
@@ -73,6 +76,7 @@ class MapSuggestionServiceTest {
 
         assertThat(difficulty.getImportedBy()).isEqualTo(PLAYER);
         verify(subscriptionService).subscribe(id, PLAYER);
+        verify(eventPublisher).publishEvent(new com.accsaber.backend.model.event.MapDifficultyStatusChangedEvent(difficulty));
     }
 
     @Test

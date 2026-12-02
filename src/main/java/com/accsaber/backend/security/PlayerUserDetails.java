@@ -27,16 +27,28 @@ public class PlayerUserDetails implements UserDetails {
 
     @Getter
     private final String tokenScope;
+    @Getter
+    private final UUID applicationId;
 
     public PlayerUserDetails(User user) {
         this(user, null, null, null);
     }
 
     public PlayerUserDetails(User user, UUID staffId, StaffRole staffRole, String tokenScope) {
+        this(user, staffId, staffRole, tokenScope, null);
+    }
+
+    private PlayerUserDetails(User user, UUID staffId, StaffRole staffRole, String tokenScope,
+            UUID applicationId) {
+        this.applicationId = applicationId;
         this.user = user;
         this.staffId = staffId;
         this.staffRole = staffRole;
         this.tokenScope = tokenScope;
+    }
+
+    public static PlayerUserDetails forApplication(User user, UUID applicationId) {
+        return new PlayerUserDetails(user, null, null, null, applicationId);
     }
 
     public User getUser() {

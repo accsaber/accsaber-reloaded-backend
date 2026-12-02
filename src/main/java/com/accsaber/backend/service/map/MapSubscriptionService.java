@@ -48,7 +48,7 @@ public class MapSubscriptionService {
     }
 
     public void commented(MapDifficulty difficulty, User author) {
-        notifyFollowers(difficulty, author.getId(), label -> "New comments on " + label);
+        notifyFollowers(difficulty, author == null ? null : author.getId(), label -> "New comments on " + label);
     }
 
     @EventListener

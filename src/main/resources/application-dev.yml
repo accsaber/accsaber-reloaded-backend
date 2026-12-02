@@ -29,3 +29,7 @@ management:
   endpoint:
     health:
       show-details: always
+
+accsaber:
+  webhooks:
+    allow-private-targets: true

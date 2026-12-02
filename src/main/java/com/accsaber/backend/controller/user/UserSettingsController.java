@@ -11,7 +11,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.accsaber.backend.model.entity.application.ApplicationScope;
 import com.accsaber.backend.security.PlayerUserDetails;
+import com.accsaber.backend.security.RequiresScope;
 import com.accsaber.backend.service.player.UserSettingsService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -27,6 +29,7 @@ public class UserSettingsController {
     private final UserSettingsService settingsService;
 
     @Operation(summary = "All your settings", description = "Unset keys come back as defaults.")
+    @RequiresScope(ApplicationScope.SETTINGS_READ)
     @GetMapping("/me/settings")
     public ResponseEntity<Map<String, Object>> getMyAllSettings(
             @AuthenticationPrincipal PlayerUserDetails principal) {
@@ -34,6 +37,7 @@ public class UserSettingsController {
     }
 
     @Operation(summary = "One settings group", description = "Defaults filled in.")
+    @RequiresScope(ApplicationScope.SETTINGS_READ)
     @GetMapping("/me/settings/{group}")
     public ResponseEntity<Map<String, Object>> getMyGroup(
             @PathVariable String group,

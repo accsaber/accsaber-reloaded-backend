@@ -12,7 +12,9 @@ import org.springframework.web.bind.annotation.RestController;
 import com.accsaber.backend.model.dto.response.mission.MissionResponse;
 import com.accsaber.backend.model.entity.mission.MissionPool;
 import com.accsaber.backend.model.entity.mission.UserMission;
+import com.accsaber.backend.model.entity.application.ApplicationScope;
 import com.accsaber.backend.security.PlayerUserDetails;
+import com.accsaber.backend.security.RequiresScope;
 import com.accsaber.backend.service.mission.MissionMapper;
 import com.accsaber.backend.service.mission.MissionQueryService;
 
@@ -31,6 +33,7 @@ public class MissionController {
     @Operation(summary = "Your missions", description = "Dailies reset at 4AM server time, weeklies on Monday. "
             + "completed=true gives finished ones, pool only filters the active list. Your clan skill missions "
             + "only show with pool=clan.")
+    @RequiresScope(ApplicationScope.MISSIONS_READ)
     @GetMapping
     public ResponseEntity<List<MissionResponse>> listMine(
             @AuthenticationPrincipal PlayerUserDetails principal,

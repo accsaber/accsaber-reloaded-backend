@@ -9,16 +9,10 @@ import static org.mockito.Mockito.verify;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
-import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
+import com.accsaber.backend.PostgresQueryTest;
 import com.accsaber.backend.exception.ConflictException;
 import com.accsaber.backend.model.entity.milestone.Milestone;
 import com.accsaber.backend.model.entity.milestone.MilestoneSet;
@@ -33,18 +27,10 @@ import com.accsaber.backend.service.item.ItemTransferService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
 
-@Tag("integration")
-@Testcontainers
-@DataJpaTest
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-class PlayerDataMergeQueryTest {
+class PlayerDataMergeQueryTest extends PostgresQueryTest {
 
     private static final Long PRIMARY = 76561190000000021L;
     private static final Long SECONDARY = 76561190000000022L;
-
-    @Container
-    @ServiceConnection
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18-alpine");
 
     @Autowired
     private EntityManager entityManager;
@@ -123,6 +109,25 @@ class PlayerDataMergeQueryTest {
     }
 
     @Test
+    void applicationsChangeOwnerAndGrantsMoveWithTheirSessions() {
+        UUID shared = application("Shared");
+        UUID onlySecondary = application("Only secondary");
+        grant(shared, PRIMARY, "[\"identify\"]");
+        grant(shared, SECONDARY, "[\"identify\", \"missions.read\"]");
+        grant(onlySecondary, SECONDARY, "[\"identify\"]");
+        session(shared, SECONDARY, "a");
+        session(onlySecondary, SECONDARY, "b");
+
+        merge();
+
+        assertThat(single("SELECT COUNT(*) FROM applications WHERE owner_id = ?1", PRIMARY)).isEqualTo(2L);
+        assertThat(single("SELECT jsonb_array_length(scopes) FROM application_grants WHERE user_id = ?1 "
+                + "AND application_id = ?2", PRIMARY, shared)).isEqualTo(2);
+        assertThat(single("SELECT COUNT(*) FROM application_grants WHERE user_id = ?1", SECONDARY)).isEqualTo(0L);
+        assertThat(single("SELECT COUNT(*) FROM application_sessions WHERE user_id = ?1", PRIMARY)).isEqualTo(2L);
+    }
+
+    @Test
     void reservedEssenceRefusesTheMerge() {
         run("UPDATE users SET reserved_essence = 5 WHERE id = ?1", SECONDARY);
 
@@ -155,6 +160,21 @@ class PlayerDataMergeQueryTest {
     private UUID campaign() {
         return (UUID) single("INSERT INTO campaigns (creator_id, name, slug) VALUES (?1, ?2, ?2) RETURNING id",
                 SECONDARY, "c" + UUID.randomUUID());
+    }
+
+    private UUID application(String name) {
+        return (UUID) single("INSERT INTO applications (owner_id, name) VALUES (?1, ?2) RETURNING id", SECONDARY,
+                name);
+    }
+
+    private void grant(UUID applicationId, Long userId, String scopes) {
+        run("INSERT INTO application_grants (application_id, user_id, scopes) VALUES (?1, ?2, CAST(?3 AS jsonb))",
+                applicationId, userId, scopes);
+    }
+
+    private void session(UUID applicationId, Long userId, String hash) {
+        run("INSERT INTO application_sessions (application_id, user_id, refresh_token_hash, "
+                + "refresh_token_expires_at) VALUES (?1, ?2, ?3, NOW())", applicationId, userId, hash);
     }
 
     private void userCampaign(Long userId, UUID campaignId, String status) {

@@ -87,8 +87,9 @@ class UserRelationServiceTest {
                     VIEWER, pageable));
 
             assertThat(response.isHidden()).isFalse();
-            assertThat(response.getTargetUserId()).isEqualTo(OLLIE);
-            assertThat(response.getTargetName()).isEqualTo("Ollie");
+            assertThat(response.getTarget().id()).isEqualTo(String.valueOf(OLLIE));
+            assertThat(response.getTarget().name()).isEqualTo("Ollie");
+            assertThat(((com.accsaber.backend.model.dto.response.player.PluginUserRelationResponse) response).getTargetName()).isEqualTo("Ollie");
         }
 
         @Test
@@ -99,12 +100,11 @@ class UserRelationServiceTest {
                     VIEWER, pageable));
 
             assertThat(response.isHidden()).isTrue();
-            assertThat(response.getTargetName()).isEqualTo("Hidden Follower");
-            assertThat(response.getTargetUserId()).isNull();
-            assertThat(response.getTargetAvatarUrl()).isNull();
-            assertThat(response.getTargetCdnAvatarUrl()).isNull();
-            assertThat(response.getTargetCountry()).isNull();
-            assertThat(response.getUserId()).isEqualTo(SONIQUE);
+            assertThat(response.getTarget()).isNull();
+            assertThat(response.getUser().id()).isEqualTo(String.valueOf(SONIQUE));
+            assertThat(((com.accsaber.backend.model.dto.response.player.PluginUserRelationResponse) response).getTargetName()).isEqualTo("Hidden Follower");
+            assertThat(((com.accsaber.backend.model.dto.response.player.PluginUserRelationResponse) response).getTargetUserId()).isNull();
+            assertThat(((com.accsaber.backend.model.dto.response.player.PluginUserRelationResponse) response).getUserId()).isEqualTo(SONIQUE);
         }
 
         @Test
@@ -119,7 +119,7 @@ class UserRelationServiceTest {
                     VIEWER, pageable));
 
             assertThat(response.isHidden()).isTrue();
-            assertThat(response.getTargetName()).isEqualTo("Hidden Rival");
+            assertThat(((com.accsaber.backend.model.dto.response.player.PluginUserRelationResponse) response).getTargetName()).isEqualTo("Hidden Rival");
         }
 
         @Test
@@ -128,7 +128,7 @@ class UserRelationServiceTest {
                     OLLIE, pageable));
 
             assertThat(response.isHidden()).isFalse();
-            assertThat(response.getTargetUserId()).isEqualTo(OLLIE);
+            assertThat(response.getTarget().id()).isEqualTo(String.valueOf(OLLIE));
         }
 
         @Test

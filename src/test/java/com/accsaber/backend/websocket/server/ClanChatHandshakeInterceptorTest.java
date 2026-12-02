@@ -20,6 +20,7 @@ import org.springframework.http.server.ServerHttpRequest;
 import org.springframework.http.server.ServerHttpResponse;
 
 import com.accsaber.backend.model.entity.clan.ClanMember;
+import com.accsaber.backend.model.entity.application.ApplicationScope;
 import com.accsaber.backend.model.entity.user.User;
 import com.accsaber.backend.repository.clan.ClanMemberRepository;
 import com.accsaber.backend.security.PlayerTokenResolver;
@@ -48,7 +49,7 @@ class ClanChatHandshakeInterceptorTest {
     }
 
     private void player(long userId) {
-        when(playerTokenResolver.resolve("tok"))
+        when(playerTokenResolver.resolve("tok", ApplicationScope.CLANS_CHAT_READ))
                 .thenReturn(new PlayerTokenResolver.Resolution(User.builder().id(userId).build(), null, null));
     }
 
@@ -74,9 +75,24 @@ class ClanChatHandshakeInterceptorTest {
     }
 
     @Test
+    void anApplicationOnlyJoinsForACommanderOrFounder() {
+        uri("clanId=" + CLAN + "&token=tok");
+        when(playerTokenResolver.resolve("tok", ApplicationScope.CLANS_CHAT_READ)).thenReturn(
+                new PlayerTokenResolver.Resolution(User.builder().id(5L).build(), null, null, () -> true));
+        when(memberRepository.findOpenByClanIdAndUserId(CLAN, 5L)).thenReturn(Optional.of(ClanMember.builder()
+                .role(com.accsaber.backend.model.entity.clan.ClanRole.officer).build()));
+
+        assertThat(interceptor.beforeHandshake(request, response, null, attributes)).isFalse();
+
+        when(memberRepository.findOpenByClanIdAndUserId(CLAN, 5L)).thenReturn(Optional.of(ClanMember.builder()
+                .role(com.accsaber.backend.model.entity.clan.ClanRole.commander).build()));
+        assertThat(interceptor.beforeHandshake(request, response, null, attributes)).isTrue();
+    }
+
+    @Test
     void aRejectedTokenPassesItsStatusOn() {
         uri("clanId=" + CLAN + "&token=tok");
-        when(playerTokenResolver.resolve("tok"))
+        when(playerTokenResolver.resolve("tok", ApplicationScope.CLANS_CHAT_READ))
                 .thenReturn(new PlayerTokenResolver.Resolution(null, HttpStatus.UNAUTHORIZED, "invalid"));
 
         assertThat(interceptor.beforeHandshake(request, response, null, attributes)).isFalse();

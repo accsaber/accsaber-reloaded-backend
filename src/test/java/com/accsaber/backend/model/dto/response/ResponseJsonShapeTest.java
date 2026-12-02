@@ -18,6 +18,9 @@ import com.accsaber.backend.model.dto.request.map.ComplexityRaterSpec;
 import com.accsaber.backend.model.dto.response.admin.ComplexityComparisonResponse;
 import com.accsaber.backend.config.PlainDoubleJackson2Module;
 import com.accsaber.backend.config.PlainDoubleJacksonConfig;
+import com.accsaber.backend.model.dto.response.application.AuthorizedApplicationResponse;
+import com.accsaber.backend.model.dto.response.application.TokenResponse;
+import com.accsaber.backend.model.entity.application.ApplicationScope;
 import com.accsaber.backend.model.dto.response.campaign.CampaignBarrierResponse;
 import com.accsaber.backend.model.dto.response.campaign.CampaignDetailResponse;
 import com.accsaber.backend.model.dto.response.campaign.CampaignDifficultyResponse;
@@ -104,6 +107,51 @@ class ResponseJsonShapeTest {
                 .withPropertyValues("spring.jackson.default-property-inclusion=non_null")
                 .run(ctx -> ref.set(ctx.getBean(JsonMapper.class)));
         mapper = ref.get();
+    }
+
+    @Test
+    void applicationTokensUseOAuthFieldNamesAndScopesTheirWireNames() {
+        JsonNode token = json(new TokenResponse("access", "Bearer", 3600, "refresh", "identify"));
+        assertThat(token.propertyNames()).containsExactlyInAnyOrder("access_token", "token_type", "expires_in",
+                "refresh_token", "scope");
+        assertThat(token.get("expires_in").isIntegralNumber()).isTrue();
+
+        JsonNode authorized = json(new AuthorizedApplicationResponse(null,
+                java.util.EnumSet.of(ApplicationScope.CLANS_CHAT_READ), Instant.EPOCH));
+        assertThat(authorized.get("scopes").get(0).asString()).isEqualTo("clans.chat.read");
+
+        JsonNode application = json(new com.accsaber.backend.model.dto.response.application.ApplicationResponse(
+                java.util.UUID.randomUUID(), "Bot", null, "https://cdn/application-icons/a.webp", null, true,
+                java.util.List.of(),
+                java.util.EnumSet.of(ApplicationScope.SUPPORTERS_MANAGE), false, Instant.EPOCH, "abuse",
+                Instant.EPOCH));
+        assertThat(application.get("scopes").get(0).asString()).isEqualTo("supporters.manage");
+        assertThat(application.get("iconUrl").asString()).endsWith("a.webp");
+        assertThat(application.get("suspensionReason").asString()).isEqualTo("abuse");
+        assertThat(application.has("suspendedAt")).isTrue();
+
+        JsonNode adminRow = json(new com.accsaber.backend.model.dto.response.application.AdminApplicationResponse(
+                null, 3, 2));
+        assertThat(adminRow.get("authorizedPlayers").asInt()).isEqualTo(3);
+        assertThat(adminRow.get("webhooks").asInt()).isEqualTo(2);
+
+        JsonNode webhook = json(new com.accsaber.backend.model.dto.response.webhook.WebhookResponse(
+                java.util.UUID.randomUUID(), "https://bot.example.com/hook",
+                com.accsaber.backend.model.entity.webhook.WebhookFormat.discord,
+                java.util.EnumSet.of(com.accsaber.backend.model.entity.webhook.WebhookEvent.CLAN_WAR_HIT),
+                new com.accsaber.backend.model.dto.response.webhook.WebhookTargetResponse(
+                        com.accsaber.backend.model.entity.webhook.WebhookTargetType.player, PLAYER, null, null,
+                        null),
+                null, true, 0,
+                List.of(com.accsaber.backend.model.dto.response.webhook.WebhookDeliveryState.delivered,
+                        com.accsaber.backend.model.dto.response.webhook.WebhookDeliveryState.failed),
+                Instant.EPOCH));
+        assertThat(webhook.get("events").get(0).asString()).isEqualTo("clan.war.hit");
+        assertThat(webhook.get("target").get("type").asString()).isEqualTo("player");
+        assertThat(webhook.get("target").get("player").has("id")).isTrue();
+        assertThat(webhook.has("targetId")).isFalse();
+        assertThat(webhook.get("recentDeliveries").get(1).asString()).isEqualTo("failed");
+        assertThat(webhook.get("format").asString()).isEqualTo("discord");
     }
 
     private static void assertSameJson(Object actual, Object legacy) {
@@ -242,17 +290,28 @@ class ResponseJsonShapeTest {
 
     @Test
     void aCommentOnlyCarriesTheRankingTeamFlagWhenItIsSet() {
-        JsonNode plain = json(new ChatMessageResponse(A, PLAYER, "hi", null, null, null, null, T1, null));
-        JsonNode staff = json(new ChatMessageResponse(A, PLAYER, "hi", null, null, null, null, T1, true));
+        JsonNode plain = json(new ChatMessageResponse(A, PLAYER, "hi", null, null, null, null, T1, null, null, null,
+                null, null));
+        JsonNode staff = json(new ChatMessageResponse(A, PLAYER, "hi", null, null, null, null, T1, true,
+                new com.accsaber.backend.model.dto.response.common.ApplicationRef(A, "Bridge", "https://cdn/application-icons/a.webp"), "Steve",
+                "https://cdn.discordapp.com/avatars/1/a.png",
+                List.of(new com.accsaber.backend.model.entity.chat.ChatAttachment("https://cdn/chat/x.webp", "x.png", 800, 600))));
 
         assertThat(plain.has("rankingTeam")).isFalse();
         assertThat(staff.get("rankingTeam").asBoolean()).isTrue();
+        assertThat(plain.has("application")).isFalse();
+        assertThat(staff.get("application").get("name").asString()).isEqualTo("Bridge");
+        assertThat(staff.get("application").get("iconUrl").asString()).endsWith("a.webp");
+        assertThat(staff.get("senderName").asString()).isEqualTo("Steve");
+        assertThat(staff.get("senderAvatarUrl").asString()).startsWith("https://cdn.discordapp.com/");
+        assertThat(staff.get("attachments").get(0).get("url").asString()).isEqualTo("https://cdn/chat/x.webp");
+        assertThat(staff.get("attachments").get(0).get("width").asInt()).isEqualTo(800);
     }
 
     @Test
     void theHubPageNestsItsCommentsInTheSamePageShapeTheCommentsRouteGives() {
         var comments = new PageImpl<>(
-                List.of(new ChatMessageResponse(A, PLAYER, "hi", null, null, null, null, T1, null)),
+                List.of(new ChatMessageResponse(A, PLAYER, "hi", null, null, null, null, T1, null, null, null, null, null)),
                 PageRequest.of(0, 50), 1);
         JsonNode hub = json(new MapHubResponse<>(PublicMapDifficultyResponse.builder().id(A).build(), null,
                 comments, null));
@@ -340,6 +399,40 @@ class ResponseJsonShapeTest {
         assertThat(frame.get("player").has("clan")).isFalse();
         assertThat(frame.get("player").has("membership")).isFalse();
         assertThat(frame.has("userId")).isFalse();
+    }
+
+    @Test
+    void aChatRelayNestsItsApplicationAndWhoEnabledIt() {
+        JsonNode relay = json(new com.accsaber.backend.model.dto.response.chat.ChatRelayResponse(A,
+                new com.accsaber.backend.model.dto.response.common.ApplicationRef(A, "Arbot", null), PLAYER,
+                new com.accsaber.backend.model.dto.response.clan.PublicClanResponse(A, "owls", "Owls", "OWL", null,
+                        null, null, null, null, List.of()),
+                null, "900", "Owls #chat", T1));
+
+        assertThat(relay.get("application").get("name").asString()).isEqualTo("Arbot");
+        assertThat(relay.get("enabledBy").has("id")).isTrue();
+        assertThat(relay.get("label").asString()).isEqualTo("Owls #chat");
+        assertThat(relay.get("clan").get("name").asString()).isEqualTo("Owls");
+        assertThat(relay.has("clanId")).isFalse();
+    }
+
+    @Test
+    void bridgeWebhookPayloadsNestTheCommentAndTheNotification() throws Exception {
+        ObjectMapper socketMapper = PlainDoubleJackson2Module.mapper();
+        var comment = new ChatMessageResponse(A, null, "hi", null, null, null, null, T1, null, null, "Steve",
+                null, List.of(new com.accsaber.backend.model.entity.chat.ChatAttachment("https://cdn/chat/k/map.zip", "map.zip", null, null)));
+        var relayed = new com.accsaber.backend.model.dto.response.webhook.DiscordNotificationResponse("111111",
+                com.accsaber.backend.model.dto.response.notification.NotificationResponse.builder().title("hi")
+                        .build());
+
+        var commentJson = socketMapper.readTree(socketMapper.writeValueAsString(
+                new com.accsaber.backend.model.dto.response.webhook.MapCommentResponse(null, comment)));
+        var relayedJson = socketMapper.readTree(socketMapper.writeValueAsString(relayed));
+
+        assertThat(commentJson.get("comment").get("senderName").asText()).isEqualTo("Steve");
+        assertThat(commentJson.get("comment").get("attachments").get(0).get("url").asText()).endsWith("map.zip");
+        assertThat(relayedJson.get("discordId").asText()).isEqualTo("111111");
+        assertThat(relayedJson.get("notification").get("title").asText()).isEqualTo("hi");
     }
 
     @Test
@@ -446,11 +539,14 @@ class ResponseJsonShapeTest {
     @Test
     void relationSendsUserIdsAsStrings() {
         var json = mapper.readTree(mapper.writeValueAsString(
-                UserRelationResponse.builder().userId(76561198000000001L).targetUserId(76561198000000002L).build()));
+                com.accsaber.backend.model.dto.response.player.PluginUserRelationResponse.builder().user(PLAYER)
+                        .target(PLAYER).userId(76561198000000001L).targetUserId(76561198000000002L).build()));
 
         assertThat(json.get("userId").isString()).isTrue();
         assertThat(json.get("userId").asString()).isEqualTo("76561198000000001");
         assertThat(json.get("targetUserId").asString()).isEqualTo("76561198000000002");
+        assertThat(json.get("user").has("id")).isTrue();
+        assertThat(json.get("target").has("name")).isTrue();
     }
 
     @Test

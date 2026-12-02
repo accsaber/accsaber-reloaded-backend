@@ -2,6 +2,7 @@ package com.accsaber.backend.service.staff;
 
 import java.time.Instant;
 import java.util.Date;
+import java.util.Set;
 import java.util.UUID;
 
 import javax.crypto.SecretKey;
@@ -9,6 +10,7 @@ import javax.crypto.SecretKey;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import com.accsaber.backend.model.entity.application.ApplicationScope;
 import com.accsaber.backend.model.entity.staff.StaffRole;
 import com.accsaber.backend.model.entity.staff.StaffUser;
 
@@ -26,6 +28,7 @@ public class JwtService {
 
     public static final String TYPE_STAFF = "staff";
     public static final String TYPE_PLAYER = "player";
+    public static final String TYPE_APPLICATION = "app";
 
     public static final String SCOPE_GAME = "game";
     public static final String SCOPE_WEB = "web";
@@ -34,10 +37,13 @@ public class JwtService {
     private final JwtParser parser;
     private final long accessTokenTtl;
     private final long playerAccessTokenTtl;
+    private final long applicationAccessTokenTtl;
 
     public JwtService(@Value("${accsaber.jwt.secret}") String secret,
             @Value("${accsaber.jwt.access-token-ttl}") long accessTokenTtl,
-            @Value("${accsaber.jwt.player-access-token-ttl}") long playerAccessTokenTtl) {
+            @Value("${accsaber.jwt.player-access-token-ttl}") long playerAccessTokenTtl,
+            @Value("${accsaber.jwt.application-access-token-ttl}") long applicationAccessTokenTtl) {
+        this.applicationAccessTokenTtl = applicationAccessTokenTtl;
         this.signingKey = Keys.hmacShaKeyFor(Decoders.BASE64.decode(secret));
         this.parser = Jwts.parser().verifyWith(signingKey).build();
         this.accessTokenTtl = accessTokenTtl;
@@ -84,15 +90,36 @@ public class JwtService {
         return builder.signWith(signingKey).compact();
     }
 
+    public String generateApplicationAccessToken(Long userId, UUID applicationId, Set<ApplicationScope> scopes) {
+        Instant now = Instant.now();
+        return Jwts.builder()
+                .subject(userId != null ? userId.toString() : null)
+                .claim("typ", TYPE_APPLICATION)
+                .claim("app", applicationId.toString())
+                .claim("scope", ApplicationScope.join(scopes))
+                .issuedAt(Date.from(now))
+                .expiration(Date.from(now.plusSeconds(applicationAccessTokenTtl)))
+                .signWith(signingKey)
+                .compact();
+    }
+
     public long getPlayerAccessTokenTtl() {
         return playerAccessTokenTtl;
+    }
+
+    public long getApplicationAccessTokenTtl() {
+        return applicationAccessTokenTtl;
     }
 
     public String generateRefreshToken() {
         return UUID.randomUUID().toString();
     }
 
-    public record VerifiedToken(String type, String subject, String scope) {
+    public record VerifiedToken(String type, String subject, String scope, String application, Instant issuedAt) {
+
+        public UUID applicationId() {
+            return UUID.fromString(application);
+        }
 
         public Long playerId() {
             return Long.parseLong(subject);
@@ -105,8 +132,10 @@ public class JwtService {
 
     public VerifiedToken verify(String token) {
         Claims claims = parseClaims(token);
+        Date issuedAt = claims.getIssuedAt();
         return new VerifiedToken(claims.get("typ", String.class), claims.getSubject(),
-                claims.get("scope", String.class));
+                claims.get("scope", String.class), claims.get("app", String.class),
+                issuedAt != null ? issuedAt.toInstant() : null);
     }
 
     private Claims parseClaims(String token) {

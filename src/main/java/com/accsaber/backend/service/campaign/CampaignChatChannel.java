@@ -7,10 +7,12 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Component;
 
+import com.accsaber.backend.exception.ForbiddenException;
 import com.accsaber.backend.exception.ValidationException;
 import com.accsaber.backend.model.dto.response.chat.ChatMessageResponse;
 import com.accsaber.backend.model.entity.chat.ChatMessage;
 import com.accsaber.backend.model.entity.user.User;
+import com.accsaber.backend.model.entity.webhook.WebhookEvent;
 import com.accsaber.backend.repository.campaign.CampaignRepository;
 import com.accsaber.backend.repository.chat.ChatMessageRepository;
 import com.accsaber.backend.service.chat.ChatChannel;
@@ -30,9 +32,22 @@ public class CampaignChatChannel implements ChatChannel {
     private final CampaignPresenceWebSocketHandler presenceHandler;
 
     @Override
+    public WebhookEvent webhookEvent() {
+        return WebhookEvent.CAMPAIGN_CHAT_MESSAGE;
+    }
+
+    @Override
     public void assertParticipant(UUID campaignId, Long userId) {
         if (!collaboratorService.isParticipant(campaignId, userId)) {
             throw new ValidationException("Only the campaign owner or a collaborator can use this chat");
+        }
+    }
+
+    @Override
+    public void assertRelayAllowed(UUID campaignId, Long userId) {
+        if (userId == null
+                || !userId.equals(campaignRepository.findCreatorIdByIdAndActiveTrue(campaignId).orElse(null))) {
+            throw new ForbiddenException("Only the campaign owner can connect this chat to the outside");
         }
     }
 

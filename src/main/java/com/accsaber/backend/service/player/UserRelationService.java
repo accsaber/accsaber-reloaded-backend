@@ -25,6 +25,7 @@ import com.accsaber.backend.exception.ResourceNotFoundException;
 import com.accsaber.backend.exception.UnauthorizedException;
 import com.accsaber.backend.exception.ValidationException;
 import com.accsaber.backend.model.dto.response.player.UserRelationCounts;
+import com.accsaber.backend.model.dto.response.player.PluginUserRelationResponse;
 import com.accsaber.backend.model.dto.response.player.UserRelationResponse;
 import com.accsaber.backend.model.entity.user.User;
 import com.accsaber.backend.model.entity.user.UserRelation;
@@ -298,8 +299,9 @@ public class UserRelationService {
     }
 
     private UserRelationResponse toHiddenResponse(UserRelation r) {
-        return UserRelationResponse.builder()
+        return PluginUserRelationResponse.builder()
                 .id(r.getId())
+                .user(ClanRefCache.playerRef(r.getTargetUser()))
                 .userId(r.getTargetUser().getId())
                 .targetName(r.getType() == UserRelationType.rival ? "Hidden Rival" : "Hidden Follower")
                 .type(r.getType())
@@ -309,8 +311,10 @@ public class UserRelationService {
     }
 
     private UserRelationResponse buildResponse(UserRelation r, User from, User other) {
-        return UserRelationResponse.builder()
+        return PluginUserRelationResponse.builder()
                 .id(r.getId())
+                .user(ClanRefCache.playerRef(from))
+                .target(ClanRefCache.playerRef(other))
                 .userId(from.getId())
                 .targetUserId(other.getId())
                 .targetName(other.getName())

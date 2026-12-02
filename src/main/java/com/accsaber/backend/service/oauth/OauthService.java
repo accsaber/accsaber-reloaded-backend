@@ -382,7 +382,7 @@ public class OauthService {
 
     private StaffContext toStaffContext(StaffUser staffUser) {
         return StaffContext.builder()
-                .staffId(staffUser.getId().toString())
+                .id(staffUser.getId().toString())
                 .role(staffUser.getRole().name())
                 .status(staffUser.getStatus().name())
                 .build();

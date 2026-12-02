@@ -89,6 +89,7 @@ public class OpenApiConfig {
                                 tag("Items and Market", "Items, crates, trades and the market."),
                                 tag("Playlists", "Paths are fixed. Standalone Beat Saber cannot sync a URL with a query string."),
                                 tag("Site Statistics", "Site wide boards and charts."),
+                                tag("Applications", "Third party applications, the OAuth token exchange and the access a player gave."),
                                 tag("Quest", "Quest mod releases and downloads."),
                                 tag("Platform", "Health, categories, curves, modifiers, news, link previews and the Ko-fi webhook."),
                                 tag("Ranking", "Queue, imports, votes, status changes, reweights and batches."),

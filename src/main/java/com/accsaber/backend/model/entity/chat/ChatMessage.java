@@ -1,10 +1,15 @@
 package com.accsaber.backend.model.entity.chat;
 
+import java.util.List;
 import java.time.Instant;
 import java.util.UUID;
 
 import org.hibernate.annotations.CreationTimestamp;
 
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+import com.accsaber.backend.model.entity.application.Application;
 import com.accsaber.backend.model.entity.campaign.Campaign;
 import com.accsaber.backend.model.entity.clan.Clan;
 import com.accsaber.backend.model.entity.clan.war.ClanWar;
@@ -56,6 +61,20 @@ public class ChatMessage {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id")
     private User user;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "application_id")
+    private Application application;
+
+    @Column(name = "sender_name", length = 32)
+    private String senderName;
+
+    @Column(name = "sender_avatar_url")
+    private String senderAvatarUrl;
+
+    @Column(columnDefinition = "jsonb")
+    @JdbcTypeCode(SqlTypes.JSON)
+    private List<ChatAttachment> attachments;
 
     private String content;
 

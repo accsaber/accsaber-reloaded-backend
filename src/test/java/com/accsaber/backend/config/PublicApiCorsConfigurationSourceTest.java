@@ -40,13 +40,13 @@ class PublicApiCorsConfigurationSourceTest {
     }
 
     @Test
-    void thirdPartyOriginGetsOpenReadOnlyConfigurationOnPublicPaths() {
+    void thirdPartyOriginGetsEveryMethodWithoutCredentialsOnOpenPaths() {
         CorsConfiguration config = resolve(THIRD_PARTY_ORIGIN, "/v1/curves/points");
 
         assertThat(config).isNotNull();
         assertThat(config.getAllowCredentials()).isFalse();
         assertThat(config.checkOrigin(THIRD_PARTY_ORIGIN)).isEqualTo("*");
-        assertThat(config.getAllowedMethods()).containsExactly("GET", "HEAD", "OPTIONS");
+        assertThat(config.getAllowedMethods()).contains("POST", "PATCH", "DELETE");
     }
 
     @Test
@@ -60,6 +60,12 @@ class PublicApiCorsConfigurationSourceTest {
 
         assertThat(config).isNotNull();
         assertThat(config.checkOrigin(THIRD_PARTY_ORIGIN)).isNull();
+    }
+
+    @Test
+    void thirdPartyOriginReachesTheTokenExchangeAndWhoAmI() {
+        assertThat(resolve(THIRD_PARTY_ORIGIN, "/v1/oauth/token").getAllowCredentials()).isFalse();
+        assertThat(resolve(THIRD_PARTY_ORIGIN, "/v1/auth/me").getAllowCredentials()).isFalse();
     }
 
     @Test

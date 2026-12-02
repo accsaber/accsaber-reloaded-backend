@@ -114,7 +114,9 @@ class MissionMapperTest {
 
         MissionResponse response = MissionMapper.from(mission);
 
-        assertThat(response.getTargetMapDifficultyId()).isEqualTo(difficulty.getId());
+        assertThat(response.getTargetMap().getId()).isEqualTo(difficulty.getId());
+        assertThat(((com.accsaber.backend.model.dto.response.mission.PluginMissionResponse) response)
+                .getTargetMapDifficultyId()).isEqualTo(difficulty.getId());
         assertThat(response.getTargetMap().getMapId()).isEqualTo(map.getId());
         assertThat(response.getTargetMap().getSongName()).isEqualTo("Ghost");
         assertThat(response.getTargetMap().getBeatsaverCode()).isEqualTo("1a2b");

@@ -55,6 +55,20 @@ class ClanChatWebSocketHandlerTest {
     }
 
     @Test
+    void anApplicationSocketIsClosedOnceItsTokenIsNoLongerGood() throws Exception {
+        connect(stays, "a", 1L);
+        connect(kicked, "b", 2L);
+        kicked.getAttributes().put(RoomWebSocketHandler.ATTR_LIVE, (java.util.function.BooleanSupplier) () -> false);
+        stays.getAttributes().put(RoomWebSocketHandler.ATTR_LIVE, (java.util.function.BooleanSupplier) () -> true);
+
+        handler.broadcast(CLAN, "{}");
+
+        verify(kicked).close(CloseStatus.POLICY_VIOLATION);
+        verify(kicked, never()).sendMessage(any());
+        verify(stays).sendMessage(new TextMessage("{}"));
+    }
+
+    @Test
     void anEmptyRoomNeverAsksWhoIsStillAMember() {
         handler.keepOnly(UUID.randomUUID(), () -> {
             throw new AssertionError("members were loaded for a room nobody is in");

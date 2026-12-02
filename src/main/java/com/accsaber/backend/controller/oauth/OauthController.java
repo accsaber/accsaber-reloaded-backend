@@ -30,7 +30,9 @@ import com.accsaber.backend.model.dto.request.RefreshTokenRequest;
 import com.accsaber.backend.model.dto.request.auth.IngameAuthRequest;
 import com.accsaber.backend.model.dto.response.AuthMeResponse;
 import com.accsaber.backend.model.dto.response.PlayerAuthResponse;
+import com.accsaber.backend.model.entity.application.ApplicationScope;
 import com.accsaber.backend.security.PlayerUserDetails;
+import com.accsaber.backend.security.RequiresScope;
 import com.accsaber.backend.service.oauth.OauthService;
 import com.accsaber.backend.service.oauth.OauthService.DiscordCallbackOutcome;
 import com.accsaber.backend.service.oauth.OauthStateService;
@@ -153,6 +155,7 @@ public class OauthController {
     }
 
     @Operation(summary = "Who am I", description = "Your player, linked providers and staff roles.")
+    @RequiresScope(ApplicationScope.IDENTIFY)
     @GetMapping("/me")
     public ResponseEntity<AuthMeResponse> me(@AuthenticationPrincipal PlayerUserDetails principal) {
         PlayerUserDetails player = PlayerUserDetails.require(principal);

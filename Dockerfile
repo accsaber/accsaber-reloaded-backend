@@ -10,7 +10,8 @@ RUN ./mvnw dependency:go-offline -B
 
 COPY src src
 
-RUN ./mvnw package -DskipTests
+ARG VERSION=0.0.0-SNAPSHOT
+RUN sed -i "s/0.0.0-SNAPSHOT/${VERSION}/" pom.xml && ./mvnw package -DskipTests
 RUN mkdir -p target/dependency && (cd target/dependency; jar -xf ../*.jar)
 
 FROM eclipse-temurin:25-jre-alpine

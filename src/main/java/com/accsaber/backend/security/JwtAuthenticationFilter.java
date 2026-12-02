@@ -2,17 +2,14 @@ package com.accsaber.backend.security;
 
 import java.io.IOException;
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
@@ -27,7 +24,6 @@ import com.accsaber.backend.repository.user.UserRepository;
 import com.accsaber.backend.service.player.DuplicateUserService;
 import com.accsaber.backend.service.staff.JwtService;
 
-import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -51,9 +47,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final StaffUserRepository staffUserRepository;
     private final UserRepository userRepository;
     private final DuplicateUserService duplicateUserService;
-
-    @Value("${accsaber.service.api-key}")
-    private String serviceApiKey;
+    private final ApplicationTokenAuthenticator applicationTokens;
 
     @Value("${accsaber.domains}")
     void setAccsaberDomains(List<String> domains) {
@@ -65,41 +59,33 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             HttpServletResponse response,
             FilterChain chain) throws ServletException, IOException {
 
-        String serviceToken = request.getHeader("X-Service-Token");
-        if (serviceToken != null && !serviceApiKey.isBlank() && MessageDigest.isEqual(
-                serviceToken.getBytes(StandardCharsets.UTF_8), serviceApiKey.getBytes(StandardCharsets.UTF_8))) {
-            SecurityContextHolder.getContext().setAuthentication(new ServiceAuthentication());
+        JwtService.VerifiedToken token = BearerTokens.resolve(request, jwtService);
+        if (token == null) {
             chain.doFilter(request, response);
             return;
         }
 
-        String authHeader = request.getHeader("Authorization");
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            chain.doFilter(request, response);
-            return;
-        }
-
-        JwtService.VerifiedToken token;
-        try {
-            token = jwtService.verify(authHeader.substring(7));
-        } catch (JwtException e) {
-            log.warn("Invalid JWT token: {}", e.getMessage());
-            chain.doFilter(request, response);
-            return;
-        }
-
-        UserDetails userDetails = loadUserDetails(token, playerRolesFor(
-                request.getHeader("X-AccSaber-Realm"),
-                request.getHeader("Origin"),
-                request.getHeader("Referer")));
-        if (userDetails != null) {
-            UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(userDetails, null,
-                    userDetails.getAuthorities());
-            auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-            SecurityContextHolder.getContext().setAuthentication(auth);
+        Authentication authentication = JwtService.TYPE_APPLICATION.equals(token.type())
+                ? applicationTokens.authenticate(token, request, response)
+                : authenticationOf(request, loadUserDetails(token, playerRolesFor(
+                        request.getHeader("X-AccSaber-Realm"),
+                        request.getHeader("Origin"),
+                        request.getHeader("Referer"))));
+        if (authentication != null) {
+            SecurityContextHolder.getContext().setAuthentication(authentication);
         }
 
         chain.doFilter(request, response);
+    }
+
+    private static Authentication authenticationOf(HttpServletRequest request, UserDetails userDetails) {
+        if (userDetails == null) {
+            return null;
+        }
+        UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(userDetails, null,
+                userDetails.getAuthorities());
+        auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+        return auth;
     }
 
     private UserDetails loadUserDetails(JwtService.VerifiedToken token, List<StaffRole> surfacedRoles) {
@@ -178,23 +164,5 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             }
         }
         return false;
-    }
-
-    static class ServiceAuthentication extends AbstractAuthenticationToken {
-
-        ServiceAuthentication() {
-            super(List.of(new SimpleGrantedAuthority("ROLE_SERVICE")));
-            setAuthenticated(true);
-        }
-
-        @Override
-        public Object getCredentials() {
-            return null;
-        }
-
-        @Override
-        public Object getPrincipal() {
-            return "service";
-        }
     }
 }

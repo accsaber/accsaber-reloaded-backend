@@ -33,7 +33,10 @@ import com.accsaber.backend.model.dto.response.map.MapHubResponse;
 import com.accsaber.backend.model.dto.response.map.PublicMapDifficultyResponse;
 import com.accsaber.backend.model.dto.response.map.VoteListResponse;
 import com.accsaber.backend.model.entity.map.Difficulty;
+import com.accsaber.backend.model.entity.application.ApplicationScope;
 import com.accsaber.backend.security.PlayerUserDetails;
+import com.accsaber.backend.security.RequiresScope;
+import com.accsaber.backend.service.chat.ChatPost;
 import com.accsaber.backend.service.chat.ChatService;
 import com.accsaber.backend.service.map.AutoCriteriaService;
 import com.accsaber.backend.service.map.MapChatChannel;
@@ -122,13 +125,14 @@ public class MapHubController {
     }
 
     @Operation(summary = "Comment on a difficulty", description = "Rate limited.")
+    @RequiresScope(ApplicationScope.MAPS_COMMENT)
     @PostMapping("/difficulties/{difficultyId}/comments")
     public ResponseEntity<ChatMessageResponse> comment(
             @PathVariable UUID difficultyId,
             @Valid @RequestBody SendChatMessageRequest request,
             @AuthenticationPrincipal PlayerUserDetails principal) {
         return ResponseEntity.status(HttpStatus.CREATED).body(chatService.sendMessage(mapChatChannel, difficultyId,
-                PlayerUserDetails.require(principal).getUserId(), request.getContent()));
+                ChatPost.of(principal, request)));
     }
 
     @Operation(summary = "Follow a difficulty", description = "Notifies on new comments, status changes "

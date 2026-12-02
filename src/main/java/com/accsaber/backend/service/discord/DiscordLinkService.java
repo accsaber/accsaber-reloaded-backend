@@ -1,5 +1,7 @@
 package com.accsaber.backend.service.discord;
 
+import java.util.Optional;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -73,6 +75,18 @@ public class DiscordLinkService {
         log.info("Updated Discord {} link from user {} to user {}", discordId, oldUserId, newUserId);
 
         return toResponse(connection);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<Long> findUserId(String discordId) {
+        return oauthConnectionRepository.findByProviderAndProviderUserIdAndActiveTrue(PROVIDER, discordId)
+                .map(connection -> connection.getUser().getId());
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<String> findDiscordId(Long userId) {
+        return oauthConnectionRepository.findByUserIdAndProviderAndActiveTrue(userId, PROVIDER)
+                .map(OauthConnection::getProviderUserId);
     }
 
     private OauthConnection requireLink(String discordId) {

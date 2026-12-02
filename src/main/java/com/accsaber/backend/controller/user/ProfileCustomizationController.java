@@ -12,7 +12,9 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.accsaber.backend.model.dto.request.user.ProfileUpdateRequest;
+import com.accsaber.backend.model.entity.application.ApplicationScope;
 import com.accsaber.backend.security.PlayerUserDetails;
+import com.accsaber.backend.security.RequiresScope;
 import com.accsaber.backend.service.player.ProfileCustomizationService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -29,6 +31,7 @@ public class ProfileCustomizationController {
 
     @Operation(summary = "Edit your profile", description = "Send only what changes. Setting a name turns off name "
             + "sync. sync.name turns it back on. Pinned scores get replaced as a set.")
+    @RequiresScope(ApplicationScope.PROFILE_WRITE)
     @PatchMapping("/profile")
     public ResponseEntity<Void> updateProfile(
             @RequestBody ProfileUpdateRequest request,
@@ -39,6 +42,7 @@ public class ProfileCustomizationController {
 
     @Operation(summary = "Upload your avatar", description = "Turns off avatar sync. sync.avatar turns it back on. "
             + "Use the returned URL.")
+    @RequiresScope(ApplicationScope.PROFILE_WRITE)
     @PostMapping(value = "/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<String> uploadAvatar(
             @RequestPart("file") MultipartFile file,

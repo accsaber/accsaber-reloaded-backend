@@ -2,6 +2,7 @@ package com.accsaber.backend.service.map;
 
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,6 +19,7 @@ import com.accsaber.backend.model.dto.response.map.MapDifficultyResponse;
 import com.accsaber.backend.model.dto.response.map.PublicMapDifficultyResponse;
 import com.accsaber.backend.model.entity.map.MapDifficulty;
 import com.accsaber.backend.model.entity.map.MapDifficultyStatus;
+import com.accsaber.backend.model.event.MapDifficultyStatusChangedEvent;
 import com.accsaber.backend.repository.map.MapDifficultyRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -34,6 +36,7 @@ public class MapSuggestionService {
     private final MapSubscriptionService subscriptionService;
     private final MapSuggestionRateLimitService rateLimitService;
     private final TransactionTemplate transactionTemplate;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public PublicMapDifficultyResponse suggest(Long playerId, SuggestMapRequest request) {
@@ -60,6 +63,7 @@ public class MapSuggestionService {
                 .orElseThrow(() -> new ResourceNotFoundException("MapDifficulty", difficultyId));
         difficulty.setImportedBy(playerId);
         mapDifficultyRepository.save(difficulty);
+        eventPublisher.publishEvent(new MapDifficultyStatusChangedEvent(difficulty));
         subscriptionService.subscribe(difficultyId, playerId);
         return mapService.getDifficultyResponsePublic(difficultyId);
     }

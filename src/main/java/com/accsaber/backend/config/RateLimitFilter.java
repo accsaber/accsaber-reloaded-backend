@@ -20,6 +20,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 import com.accsaber.backend.exception.TooManyRequestsException;
+import com.accsaber.backend.security.BearerTokens;
+import com.accsaber.backend.service.staff.JwtService;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 
@@ -36,6 +38,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
             "/v1/staff/auth/login", 10,
             "/v1/staff/auth/refresh", 30,
             "/v1/auth/refresh", 30,
+            "/v1/oauth/token", 30,
             "/v1/auth/ingame", 20);
 
     private static final int MAX_TRACKED_KEYS = 100_000;
@@ -48,12 +51,15 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private final Set<String> trustedIps;
     private final List<IpAddressMatcher> trustedProxies;
     private final HandlerExceptionResolver exceptionResolver;
+    private final JwtService jwtService;
 
     public RateLimitFilter(
+            JwtService jwtService,
             @Value("${accsaber.rate-limit.capacity:400}") int capacity,
             @Value("${accsaber.rate-limit.trusted-ips:}") String trustedIpsConfig,
             @Value("${accsaber.rate-limit.trusted-proxies:}") String trustedProxiesConfig,
             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver) {
+        this.jwtService = jwtService;
         this.capacity = capacity;
         this.exceptionResolver = exceptionResolver;
         this.trustedIps = splitList(trustedIpsConfig).collect(Collectors.toSet());
@@ -63,7 +69,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
             FilterChain filterChain) throws ServletException, IOException {
-        String key = resolveClientIp(request);
+        String key = bucketKey(request);
         AtomicInteger counter = counters.get(key, k -> new AtomicInteger(0));
         int count = counter.incrementAndGet();
 
@@ -105,6 +111,13 @@ public class RateLimitFilter extends OncePerRequestFilter {
     @Scheduled(fixedRateString = "${accsaber.rate-limit.window-seconds:60}000")
     public void resetCounters() {
         counters.invalidateAll();
+    }
+
+    String bucketKey(HttpServletRequest request) {
+        JwtService.VerifiedToken token = BearerTokens.resolve(request, jwtService);
+        boolean applicationOnly = token != null && JwtService.TYPE_APPLICATION.equals(token.type())
+                && token.subject() == null;
+        return applicationOnly ? "app:" + token.application() : resolveClientIp(request);
     }
 
     String resolveClientIp(HttpServletRequest request) {

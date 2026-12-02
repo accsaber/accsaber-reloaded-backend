@@ -18,10 +18,12 @@ import com.accsaber.backend.model.dto.response.clan.PublicClanResponse;
 import com.accsaber.backend.model.entity.chat.ChatMessage;
 import com.accsaber.backend.model.entity.clan.Clan;
 import com.accsaber.backend.model.entity.user.User;
+import com.accsaber.backend.model.entity.webhook.WebhookEvent;
 import com.accsaber.backend.model.event.ClanMembershipChangedEvent;
 import com.accsaber.backend.repository.chat.ChatMessageRepository;
 import com.accsaber.backend.repository.clan.ClanMemberRepository;
 import com.accsaber.backend.repository.clan.ClanRepository;
+import com.accsaber.backend.security.PlayerUserDetails;
 import com.accsaber.backend.service.chat.ChatChannel;
 import com.accsaber.backend.service.chat.ChatService;
 import com.accsaber.backend.websocket.server.ClanChatWebSocketHandler;
@@ -53,20 +55,31 @@ public class ClanChatChannel implements ChatChannel {
                 .build());
     }
 
-    public ChatUnreadResponse unread(UUID clanId, Long playerId, Instant since, Boolean events) {
-        Long userId = chatService.requireParticipant(this, clanId, playerId);
+    public ChatUnreadResponse unread(UUID clanId, PlayerUserDetails principal, Instant since, Boolean events) {
+        Long userId = chatService.requireParticipant(this, clanId, principal);
         return new ChatUnreadResponse(chatRepository.countClanUnread(clanId, userId, since, events, UNREAD_CAP),
                 chatRepository.findLatestClanMessageAt(clanId, events));
     }
 
-    public Page<ChatMessageResponse> messages(UUID clanId, Long playerId, Boolean events, Pageable pageable) {
-        chatService.requireParticipant(this, clanId, playerId);
+    public Page<ChatMessageResponse> messages(UUID clanId, PlayerUserDetails principal, Boolean events,
+            Pageable pageable) {
+        chatService.requireParticipant(this, clanId, principal);
         return chatService.responses(this, page(clanId, events, pageable));
+    }
+
+    @Override
+    public WebhookEvent webhookEvent() {
+        return WebhookEvent.CLAN_CHAT_MESSAGE;
     }
 
     @Override
     public void assertParticipant(UUID clanId, Long userId) {
         accessService.require(clanId, userId, ClanPermission.CHAT);
+    }
+
+    @Override
+    public void assertRelayAllowed(UUID clanId, Long userId) {
+        accessService.require(clanId, userId, ClanPermission.RELAY_CHAT);
     }
 
     @Override

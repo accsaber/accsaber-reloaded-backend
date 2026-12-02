@@ -3,6 +3,7 @@ package com.accsaber.backend.service.map;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -14,6 +15,7 @@ import org.springframework.stereotype.Component;
 import com.accsaber.backend.model.dto.response.chat.ChatMessageResponse;
 import com.accsaber.backend.model.entity.chat.ChatMessage;
 import com.accsaber.backend.model.entity.user.User;
+import com.accsaber.backend.model.entity.webhook.WebhookEvent;
 import com.accsaber.backend.repository.chat.ChatMessageRepository;
 import com.accsaber.backend.repository.map.MapDifficultyRepository;
 import com.accsaber.backend.repository.staff.StaffUserRepository;
@@ -54,10 +56,18 @@ public class MapChatChannel implements ChatChannel {
 
     @Override
     public List<ChatMessageResponse> toResponses(List<ChatMessage> messages) {
-        Set<Long> authors = messages.stream().map(message -> message.getUser().getId()).collect(Collectors.toSet());
+        Set<Long> authors = messages.stream().map(ChatMessage::getUser).filter(Objects::nonNull).map(User::getId)
+                .collect(Collectors.toSet());
         Set<Long> rankingTeam = authors.isEmpty() ? Set.of() : staffUserRepository.findRankingTeamUserIds(authors);
         return messages.stream().map(message -> ChatChannel.toResponse(message, null,
-                rankingTeam.contains(message.getUser().getId()) ? Boolean.TRUE : null)).toList();
+                message.getUser() != null && rankingTeam.contains(message.getUser().getId()) ? Boolean.TRUE
+                        : null))
+                .toList();
+    }
+
+    @Override
+    public WebhookEvent webhookEvent() {
+        return WebhookEvent.MAP_COMMENT_CREATED;
     }
 
     @Override

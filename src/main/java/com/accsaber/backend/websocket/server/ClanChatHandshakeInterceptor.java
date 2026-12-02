@@ -10,8 +10,10 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.socket.WebSocketHandler;
 
+import com.accsaber.backend.model.entity.application.ApplicationScope;
 import com.accsaber.backend.repository.clan.ClanMemberRepository;
 import com.accsaber.backend.security.PlayerTokenResolver;
+import com.accsaber.backend.service.clan.ClanPermission;
 import com.accsaber.backend.util.Slugs;
 
 @Component
@@ -36,12 +38,16 @@ public class ClanChatHandshakeInterceptor extends PlayerHandshakeInterceptor {
             response.setStatusCode(HttpStatus.BAD_REQUEST);
             return false;
         }
-        PlayerTokenResolver.Resolution resolution = authenticate(params, response);
+        PlayerTokenResolver.Resolution resolution = authenticate(params, response, attributes,
+                ApplicationScope.CLANS_CHAT_READ);
         if (!resolution.accepted()) {
             return false;
         }
         Long userId = resolution.user().getId();
-        if (memberRepository.findOpenByClanIdAndUserId(clanId, userId).isEmpty()) {
+        boolean application = resolution.live() != null;
+        if (memberRepository.findOpenByClanIdAndUserId(clanId, userId)
+                .filter(member -> !application || member.getRole().isAtLeast(ClanPermission.RELAY_CHAT.getMinimum()))
+                .isEmpty()) {
             response.setStatusCode(HttpStatus.FORBIDDEN);
             return false;
         }

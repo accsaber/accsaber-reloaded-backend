@@ -22,7 +22,10 @@ import org.springframework.web.bind.annotation.RestController;
 import com.accsaber.backend.model.dto.request.chat.SendChatMessageRequest;
 import com.accsaber.backend.model.dto.response.chat.ChatMessageResponse;
 import com.accsaber.backend.model.dto.response.chat.ChatUnreadResponse;
+import com.accsaber.backend.model.entity.application.ApplicationScope;
 import com.accsaber.backend.security.PlayerUserDetails;
+import com.accsaber.backend.security.RequiresScope;
+import com.accsaber.backend.service.chat.ChatPost;
 import com.accsaber.backend.service.chat.ChatService;
 import com.accsaber.backend.service.clan.ClanChatChannel;
 
@@ -45,13 +48,14 @@ public class ClanChatController {
                     + "member_joined instead. events=false keeps only messages, events=true only clan events, "
                     + "leave it out for both. Live feed at /ws/clans/chat?clanId=...&token=...")
     @PreAuthorize("isAuthenticated()")
+    @RequiresScope(ApplicationScope.CLANS_CHAT_READ)
     @GetMapping("/{clanId}/chat")
     public ResponseEntity<Page<ChatMessageResponse>> messages(
             @AuthenticationPrincipal PlayerUserDetails principal,
             @PathVariable UUID clanId,
             @RequestParam(required = false) Boolean events,
             @PageableDefault(size = 50, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
-        return ResponseEntity.ok(clanChatChannel.messages(clanId, principal.getUserId(), events, pageable));
+        return ResponseEntity.ok(clanChatChannel.messages(clanId, principal, events, pageable));
     }
 
     @Operation(summary = "Unread clan chat count",
@@ -59,23 +63,25 @@ public class ClanChatController {
                     + "message time. events filters both the same way as reading the chat. "
                     + "Cheap enough to poll instead of reading the chat.")
     @PreAuthorize("isAuthenticated()")
+    @RequiresScope(ApplicationScope.CLANS_CHAT_READ)
     @GetMapping("/{clanId}/chat/unread")
     public ResponseEntity<ChatUnreadResponse> unread(
             @AuthenticationPrincipal PlayerUserDetails principal,
             @PathVariable UUID clanId,
             @RequestParam Instant since,
             @RequestParam(required = false) Boolean events) {
-        return ResponseEntity.ok(clanChatChannel.unread(clanId, principal.getUserId(), since, events));
+        return ResponseEntity.ok(clanChatChannel.unread(clanId, principal, since, events));
     }
 
     @Operation(summary = "Post in clan chat", description = "Members only. Chat rate limit applies.")
     @PreAuthorize("isAuthenticated()")
+    @RequiresScope(ApplicationScope.CLANS_CHAT_WRITE)
     @PostMapping("/{clanId}/chat")
     public ResponseEntity<ChatMessageResponse> send(
             @AuthenticationPrincipal PlayerUserDetails principal,
             @PathVariable UUID clanId,
             @Valid @RequestBody SendChatMessageRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(
-                chatService.sendMessage(clanChatChannel, clanId, principal.getUserId(), request.getContent()));
+                chatService.sendMessage(clanChatChannel, clanId, ChatPost.of(principal, request)));
     }
 }

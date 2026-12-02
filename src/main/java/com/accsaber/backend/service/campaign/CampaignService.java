@@ -12,6 +12,7 @@ import java.util.stream.Collectors;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -204,6 +205,15 @@ public class CampaignService {
             throw new ResourceNotFoundException("Campaign", slug);
         }
         return mapper.toDetailResponse(campaign, viewerVoteFor(campaign.getId(), viewerId));
+    }
+
+    public Map<UUID, CampaignResponse> findSummaries(Collection<UUID> campaignIds) {
+        if (campaignIds.isEmpty()) {
+            return Map.of();
+        }
+        return mapper.toResponsePage(new PageImpl<>(campaignRepository.findByIdInAndActiveTrue(campaignIds)), null)
+                .stream()
+                .collect(Collectors.toMap(CampaignResponse::getId, campaign -> campaign));
     }
 
     public CampaignResponse getCampaignSummary(UUID campaignId) {

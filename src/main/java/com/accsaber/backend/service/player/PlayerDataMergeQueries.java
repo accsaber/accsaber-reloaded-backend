@@ -44,7 +44,34 @@ final class PlayerDataMergeQueries {
             UPDATE supporter_accounts s SET user_id = :primary
             WHERE s.user_id = :secondary AND NOT EXISTS (SELECT 1 FROM supporter_accounts p WHERE p.user_id = :primary)
             """,
-            "UPDATE kofi_events SET claimed_user_id = :primary WHERE claimed_user_id = :secondary");
+            "UPDATE kofi_events SET claimed_user_id = :primary WHERE claimed_user_id = :secondary",
+            "UPDATE applications SET owner_id = :primary WHERE owner_id = :secondary",
+            "UPDATE chat_relays SET enabled_by = :primary WHERE enabled_by = :secondary",
+            """
+            UPDATE application_grants p
+            SET scopes = (SELECT jsonb_agg(DISTINCT scope) FROM jsonb_array_elements(p.scopes || s.scopes) AS scope)
+            FROM application_grants s
+            WHERE p.user_id = :primary AND s.user_id = :secondary AND p.application_id = s.application_id
+            """,
+            """
+            UPDATE application_sessions s SET user_id = :primary
+            WHERE s.user_id = :secondary AND EXISTS (
+                SELECT 1 FROM application_grants p WHERE p.user_id = :primary AND p.application_id = s.application_id)
+            """,
+            """
+            UPDATE webhook_subscriptions w SET user_id = :primary
+            WHERE w.user_id = :secondary AND EXISTS (
+                SELECT 1 FROM application_grants p WHERE p.user_id = :primary AND p.application_id = w.application_id)
+            """,
+            """
+            UPDATE webhook_subscriptions SET target_id = CAST(:primary AS text)
+            WHERE target_type = 'player' AND target_id = CAST(:secondary AS text)
+            """,
+            moveRows("application_grants", "application_id"),
+            """
+            DELETE FROM application_grants s USING application_grants p
+            WHERE s.user_id = :secondary AND p.user_id = :primary AND p.application_id = s.application_id
+            """);
 
     private PlayerDataMergeQueries() {
     }

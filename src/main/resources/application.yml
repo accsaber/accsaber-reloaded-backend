@@ -114,8 +114,7 @@ accsaber:
     player-access-token-ttl: 604800
     player-refresh-token-ttl: 2592000
     game-refresh-token-ttl: 315360000
-  service:
-    api-key: ${SERVICE_API_KEY}
+    application-access-token-ttl: 3600
   impersonation:
     enabled: ${IMPERSONATION_ENABLED:false}
     token-ttl: ${IMPERSONATION_TOKEN_TTL:3600}

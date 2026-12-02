@@ -3,9 +3,7 @@ package com.accsaber.backend.service.oauth;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.security.SecureRandom;
 import java.time.Instant;
-import java.util.Base64;
 import java.util.Date;
 import java.util.Set;
 import java.util.UUID;
@@ -19,6 +17,7 @@ import com.accsaber.backend.config.OauthProperties;
 import com.accsaber.backend.exception.UnauthorizedException;
 import com.accsaber.backend.exception.ValidationException;
 import com.accsaber.backend.service.oauth.DiscordOauthClient.DiscordIdentity;
+import com.accsaber.backend.util.Tokens;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
@@ -33,7 +32,6 @@ public class OauthStateService {
     private static final String PURPOSE_STATE = "oauth-state";
     private static final String PURPOSE_PENDING_LINK = "oauth-pending-link";
     private static final String BINDING_CLAIM = "bind";
-    private static final SecureRandom RANDOM = new SecureRandom();
     private static final Set<String> KNOWN_PROVIDERS = Set.of(
             OauthService.PROVIDER_DISCORD,
             OauthService.PROVIDER_BEATLEADER,
@@ -53,9 +51,7 @@ public class OauthStateService {
     }
 
     public String newBrowserBinding() {
-        byte[] bytes = new byte[32];
-        RANDOM.nextBytes(bytes);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        return Tokens.random();
     }
 
     public void requireKnownProvider(String provider) {

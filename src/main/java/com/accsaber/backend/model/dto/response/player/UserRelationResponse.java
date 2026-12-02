@@ -3,29 +3,20 @@ package com.accsaber.backend.model.dto.response.player;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.accsaber.backend.model.dto.response.clan.PublicClanResponse;
+import com.accsaber.backend.model.dto.response.common.PlayerRef;
 import com.accsaber.backend.model.entity.user.UserRelationType;
 
-import lombok.Builder;
-import lombok.Value;
-import tools.jackson.databind.annotation.JsonSerialize;
-import tools.jackson.databind.ser.std.ToStringSerializer;
+import lombok.Getter;
+import lombok.experimental.SuperBuilder;
 
-@Value
-@Builder
+@Getter
+@SuperBuilder
 public class UserRelationResponse {
 
-    UUID id;
-    @JsonSerialize(using = ToStringSerializer.class)
-    Long userId;
-    @JsonSerialize(using = ToStringSerializer.class)
-    Long targetUserId;
-    String targetName;
-    String targetAvatarUrl;
-    String targetCdnAvatarUrl;
-    PublicClanResponse targetClan;
-    String targetCountry;
-    UserRelationType type;
-    Instant createdAt;
-    boolean hidden;
+    private final UUID id;
+    private final PlayerRef user;
+    private final PlayerRef target;
+    private final UserRelationType type;
+    private final Instant createdAt;
+    private final boolean hidden;
 }

@@ -13,4 +13,8 @@ public class SendChatMessageRequest {
     @Size(max = 2000)
     @CleanText
     private String content;
+
+    @Size(max = 32)
+    @CleanText
+    private String senderName;
 }

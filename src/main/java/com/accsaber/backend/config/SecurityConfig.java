@@ -46,7 +46,11 @@ public class SecurityConfig {
             new IpAddressMatcher("192.168.0.0/16"),
             new IpAddressMatcher("fc00::/7"));
 
-    public static final Set<String> PUBLIC_READ_PREFIXES = Set.of(
+    public static final Set<String> OPEN_CORS_PATHS = Set.of(
+            "/v1/auth/me",
+            "/v1/oauth",
+            "/v1/applications",
+            "/v1/notifications",
             "/v1/curves",
             "/v1/categories",
             "/v1/modifiers",
@@ -109,15 +113,15 @@ public class SecurityConfig {
         firstParty.setAllowCredentials(true);
         firstParty.setMaxAge(3600L);
 
-        CorsConfiguration publicRead = new CorsConfiguration();
-        publicRead.setAllowedOrigins(List.of("*"));
-        publicRead.setAllowedMethods(List.of("GET", "HEAD", "OPTIONS"));
-        publicRead.setAllowedHeaders(List.of("*"));
-        publicRead.setExposedHeaders(List.of("X-Correlation-Id", "X-Rate-Limit-Remaining"));
-        publicRead.setAllowCredentials(false);
-        publicRead.setMaxAge(3600L);
+        CorsConfiguration open = new CorsConfiguration();
+        open.setAllowedOrigins(List.of("*"));
+        open.setAllowedMethods(firstParty.getAllowedMethods());
+        open.setAllowedHeaders(List.of("*"));
+        open.setExposedHeaders(List.of("X-Correlation-Id", "X-Rate-Limit-Remaining", "WWW-Authenticate"));
+        open.setAllowCredentials(false);
+        open.setMaxAge(3600L);
 
-        return new PublicApiCorsConfigurationSource(firstParty, publicRead, PUBLIC_READ_PREFIXES);
+        return new PublicApiCorsConfigurationSource(firstParty, open, OPEN_CORS_PATHS);
     }
 
     @Bean
@@ -148,6 +152,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/v1/staff/auth/login", "/v1/staff/auth/refresh").permitAll()
                 .requestMatchers(HttpMethod.GET, "/v1/auth/*/start", "/v1/auth/*/callback").permitAll()
                 .requestMatchers(HttpMethod.POST, "/v1/auth/refresh", "/v1/auth/logout", "/v1/auth/ingame").permitAll()
+                .requestMatchers(HttpMethod.POST, "/v1/oauth/token").permitAll()
+                .requestMatchers(HttpMethod.GET, "/v1/applications/*").permitAll()
                 .requestMatchers(HttpMethod.GET, "/v1/quest/releases").permitAll()
                 .requestMatchers(HttpMethod.GET, "/v1/curves/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/v1/categories/**").permitAll()

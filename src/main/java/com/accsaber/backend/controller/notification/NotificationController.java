@@ -17,7 +17,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.accsaber.backend.model.dto.response.notification.NotificationResponse;
+import com.accsaber.backend.model.entity.application.ApplicationScope;
 import com.accsaber.backend.security.PlayerUserDetails;
+import com.accsaber.backend.security.RequiresScope;
 import com.accsaber.backend.service.notification.NotificationService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -34,6 +36,7 @@ public class NotificationController {
 
     @Operation(summary = "Your notifications", description = "Newest first, with site wide announcements mixed "
             + "in. Pass unreadOnly=true for unread only. There is a WebSocket feed too.")
+    @RequiresScope(ApplicationScope.NOTIFICATIONS_READ)
     @GetMapping
     public ResponseEntity<Page<NotificationResponse>> list(
             @RequestParam(defaultValue = "false") boolean unreadOnly,
@@ -44,6 +47,7 @@ public class NotificationController {
     }
 
     @Operation(summary = "Unread count")
+    @RequiresScope(ApplicationScope.NOTIFICATIONS_READ)
     @GetMapping("/unread-count")
     public ResponseEntity<Map<String, Long>> unreadCount(
             @AuthenticationPrincipal PlayerUserDetails principal) {
@@ -52,6 +56,7 @@ public class NotificationController {
     }
 
     @Operation(summary = "Mark one read")
+    @RequiresScope(ApplicationScope.NOTIFICATIONS_WRITE)
     @PatchMapping("/{id}/read")
     public ResponseEntity<Void> markRead(@PathVariable UUID id,
             @AuthenticationPrincipal PlayerUserDetails principal) {
@@ -62,6 +67,7 @@ public class NotificationController {
 
     @Operation(summary = "Mark all read", description = "Returns how many changed. Zero means nothing was "
             + "unread.")
+    @RequiresScope(ApplicationScope.NOTIFICATIONS_WRITE)
     @PatchMapping("/read")
     public ResponseEntity<Map<String, Integer>> markAllRead(
             @AuthenticationPrincipal PlayerUserDetails principal) {

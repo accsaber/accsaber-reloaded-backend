@@ -6,6 +6,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
 import org.slf4j.Logger;
@@ -20,6 +21,8 @@ import org.springframework.web.util.UriComponentsBuilder;
 import com.accsaber.backend.util.Slugs;
 
 public abstract class RoomWebSocketHandler<K> extends TextWebSocketHandler {
+
+    static final String ATTR_LIVE = "live";
 
     private static final String ATTR_ROOM_KEY = "roomKey";
     private static final int SEND_TIME_LIMIT = 5_000;
@@ -133,7 +136,10 @@ public abstract class RoomWebSocketHandler<K> extends TextWebSocketHandler {
                 continue;
             }
             try {
-                if (session.isOpen()) {
+                if (!isLive(session)) {
+                    session.close(CloseStatus.POLICY_VIOLATION);
+                    room.remove(session);
+                } else if (session.isOpen()) {
                     session.sendMessage(message);
                 }
             } catch (IOException | RuntimeException e) {
@@ -141,6 +147,10 @@ public abstract class RoomWebSocketHandler<K> extends TextWebSocketHandler {
                 room.remove(session);
             }
         }
+    }
+
+    private static boolean isLive(WebSocketSession session) {
+        return !(session.getAttributes().get(ATTR_LIVE) instanceof BooleanSupplier live) || live.getAsBoolean();
     }
 
     @SuppressWarnings("unchecked")
