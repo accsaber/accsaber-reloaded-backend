@@ -100,6 +100,19 @@ class PlayerDataMergeQueryTest extends PostgresQueryTest {
     }
 
     @Test
+    void campaignFavoritesMoveWithoutDuplicating() {
+        UUID shared = campaign();
+        UUID secondaryOnly = campaign();
+        favorite(PRIMARY, shared);
+        favorite(SECONDARY, shared);
+        favorite(SECONDARY, secondaryOnly);
+
+        merge();
+
+        assertThat(single("SELECT COUNT(*) FROM user_campaign_favorites WHERE user_id = ?1", PRIMARY)).isEqualTo(2L);
+    }
+
+    @Test
     void supporterAccountMovesUnlessPrimaryHasOne() {
         run("INSERT INTO supporter_accounts (user_id, balance_cents) VALUES (?1, 500)", SECONDARY);
 
@@ -179,6 +192,10 @@ class PlayerDataMergeQueryTest extends PostgresQueryTest {
 
     private void userCampaign(Long userId, UUID campaignId, String status) {
         run("INSERT INTO user_campaigns (user_id, campaign_id, status) VALUES (?1, ?2, ?3)", userId, campaignId, status);
+    }
+
+    private void favorite(Long userId, UUID campaignId) {
+        run("INSERT INTO user_campaign_favorites (user_id, campaign_id) VALUES (?1, ?2)", userId, campaignId);
     }
 
     private void milestoneLink(Long userId, UUID milestoneId, boolean completed) {

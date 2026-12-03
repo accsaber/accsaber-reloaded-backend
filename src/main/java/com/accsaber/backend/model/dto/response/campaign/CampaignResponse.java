@@ -42,6 +42,7 @@ public class CampaignResponse {
     private int totalDownvotes;
     private double voteScore;
     private CampaignVoteDirection myVote;
+    private Boolean favorite;
     private UserCampaignStatus myProgressStatus;
     private Integer myCompletedDifficulties;
     private List<CampaignTagResponse> tags;

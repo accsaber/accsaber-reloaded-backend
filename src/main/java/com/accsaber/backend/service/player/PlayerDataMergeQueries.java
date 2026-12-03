@@ -36,6 +36,7 @@ final class PlayerDataMergeQueries {
             moveActiveRows("user_campaigns", "campaign_id"),
             "UPDATE campaigns SET creator_id = :primary WHERE creator_id = :secondary",
             moveActiveRows("campaign_collaborators", "campaign_id"),
+            moveRows("user_campaign_favorites", "campaign_id"),
             MOVE_UNLESS_HELD.formatted("user_missions", "parent_mission_id", "AND s.status = 'completed'", ""),
             moveRows("mission_contributions", "user_mission_id"),
             moveRows("user_event_profiles", "event_id"),

@@ -105,6 +105,7 @@ import com.accsaber.backend.repository.campaign.CampaignTagLinkRepository;
 import com.accsaber.backend.repository.campaign.CampaignTagRepository;
 import com.accsaber.backend.repository.campaign.CampaignTextRepository;
 import com.accsaber.backend.repository.campaign.CampaignVoteRepository;
+import com.accsaber.backend.repository.campaign.UserCampaignFavoriteRepository;
 import com.accsaber.backend.repository.campaign.UserCampaignRepository;
 import com.accsaber.backend.repository.campaign.UserCampaignScoreRepository;
 import com.accsaber.backend.repository.item.ItemRepository;
@@ -153,6 +154,8 @@ class CampaignServiceTest {
         private UserCampaignScoreRepository userCampaignScoreRepository;
         @Mock
         private CampaignVoteRepository campaignVoteRepository;
+        @Mock
+        private UserCampaignFavoriteRepository userCampaignFavoriteRepository;
         @Mock
         private ScoreRepository scoreRepository;
         @Mock
@@ -223,7 +226,7 @@ class CampaignServiceTest {
                                 campaignDifficultyItemRepository, campaignDifficultyModifierRepository,
                                 campaignDifficultyTargetRepository, campaignRewardTotalsRepository,
                                 campaignCompletionItemRepository, campaignTagLinkRepository, campaignVoteRepository,
-                                userCampaignRepository, userCampaignScoreRepository, mapDifficultyComplexityRepository,
+                                userCampaignFavoriteRepository, userCampaignRepository, userCampaignScoreRepository, mapDifficultyComplexityRepository,
                                 staffUserRepository);
                 campaignService = new CampaignService(campaignRepository, campaignDifficultyRepository,
                                 campaignDifficultyItemRepository, campaignCompletionItemRepository, campaignTagRepository,
@@ -535,7 +538,7 @@ class CampaignServiceTest {
                 private void stubCampaignPage() {
                         campaign.setStatus(CampaignStatus.PUBLISHED);
                         when(campaignRepository.findFiltered(anyBoolean(), any(), any(), any(), anyBoolean(), any(), any(),
-                                        any(), anyBoolean(), any(), any(), any(), any(), any(), any(), any()))
+                                        any(), anyBoolean(), any(), any(), any(), any(), anyBoolean(), any(), any(), any()))
                                         .thenReturn(new PageImpl<>(List.of(campaign)));
                         when(campaignTagLinkRepository.findByCampaign_IdIn(List.of(campaign.getId())))
                                         .thenReturn(List.of());
@@ -647,7 +650,7 @@ class CampaignServiceTest {
                 void sortsNeverLovedCampaignsBehindLovedOnes() {
                         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
                         when(campaignRepository.findFiltered(anyBoolean(), any(), any(), any(), anyBoolean(), any(), any(),
-                                        any(), anyBoolean(), any(), any(), any(), any(), any(), any(),
+                                        any(), anyBoolean(), any(), any(), any(), any(), anyBoolean(), any(), any(),
                                         pageable.capture()))
                                         .thenReturn(new PageImpl<>(List.of()));
 
@@ -1398,7 +1401,7 @@ class CampaignServiceTest {
                 @Test
                 void listExcludesAbandonedCampaigns() {
                         when(campaignRepository.findFiltered(anyBoolean(), any(), any(), any(), anyBoolean(), any(), any(),
-                                        any(), anyBoolean(), any(), any(), any(), any(), any(), any(), any()))
+                                        any(), anyBoolean(), any(), any(), any(), any(), anyBoolean(), any(), any(), any()))
                                         .thenReturn(new PageImpl<>(List.of()));
 
                         progressService.listUserCampaigns(creator.getId(),
@@ -1406,7 +1409,7 @@ class CampaignServiceTest {
                                         null, false, PageRequest.of(0, 20));
 
                         verify(campaignRepository).findFiltered(anyBoolean(), any(), any(), any(), anyBoolean(), any(), any(),
-                                        any(), anyBoolean(), any(), any(), any(), any(), eq(creator.getId()),
+                                        any(), anyBoolean(), any(), any(), any(), any(), anyBoolean(), eq(creator.getId()),
                                         eq(List.of(UserCampaignStatus.IN_PROGRESS, UserCampaignStatus.COMPLETED)),
                                         any());
                 }
@@ -1418,7 +1421,7 @@ class CampaignServiceTest {
                                         .user(creator).campaign(campaign)
                                         .status(UserCampaignStatus.IN_PROGRESS).active(true).build();
                         when(campaignRepository.findFiltered(anyBoolean(), any(), any(), any(), anyBoolean(), any(), any(),
-                                        any(), anyBoolean(), any(), any(), any(), any(), any(), any(), any()))
+                                        any(), anyBoolean(), any(), any(), any(), any(), anyBoolean(), any(), any(), any()))
                                         .thenReturn(new PageImpl<>(List.of(campaign)));
                         when(campaignTagLinkRepository.findByCampaign_IdIn(List.of(campaign.getId())))
                                         .thenReturn(List.of());
@@ -1454,7 +1457,7 @@ class CampaignServiceTest {
                                         .user(creator).campaign(campaign)
                                         .status(UserCampaignStatus.IN_PROGRESS).active(true).build();
                         when(campaignRepository.findFiltered(anyBoolean(), any(), any(), any(), anyBoolean(), any(), any(),
-                                        any(), anyBoolean(), any(), any(), any(), any(), any(), any(), any()))
+                                        any(), anyBoolean(), any(), any(), any(), any(), anyBoolean(), any(), any(), any()))
                                         .thenReturn(new PageImpl<>(List.of(campaign)));
                         when(userCampaignRepository.findByUser_IdAndCampaign_IdInAndActiveTrue(
                                         creator.getId(), List.of(campaign.getId()))).thenReturn(List.of(uc));

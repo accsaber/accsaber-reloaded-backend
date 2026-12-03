@@ -58,6 +58,7 @@ import com.accsaber.backend.service.campaign.CampaignEditor;
 import com.accsaber.backend.service.campaign.CampaignMediaKind;
 import com.accsaber.backend.service.campaign.CampaignBarrierService;
 import com.accsaber.backend.service.campaign.CampaignCanvasService;
+import com.accsaber.backend.service.campaign.CampaignFavoriteService;
 import com.accsaber.backend.service.campaign.CampaignNodeService;
 import com.accsaber.backend.service.campaign.CampaignProgressService;
 import com.accsaber.backend.service.campaign.CampaignService;
@@ -80,6 +81,7 @@ public class CampaignController {
     private final CampaignBarrierService barrierService;
     private final CampaignCanvasService canvasService;
     private final CampaignProgressService progressService;
+    private final CampaignFavoriteService favoriteService;
     private final MapImportService mapImportService;
 
     private static CampaignEditor editorFor(Authentication authentication, PlayerUserDetails principal) {
@@ -90,7 +92,8 @@ public class CampaignController {
     }
 
     @Operation(summary = "List campaigns", description = "Filter by status, tag, creator, member (creator or "
-            + "accepted collaborator), official, loved and search. XP and reward totals only show up on this list.")
+            + "accepted collaborator), official, loved, your favorites and search. XP and reward totals only show "
+            + "up on this list.")
     @GetMapping
     public ResponseEntity<Page<CampaignResponse>> listCampaigns(
             @ParameterObject @ModelAttribute CampaignFilter filter,
@@ -168,6 +171,24 @@ public class CampaignController {
             @PathVariable UUID campaignId,
             @AuthenticationPrincipal PlayerUserDetails principal) {
         return ResponseEntity.ok(campaignService.clearVote(principal.getUserId(), campaignId));
+    }
+
+    @Operation(summary = "Favorite a campaign", description = "Shows up under favorite=true on the campaign lists.")
+    @PutMapping("/{campaignId}/favorite")
+    public ResponseEntity<Void> favoriteCampaign(
+            @PathVariable UUID campaignId,
+            @AuthenticationPrincipal PlayerUserDetails principal) {
+        favoriteService.favorite(campaignId, PlayerUserDetails.require(principal).getUserId());
+        return ResponseEntity.noContent().build();
+    }
+
+    @Operation(summary = "Unfavorite a campaign")
+    @DeleteMapping("/{campaignId}/favorite")
+    public ResponseEntity<Void> unfavoriteCampaign(
+            @PathVariable UUID campaignId,
+            @AuthenticationPrincipal PlayerUserDetails principal) {
+        favoriteService.unfavorite(campaignId, PlayerUserDetails.require(principal).getUserId());
+        return ResponseEntity.noContent().build();
     }
 
     @Operation(summary = "Your campaigns", description = "Campaigns you started, with progress. Same filters as "

@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -41,6 +42,7 @@ import com.accsaber.backend.model.entity.campaign.CampaignText;
 import com.accsaber.backend.model.entity.campaign.CampaignVote;
 import com.accsaber.backend.model.entity.campaign.CampaignVoteDirection;
 import com.accsaber.backend.model.entity.campaign.UserCampaign;
+import com.accsaber.backend.model.entity.campaign.UserCampaignFavorite;
 import com.accsaber.backend.model.entity.campaign.UserCampaignStatus;
 import com.accsaber.backend.model.entity.map.MapDifficulty;
 import com.accsaber.backend.model.entity.map.MapDifficultyComplexity;
@@ -56,6 +58,7 @@ import com.accsaber.backend.repository.campaign.CampaignRewardTotalsRepository;
 import com.accsaber.backend.repository.campaign.CampaignTagLinkRepository;
 import com.accsaber.backend.repository.campaign.CampaignTextRepository;
 import com.accsaber.backend.repository.campaign.CampaignVoteRepository;
+import com.accsaber.backend.repository.campaign.UserCampaignFavoriteRepository;
 import com.accsaber.backend.repository.campaign.UserCampaignRepository;
 import com.accsaber.backend.repository.campaign.UserCampaignScoreRepository;
 import com.accsaber.backend.repository.map.MapDifficultyComplexityRepository;
@@ -82,6 +85,7 @@ class CampaignMapper {
     private final CampaignCompletionItemRepository campaignCompletionItemRepository;
     private final CampaignTagLinkRepository campaignTagLinkRepository;
     private final CampaignVoteRepository campaignVoteRepository;
+    private final UserCampaignFavoriteRepository favoriteRepository;
     private final UserCampaignRepository userCampaignRepository;
     private final UserCampaignScoreRepository userCampaignScoreRepository;
     private final MapDifficultyComplexityRepository mapDifficultyComplexityRepository;
@@ -99,6 +103,7 @@ class CampaignMapper {
             List<CampaignTagResponse> tags,
             int difficultyCount,
             CampaignVoteDirection myVote,
+            Boolean favorite,
             List<CampaignItemAwardResponse> completionItems,
             CampaignRewards rewards,
             Map<UUID, PublicStaffUserResponse> staffRefs,
@@ -106,7 +111,7 @@ class CampaignMapper {
             Integer myCompletedDifficulties) {
 
         static CampaignRow empty() {
-            return new CampaignRow(List.of(), 0, null, List.of(), CampaignRewards.none(), Map.of(), null, null);
+            return new CampaignRow(List.of(), 0, null, null, List.of(), CampaignRewards.none(), Map.of(), null, null);
         }
 
         PublicStaffUserResponse staff(StaffUser staff) {
@@ -139,6 +144,8 @@ class CampaignMapper {
         Map<UUID, List<CampaignTagResponse>> tagsByCampaign = loadTagsByCampaignIds(ids);
         Map<UUID, Integer> diffCountByCampaign = countMap(campaignDifficultyRepository.countActiveByCampaignIds(ids));
         Map<UUID, CampaignVoteDirection> votesByCampaign = loadViewerVotes(resolvedViewerId, ids);
+        Set<UUID> favoriteIds = resolvedViewerId == null ? null
+                : favoriteRepository.findFavoriteIds(resolvedViewerId, ids);
         Map<UUID, List<CampaignItemAwardResponse>> completionItemsByCampaign = loadCompletionItemsBulk(ids);
         Map<UUID, CampaignRewards> rewardsByCampaign = loadRewardsBulk(ids, completionItemsByCampaign);
         Map<UUID, PublicStaffUserResponse> staffRefs = loadStaffRefs(page.getContent());
@@ -151,6 +158,7 @@ class CampaignMapper {
                 tagsByCampaign.getOrDefault(c.getId(), List.of()),
                 diffCountByCampaign.getOrDefault(c.getId(), 0),
                 votesByCampaign.get(c.getId()),
+                favoriteIds == null ? null : favoriteIds.contains(c.getId()),
                 completionItemsByCampaign.getOrDefault(c.getId(), List.of()),
                 rewardsByCampaign.getOrDefault(c.getId(), CampaignRewards.none()),
                 staffRefs,
@@ -205,8 +213,11 @@ class CampaignMapper {
         return map;
     }
 
-    CampaignDetailResponse toDetailResponse(Campaign campaign, CampaignVoteDirection myVote) {
+    CampaignDetailResponse toDetailResponse(Campaign campaign, Long resolvedViewerId) {
         UUID campaignId = campaign.getId();
+        CampaignVoteDirection myVote = loadViewerVotes(resolvedViewerId, List.of(campaignId)).get(campaignId);
+        Boolean favorite = resolvedViewerId == null ? null
+                : favoriteRepository.existsById(new UserCampaignFavorite.Key(resolvedViewerId, campaignId));
         List<CampaignDifficulty> difficulties = campaignDifficultyRepository
                 .findActiveWithMapByCampaignId(campaignId);
         Map<UUID, List<CampaignConnectionResponse>> prereqsByDifficultyId = campaignDifficultyPathRepository
@@ -250,7 +261,7 @@ class CampaignMapper {
         }
 
         CampaignDetailResponse.CampaignDetailResponseBuilder<?, ?> detail = CampaignDetailResponse.builder();
-        fillCampaign(detail, campaign, new CampaignRow(loadTagResponses(campaignId), 0, myVote,
+        fillCampaign(detail, campaign, new CampaignRow(loadTagResponses(campaignId), 0, myVote, favorite,
                 loadCompletionItems(campaignId), new CampaignRewards(null, null), staffRefs, null, null));
         return detail
                 .curatorNotes(campaign.getCuratorNotes())
@@ -398,7 +409,7 @@ class CampaignMapper {
 
     CampaignResponse toCampaignResponse(Campaign campaign, List<CampaignTagResponse> tags,
             int difficultyCount, List<CampaignItemAwardResponse> completionItems) {
-        return toCampaignResponse(campaign, new CampaignRow(tags, difficultyCount, null, completionItems,
+        return toCampaignResponse(campaign, new CampaignRow(tags, difficultyCount, null, null, completionItems,
                 CampaignRewards.none(), loadStaffRefs(List.of(campaign)), null, null));
     }
 
@@ -458,6 +469,7 @@ class CampaignMapper {
                 .totalDownvotes(campaign.getTotalDownvotes())
                 .voteScore(campaign.getVoteScore())
                 .myVote(row.myVote())
+                .favorite(row.favorite())
                 .myProgressStatus(row.myProgressStatus())
                 .myCompletedDifficulties(row.myCompletedDifficulties())
                 .tags(row.tags())

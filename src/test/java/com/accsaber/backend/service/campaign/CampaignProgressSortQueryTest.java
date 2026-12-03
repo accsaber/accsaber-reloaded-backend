@@ -54,7 +54,7 @@ class CampaignProgressSortQueryTest extends PostgresQueryTest {
 
         List<UUID> order = campaignRepository.findFiltered(false, List.of(CampaignStatus.PUBLISHED), null, null,
                 false, List.of(new UUID(0L, 0L)), CampaignStatus.DRAFT, null, false,
-                CampaignCollaboratorStatus.ACCEPTED, null, null, null, player.getId(),
+                CampaignCollaboratorStatus.ACCEPTED, null, null, null, false, player.getId(),
                 UserCampaignStatus.PARTICIPATING, PageRequest.of(0, 10, CampaignService.PROGRESS_SORT))
                 .map(Campaign::getId).getContent();
 

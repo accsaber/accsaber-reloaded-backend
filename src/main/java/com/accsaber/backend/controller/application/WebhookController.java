@@ -38,7 +38,7 @@ public class WebhookController {
     private final WebhookSubscriptionService webhookService;
 
     @Operation(summary = "Webhook signing key", description = "Ed25519 public key, hex. Each delivery signs "
-            + "`timestamp.body` in X-AccSaber-Signature.")
+            + "`timestamp.url.body` in X-AccSaber-Signature, where url is the webhook's URL as registered.")
     @GetMapping("/webhook-key")
     public ResponseEntity<WebhookKeyResponse> signingKey() {
         return ResponseEntity.ok(webhookService.signingKey());

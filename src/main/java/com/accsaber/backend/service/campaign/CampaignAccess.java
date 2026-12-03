@@ -38,6 +38,14 @@ class CampaignAccess {
                 .orElseThrow(() -> new ResourceNotFoundException("Campaign", campaignId));
     }
 
+    Campaign loadVisibleCampaign(UUID campaignId, Long viewerId, boolean privileged) {
+        Campaign campaign = loadActiveCampaign(campaignId);
+        if (isDraftHiddenFrom(campaign, viewerId, privileged)) {
+            throw new ResourceNotFoundException("Campaign", campaignId);
+        }
+        return campaign;
+    }
+
     CampaignDifficulty loadActiveDifficulty(UUID campaignDifficultyId) {
         return campaignDifficultyRepository.findByIdAndActiveTrue(campaignDifficultyId)
                 .orElseThrow(() -> new ResourceNotFoundException("CampaignDifficulty", campaignDifficultyId));

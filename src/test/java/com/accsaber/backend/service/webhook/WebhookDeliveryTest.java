@@ -3,6 +3,7 @@ package com.accsaber.backend.service.webhook;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -19,6 +20,7 @@ import java.util.Base64;
 import java.util.EnumSet;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -32,6 +34,7 @@ import com.accsaber.backend.model.entity.application.Application;
 import com.accsaber.backend.model.entity.user.User;
 import com.accsaber.backend.model.entity.webhook.WebhookDelivery;
 import com.accsaber.backend.model.entity.webhook.WebhookEvent;
+import com.accsaber.backend.model.entity.webhook.WebhookFormat;
 import com.accsaber.backend.model.entity.webhook.WebhookSubscription;
 import com.accsaber.backend.model.entity.webhook.WebhookTargetType;
 import com.accsaber.backend.repository.application.ApplicationRepository;
@@ -39,6 +42,8 @@ import com.accsaber.backend.repository.webhook.WebhookDeliveryRepository;
 import com.accsaber.backend.repository.webhook.WebhookSubscriptionRepository;
 import com.accsaber.backend.service.notification.NotificationService;
 import com.accsaber.backend.util.PublicAddresses;
+
+import reactor.core.publisher.Mono;
 
 class WebhookDeliveryTest {
 
@@ -61,13 +66,41 @@ class WebhookDeliveryTest {
         @Test
         void theKeyIsTheSameAfterARestartAndItsSignaturesVerify() throws Exception {
             WebhookSigner signer = new WebhookSigner(JWT_SECRET);
+            String message = "1700000000.https://a.example.com/hook.{\"a\":1}";
+
+            assertThat(new WebhookSigner(JWT_SECRET).publicKey()).isEqualTo(signer.publicKey());
+            assertThat(verifies(signer, message, HexFormat.of().parseHex(signer.sign(message)))).isTrue();
+        }
+
+        @Test
+        void aDeliveryOnlyVerifiesAtTheUrlItWasSentTo() throws Exception {
+            WebhookSigner signer = new WebhookSigner(JWT_SECRET);
+            WebhookClient client = mock(WebhookClient.class);
+            when(client.post(any(), any(), any()))
+                    .thenReturn(Mono.just(new WebhookClient.Result(204, null)));
+            WebhookSender sender = new WebhookSender(null, client, signer, new DiscordMessages(List.of()));
+            String url = "https://a.example.com/hook";
+
+            sender.ping(url, WebhookFormat.json);
+
+            @SuppressWarnings("unchecked")
+            ArgumentCaptor<Map<String, String>> headers = ArgumentCaptor.forClass(Map.class);
+            ArgumentCaptor<String> body = ArgumentCaptor.forClass(String.class);
+            verify(client).post(eq(url), headers.capture(), body.capture());
+            String prefix = headers.getValue().get("X-AccSaber-Timestamp") + ".";
+            byte[] signature = HexFormat.of().parseHex(headers.getValue().get("X-AccSaber-Signature"));
+            assertThat(verifies(signer, prefix + url + "." + body.getValue(), signature)).isTrue();
+            assertThat(verifies(signer, prefix + "https://b.example.com/hook." + body.getValue(), signature))
+                    .isFalse();
+            assertThat(verifies(signer, prefix + body.getValue(), signature)).isFalse();
+        }
+
+        private static boolean verifies(WebhookSigner signer, String message, byte[] signature) throws Exception {
             byte[] x509 = HexFormat.of().parseHex("302a300506032b6570032100" + signer.publicKey());
             Signature verifier = Signature.getInstance("Ed25519");
             verifier.initVerify(KeyFactory.getInstance("Ed25519").generatePublic(new X509EncodedKeySpec(x509)));
-            verifier.update("1700000000.{\"a\":1}".getBytes(StandardCharsets.UTF_8));
-
-            assertThat(new WebhookSigner(JWT_SECRET).publicKey()).isEqualTo(signer.publicKey());
-            assertThat(verifier.verify(HexFormat.of().parseHex(signer.sign("1700000000.{\"a\":1}")))).isTrue();
+            verifier.update(message.getBytes(StandardCharsets.UTF_8));
+            return verifier.verify(signature);
         }
     }
 
@@ -96,9 +129,9 @@ class WebhookDeliveryTest {
             try {
                 String url = "http://localhost:" + server.getAddress().getPort() + "/hook";
 
-                assertThat(new WebhookClient(true).post(url, java.util.Map.of(), "{}").block().status())
+                assertThat(new WebhookClient(true).post(url, Map.of(), "{}").block().status())
                         .isEqualTo(204);
-                assertThat(new WebhookClient(false).post(url, java.util.Map.of(), "{}").block().status()).isNull();
+                assertThat(new WebhookClient(false).post(url, Map.of(), "{}").block().status()).isNull();
             } finally {
                 server.stop(0);
             }
@@ -133,7 +166,7 @@ class WebhookDeliveryTest {
             when(subscriptionRepository.findByActiveTrue()).thenReturn(List.of(player, otherPlayer, otherEvent));
 
             publisher.publish(WebhookEvent.SCORE_SUBMITTED, List.of("player:7", "map:abc"),
-                    () -> java.util.Map.of("accuracy", 0.98));
+                    () -> Map.of("accuracy", 0.98));
 
             @SuppressWarnings("unchecked")
             ArgumentCaptor<List<WebhookDelivery>> saved = ArgumentCaptor.forClass(List.class);

@@ -63,6 +63,8 @@ public interface CampaignRepository extends JpaRepository<Campaign, UUID> {
                           AND (:participantId IS NULL OR puc.status IN :progressStatuses)
                           AND (:official IS NULL OR c.official = :official)
                           AND (:loved IS NULL OR c.loved = :loved)
+                          AND (:favoritesOnly = false OR c.id IN (
+                              SELECT f.campaignId FROM UserCampaignFavorite f WHERE f.userId = :viewerId))
                           AND (CAST(:search AS string) IS NULL
                               OR search_normalize(c.name) LIKE CONCAT('%', search_normalize(CAST(:search AS string)), '%')
                               OR c.creator.id IN (SELECT sn.userId FROM UserSearchName sn WHERE sn.searchName LIKE CONCAT('%', search_normalize(CAST(:search AS string)), '%'))
@@ -85,6 +87,7 @@ public interface CampaignRepository extends JpaRepository<Campaign, UUID> {
                         @Param("search") String search,
                         @Param("official") Boolean official,
                         @Param("loved") Boolean loved,
+                        @Param("favoritesOnly") boolean favoritesOnly,
                         @Param("participantId") Long participantId,
                         @Param("progressStatuses") Collection<UserCampaignStatus> progressStatuses,
                         Pageable pageable);

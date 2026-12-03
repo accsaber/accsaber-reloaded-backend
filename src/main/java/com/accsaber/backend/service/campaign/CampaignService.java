@@ -132,7 +132,7 @@ public class CampaignService {
                 && !filter.progressStatus().isEmpty()
                         ? filter.progressStatus()
                         : UserCampaignStatus.PARTICIPATING;
-        Long resolvedViewerId = viewerId != null ? duplicateUserService.resolvePrimaryUserId(viewerId) : null;
+        Long resolvedViewerId = resolveViewer(viewerId);
         Long resolvedMemberId = filter.memberId() != null
                 ? duplicateUserService.resolvePrimaryUserId(filter.memberId())
                 : null;
@@ -141,6 +141,7 @@ public class CampaignService {
                         hasTags, tagArg,
                         CampaignStatus.DRAFT, resolvedViewerId, privileged,
                         CampaignCollaboratorStatus.ACCEPTED, searchArg, filter.official(), filter.loved(),
+                        Boolean.TRUE.equals(filter.favorite()),
                         resolvedParticipantId, progressArg,
                         withSortExpressions(pageable)),
                 resolvedViewerId);
@@ -180,22 +181,13 @@ public class CampaignService {
         return pageable;
     }
 
-    private CampaignVoteDirection viewerVoteFor(UUID campaignId, Long viewerId) {
-        if (viewerId == null) {
-            return null;
-        }
-        Long resolvedViewerId = duplicateUserService.resolvePrimaryUserId(viewerId);
-        return campaignVoteRepository.findByCampaign_IdAndUser_Id(campaignId, resolvedViewerId)
-                .map(CampaignVote::getVote)
-                .orElse(null);
+    private Long resolveViewer(Long viewerId) {
+        return viewerId != null ? duplicateUserService.resolvePrimaryUserId(viewerId) : null;
     }
 
     public CampaignDetailResponse findCampaignById(UUID campaignId, Long viewerId, boolean privileged) {
-        Campaign campaign = access.loadActiveCampaign(campaignId);
-        if (access.isDraftHiddenFrom(campaign, viewerId, privileged)) {
-            throw new ResourceNotFoundException("Campaign", campaignId);
-        }
-        return mapper.toDetailResponse(campaign, viewerVoteFor(campaignId, viewerId));
+        return mapper.toDetailResponse(access.loadVisibleCampaign(campaignId, viewerId, privileged),
+                resolveViewer(viewerId));
     }
 
     public CampaignDetailResponse findCampaignBySlug(String slug, Long viewerId, boolean privileged) {
@@ -204,7 +196,7 @@ public class CampaignService {
         if (access.isDraftHiddenFrom(campaign, viewerId, privileged)) {
             throw new ResourceNotFoundException("Campaign", slug);
         }
-        return mapper.toDetailResponse(campaign, viewerVoteFor(campaign.getId(), viewerId));
+        return mapper.toDetailResponse(campaign, resolveViewer(viewerId));
     }
 
     public Map<UUID, CampaignResponse> findSummaries(Collection<UUID> campaignIds) {

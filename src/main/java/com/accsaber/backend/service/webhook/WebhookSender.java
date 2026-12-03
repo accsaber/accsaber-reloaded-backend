@@ -34,7 +34,7 @@ public class WebhookSender {
             WebhookDelivery delivery = claimed.delivery();
             String body = body(claimed.format(), delivery.getId(), delivery.getEventType(),
                     delivery.getCreatedAt(), delivery.getPayload());
-            client.post(claimed.url(), headers(delivery.getId(), delivery.getEventType(), body), body)
+            client.post(claimed.url(), headers(claimed.url(), delivery.getId(), delivery.getEventType(), body), body)
                     .publishOn(Schedulers.boundedElastic())
                     .subscribe(result -> deliveryService.complete(delivery.getId(), result),
                             error -> log.error("Webhook delivery {} could not be recorded: {}", delivery.getId(),
@@ -53,18 +53,18 @@ public class WebhookSender {
     public boolean ping(String url, WebhookFormat format) {
         UUID id = UUID.randomUUID();
         String body = body(format, id, "ping", Instant.now(), "{}");
-        WebhookClient.Result result = client.post(url, headers(id, "ping", body), body).block(PING_TIMEOUT);
+        WebhookClient.Result result = client.post(url, headers(url, id, "ping", body), body).block(PING_TIMEOUT);
         return result != null && result.delivered();
     }
 
-    private Map<String, String> headers(UUID deliveryId, String eventType, String body) {
+    private Map<String, String> headers(String url, UUID deliveryId, String eventType, String body) {
         String timestamp = String.valueOf(Instant.now().getEpochSecond());
         return Map.of(
                 "User-Agent", "AccSaber-Webhooks",
                 "X-AccSaber-Event", eventType,
                 "X-AccSaber-Delivery", deliveryId.toString(),
                 "X-AccSaber-Timestamp", timestamp,
-                "X-AccSaber-Signature", signer.sign(timestamp + "." + body));
+                "X-AccSaber-Signature", signer.sign(timestamp + "." + url + "." + body));
     }
 
     private String body(WebhookFormat format, UUID id, String eventType, Instant createdAt, String data) {

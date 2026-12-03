@@ -17,5 +17,6 @@ public record CampaignFilter(
         String search,
         Boolean official,
         Boolean loved,
+        Boolean favorite,
         Collection<UserCampaignStatus> progressStatus) {
 }

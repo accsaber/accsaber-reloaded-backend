@@ -27,6 +27,7 @@ import com.accsaber.backend.model.dto.response.campaign.CampaignDifficultyRespon
 import com.accsaber.backend.model.dto.response.campaign.CampaignItemAwardResponse;
 import com.accsaber.backend.model.dto.response.campaign.CampaignLeaderboardEntry;
 import com.accsaber.backend.model.dto.response.campaign.CampaignProgressBroadcast;
+import com.accsaber.backend.model.dto.response.campaign.CampaignResponse;
 import com.accsaber.backend.model.dto.response.campaign.CampaignTagResponse;
 import com.accsaber.backend.model.dto.response.campaign.CampaignTextResponse;
 import com.accsaber.backend.model.dto.response.clan.ClanMembershipResponse;
@@ -211,6 +212,13 @@ class ResponseJsonShapeTest {
 
         assertSameJson(actual, legacy);
         assertThat(mapper.writeValueAsString(actual)).doesNotContain("difficultyCount");
+    }
+
+    @Test
+    void campaignFavoriteOnlyShowsForASignedInViewer() {
+        assertThat(json(CampaignResponse.builder().id(A).favorite(true).build()).get("favorite").asBoolean())
+                .isTrue();
+        assertThat(json(CampaignResponse.builder().id(A).build()).has("favorite")).isFalse();
     }
 
     @Test
