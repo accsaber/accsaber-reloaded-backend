@@ -17,10 +17,10 @@ import com.accsaber.backend.model.entity.chat.ChatMessage;
 
 public interface ChatMessageRepository extends JpaRepository<ChatMessage, UUID> {
 
-    @EntityGraph(attributePaths = { "user" })
+    @EntityGraph(attributePaths = { "user", "application" })
     Page<ChatMessage> findByCampaign_IdOrderByCreatedAtDesc(UUID campaignId, Pageable pageable);
 
-    @EntityGraph(attributePaths = { "user" })
+    @EntityGraph(attributePaths = { "user", "application" })
     Page<ChatMessage> findByMapDifficulty_IdOrderByCreatedAtDesc(UUID mapDifficultyId, Pageable pageable);
 
     @Query("""
@@ -32,13 +32,13 @@ public interface ChatMessageRepository extends JpaRepository<ChatMessage, UUID> 
 
     boolean existsByMapDifficulty_IdAndCreatedAtAfterAndIdNot(UUID mapDifficultyId, Instant since, UUID id);
 
-    @EntityGraph(attributePaths = { "user", "subjectUser", "subjectClan", "war" })
+    @EntityGraph(attributePaths = { "user", "subjectUser", "subjectClan", "war", "application" })
     Page<ChatMessage> findByClan_IdOrderByCreatedAtDesc(UUID clanId, Pageable pageable);
 
-    @EntityGraph(attributePaths = { "user", "subjectUser", "subjectClan", "war" })
+    @EntityGraph(attributePaths = { "user", "subjectUser", "subjectClan", "war", "application" })
     Page<ChatMessage> findByClan_IdAndEventIsNullOrderByCreatedAtDesc(UUID clanId, Pageable pageable);
 
-    @EntityGraph(attributePaths = { "user", "subjectUser", "subjectClan", "war" })
+    @EntityGraph(attributePaths = { "user", "subjectUser", "subjectClan", "war", "application" })
     Page<ChatMessage> findByClan_IdAndEventIsNotNullOrderByCreatedAtDesc(UUID clanId, Pageable pageable);
 
     @Query(value = """

@@ -6,12 +6,15 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
+import org.hibernate.Hibernate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
 
 import com.accsaber.backend.PostgresQueryTest;
+import com.accsaber.backend.model.entity.application.Application;
 import com.accsaber.backend.model.entity.chat.ChatEvent;
 import com.accsaber.backend.model.entity.chat.ChatMessage;
 import com.accsaber.backend.model.entity.clan.Clan;
@@ -19,7 +22,7 @@ import com.accsaber.backend.model.entity.user.User;
 
 import jakarta.persistence.EntityManager;
 
-class ClanChatUnreadQueryTest extends PostgresQueryTest {
+class ClanChatQueryTest extends PostgresQueryTest {
 
     @Autowired
     private EntityManager entityManager;
@@ -54,6 +57,24 @@ class ClanChatUnreadQueryTest extends PostgresQueryTest {
         assertThat(chatRepository.countClanUnread(clanId, 1L, before, null, 2)).isEqualTo(2);
         assertThat(chatRepository.countClanUnread(clanId, 1L, Instant.now().plus(1, ChronoUnit.MINUTES), null, 99))
                 .isZero();
+    }
+
+    @Test
+    @DisplayName("a page of messages comes with the relaying application loaded, so reading it needs no session")
+    void relayedMessagesCarryTheirApplication() {
+        Application bot = Application.builder().owner(entityManager.find(User.class, 1L)).name("Arbot").build();
+        entityManager.persist(bot);
+        entityManager.persist(ChatMessage.builder().clan(entityManager.find(Clan.class, clanId))
+                .user(entityManager.find(User.class, 2L)).application(bot)
+                .content("relayed").build());
+        entityManager.flush();
+        entityManager.clear();
+
+        ChatMessage relayed = chatRepository.findByClan_IdOrderByCreatedAtDesc(clanId, PageRequest.of(0, 10))
+                .getContent().stream().filter(message -> "relayed".equals(message.getContent())).findFirst()
+                .orElseThrow();
+
+        assertThat(Hibernate.isInitialized(relayed.getApplication())).isTrue();
     }
 
     @Test
