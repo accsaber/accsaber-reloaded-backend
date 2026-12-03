@@ -31,6 +31,7 @@ import com.accsaber.backend.model.dto.response.common.PlayerRef;
 import com.accsaber.backend.model.dto.response.mission.MissionCompletedResponse;
 import com.accsaber.backend.model.dto.response.score.ScoreResponse;
 import com.accsaber.backend.model.dto.response.webhook.MapStatusChangeResponse;
+import com.accsaber.backend.model.dto.response.webhook.MapVoteCastResponse;
 import com.accsaber.backend.model.entity.map.MapDifficulty;
 import com.accsaber.backend.model.entity.map.MapDifficultyStatus;
 import com.accsaber.backend.model.entity.webhook.WebhookEvent;
@@ -39,6 +40,7 @@ import com.accsaber.backend.model.event.ChatMessageEvent;
 import com.accsaber.backend.model.event.ClanFeedEvent;
 import com.accsaber.backend.model.event.CrateOpenedEvent;
 import com.accsaber.backend.model.event.MapDifficultyStatusChangedEvent;
+import com.accsaber.backend.model.event.MapVoteCastEvent;
 import com.accsaber.backend.model.event.MarketListingEvent;
 import com.accsaber.backend.model.event.MilestoneCompletedEvent;
 import com.accsaber.backend.model.event.MissionCompletedEvent;
@@ -187,11 +189,27 @@ public class WebhookEventListener {
                 return;
             }
             MapStatusChangeResponse change = new MapStatusChangeResponse(MapDifficultyRef.of(difficulty),
-                    difficulty.getStatus(), rejected);
+                    difficulty.getStatus(), rejected, rejected ? difficulty.getDeactivationReason() : null);
             AfterCommit.run(() -> taskExecutor.execute(
                     () -> publisher.publish(WebhookEvent.MAP_STATUS_CHANGED, targets, () -> change)));
         } catch (RuntimeException e) {
             log.error("Could not queue the map status webhook: {}", e.getMessage());
+        }
+    }
+
+    @EventListener
+    public void onMapVoteCast(MapVoteCastEvent event) {
+        try {
+            List<String> targets = List.of(map.key(event.difficulty().getId()));
+            if (!publisher.wanted(WebhookEvent.MAP_VOTE_CAST, targets)) {
+                return;
+            }
+            MapVoteCastResponse cast = new MapVoteCastResponse(MapDifficultyRef.of(event.difficulty()),
+                    event.vote(), event.reason(), event.updated(), event.rating());
+            AfterCommit.run(() -> taskExecutor.execute(
+                    () -> publisher.publish(WebhookEvent.MAP_VOTE_CAST, targets, () -> cast)));
+        } catch (RuntimeException e) {
+            log.error("Could not queue the map vote webhook: {}", e.getMessage());
         }
     }
 

@@ -44,11 +44,14 @@ public interface MapDifficultyRepository extends JpaRepository<MapDifficulty, UU
                         @Param("difficulty") Difficulty difficulty, @Param("characteristic") String characteristic,
                         Pageable pageable);
 
-        default MapDifficulty requireCommentable(UUID id) {
+        default Optional<MapDifficulty> findCommentable(UUID id) {
                 return findById(id)
                                 .filter(difficulty -> difficulty.getDeactivatedAt() != null || (difficulty.isActive()
-                                                && difficulty.getStatus() != MapDifficultyStatus.CAMPAIGN))
-                                .orElseThrow(() -> new ResourceNotFoundException("MapDifficulty", id));
+                                                && difficulty.getStatus() != MapDifficultyStatus.CAMPAIGN));
+        }
+
+        default MapDifficulty requireCommentable(UUID id) {
+                return findCommentable(id).orElseThrow(() -> new ResourceNotFoundException("MapDifficulty", id));
         }
 
         @Query("""

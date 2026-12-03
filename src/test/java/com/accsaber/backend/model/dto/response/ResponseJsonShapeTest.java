@@ -432,6 +432,19 @@ class ResponseJsonShapeTest {
         assertThat(commentJson.get("comment").get("senderName").asText()).isEqualTo("Steve");
         assertThat(commentJson.get("comment").get("attachments").get(0).get("url").asText()).endsWith("map.zip");
         assertThat(relayedJson.get("discordId").asText()).isEqualTo("111111");
+
+        var voteJson = socketMapper.readTree(socketMapper.writeValueAsString(
+                new com.accsaber.backend.model.dto.response.webhook.MapVoteCastResponse(MAP,
+                        com.accsaber.backend.model.entity.map.VoteType.UPVOTE, "Clean", false, 2)));
+        var statusJson = socketMapper.readTree(socketMapper.writeValueAsString(
+                new com.accsaber.backend.model.dto.response.webhook.MapStatusChangeResponse(MAP,
+                        com.accsaber.backend.model.entity.map.MapDifficultyStatus.QUEUE, true, "Too hard")));
+
+        assertThat(voteJson.fieldNames()).toIterable().containsExactlyInAnyOrder("map", "vote", "reason",
+                "updated", "rating");
+        assertThat(voteJson.get("rating").isIntegralNumber()).isTrue();
+        assertThat(voteJson.get("vote").asText()).isEqualTo("UPVOTE");
+        assertThat(statusJson.get("reason").asText()).isEqualTo("Too hard");
         assertThat(relayedJson.get("notification").get("title").asText()).isEqualTo("hi");
     }
 

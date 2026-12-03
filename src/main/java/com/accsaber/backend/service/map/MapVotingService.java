@@ -148,7 +148,8 @@ public class MapVotingService {
 
         if (type == MapVoteAction.RANK) {
             if (difficulty.getStatus() == MapDifficultyStatus.QUEUE) {
-                eventPublisher.publishEvent(new MapVoteCastEvent(difficulty, vote, existingVote.isPresent()));
+                eventPublisher.publishEvent(new MapVoteCastEvent(difficulty, vote, saved.getReason(),
+                        existingVote.isPresent(), rating(mapDifficultyId, type)));
                 tryAutoQualify(difficulty);
             } else if (difficulty.getStatus() == MapDifficultyStatus.QUALIFIED) {
                 tryAutoDequalify(difficulty);
@@ -248,11 +249,15 @@ public class MapVotingService {
     }
 
     private boolean isThresholdMet(UUID mapDifficultyId, MapVoteAction type, int threshold) {
+        return rating(mapDifficultyId, type) >= threshold;
+    }
+
+    private long rating(UUID mapDifficultyId, MapVoteAction type) {
         long upvotes = voteRepository.countByMapDifficultyIdAndTypeAndVoteAndActiveTrue(
                 mapDifficultyId, type, VoteType.UPVOTE);
         long downvotes = voteRepository.countByMapDifficultyIdAndTypeAndVoteAndActiveTrue(
                 mapDifficultyId, type, VoteType.DOWNVOTE);
-        return upvotes - downvotes >= threshold;
+        return upvotes - downvotes;
     }
 
     private void validateVoteTypeForStatus(MapVoteAction type, MapDifficultyStatus status) {

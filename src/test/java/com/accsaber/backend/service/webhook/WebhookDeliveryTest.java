@@ -196,6 +196,17 @@ class WebhookDeliveryTest {
         }
 
         @Test
+        void aVoteNeverNamesWhoCastItAndCarriesItsReason() {
+            String body = messages.body("map.vote.cast", "{\"map\":{\"id\":\"" + UUID.randomUUID()
+                    + "\",\"songName\":\"Reality Check\",\"difficulty\":\"HARD\"},\"vote\":\"DOWNVOTE\","
+                    + "\"reason\":\"Too *hard*\",\"updated\":false,\"rating\":-2}");
+
+            assertThat(body).contains("A new **downvote** vote on ")
+                    .contains("{\"name\":\"Reason\",\"value\":\"Too \\\\*hard\\\\*\"")
+                    .contains("{\"name\":\"Current rating\",\"value\":\"-2\"");
+        }
+
+        @Test
         void aScoreLinksThePlayerAndTheMapAndShowsItsNumbers() throws Exception {
             UUID mapId = UUID.randomUUID();
             String body = body("score.submitted", com.accsaber.backend.model.dto.response.score.ScoreResponse
@@ -205,7 +216,7 @@ class WebhookDeliveryTest {
                     .build());
 
             assertThat(body).contains("[**Ti\\\\_ku**](https://accsaber.com/players/7) set **98.12%** on "
-                    + "[**Reality Check**](https://accsaber.com/maps/" + mapId + ") (Expert Plus)")
+                    + "[**Reality Check**](https://accsaber.com/maps/" + mapId + ") (Expert+)")
                     .contains("{\"name\":\"AP\",\"value\":\"612.50\"")
                     .contains("{\"name\":\"Rank\",\"value\":\"#3\"")
                     .contains("{\"name\":\"Misses\",\"value\":\"2\"")

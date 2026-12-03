@@ -11,6 +11,7 @@ import java.util.stream.StreamSupport;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import com.accsaber.backend.model.entity.map.Difficulty;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -76,6 +77,7 @@ class DiscordMessages {
             case "map.status.changed" -> mapStatus(d);
             case "map.comment.created" -> text("**" + esc(sender(d.path("comment"))) + "** commented on "
                     + map(d.path("map")) + "\n" + quote(d.path("comment")));
+            case "map.vote.cast" -> mapVote(d);
             case "player.banned" -> text(player(d) + " was banned");
             case "notification.created" -> notification(d);
             case "notification.discord" -> notification(d.path("notification"));
@@ -198,11 +200,23 @@ class DiscordMessages {
     private ObjectNode mapStatus(JsonNode d) {
         JsonNode map = d.path("map");
         String status = t(d, "status").toLowerCase(Locale.ROOT);
+        boolean pending = "suggested".equals(status) || "queue".equals(status);
         ObjectNode card = text(map(map) + difficulty(map) + " " + (d.path("rejected").asBoolean()
-                ? "was removed from ranking"
+                ? pending ? "was rejected" : "was removed from ranking"
                 : "suggested".equals(status) ? "was suggested for ranking" : "is now **" + status + "**"));
         field(card, "Category", t(map, "categoryName"));
         field(card, "Mapper", esc(t(map, "mapAuthor")));
+        field(card, "Reason", esc(t(d, "reason")));
+        return image(card, map, "cdnCoverUrl", "coverUrl");
+    }
+
+    private ObjectNode mapVote(JsonNode d) {
+        JsonNode map = d.path("map");
+        String vote = "**" + t(d, "vote").toLowerCase(Locale.ROOT) + "**";
+        ObjectNode card = text((d.path("updated").asBoolean() ? "A vote changed to " + vote : "A new " + vote
+                + " vote") + " on " + map(map) + difficulty(map));
+        field(card, "Reason", esc(t(d, "reason")));
+        field(card, "Current rating", String.format(Locale.ROOT, "%+d", d.path("rating").asLong()));
         return image(card, map, "cdnCoverUrl", "coverUrl");
     }
 
@@ -292,9 +306,8 @@ class DiscordMessages {
 
     private static String difficulty(JsonNode d) {
         String name = t(d, "difficulty");
-        return name.isEmpty() ? "" : " (" + Stream.of(name.split("_"))
-                .map(word -> word.substring(0, 1) + word.substring(1).toLowerCase(Locale.ROOT))
-                .collect(Collectors.joining(" ")) + ")";
+        return Stream.of(Difficulty.values()).filter(difficulty -> difficulty.name().equals(name))
+                .map(difficulty -> " (" + difficulty.getLabel() + ")").findFirst().orElse("");
     }
 
     private static String when(JsonNode instant) {

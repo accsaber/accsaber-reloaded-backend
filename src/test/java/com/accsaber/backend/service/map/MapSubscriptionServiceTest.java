@@ -67,7 +67,7 @@ class MapSubscriptionServiceTest {
         MapDifficulty difficulty = difficulty(MapDifficultyStatus.QUEUE);
         when(subscriptionRepository.findUserIds(difficulty.getId())).thenReturn(List.of(7L));
 
-        service.onVoteCast(new MapVoteCastEvent(difficulty, VoteType.DOWNVOTE, true));
+        service.onVoteCast(new MapVoteCastEvent(difficulty, VoteType.DOWNVOTE, null, true, -1));
 
         verify(notificationService).notifyAll(eq(List.of(7L)), eq(NotificationType.map_followed), isNull(),
                 eq("Vote changed on Song (Hard): downvote"), eq("/ranked-queue/" + difficulty.getId()));

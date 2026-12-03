@@ -1,6 +1,7 @@
 package com.accsaber.backend.service.og;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -15,6 +16,7 @@ import com.accsaber.backend.model.entity.map.Difficulty;
 import com.accsaber.backend.model.entity.map.Map;
 import com.accsaber.backend.model.entity.map.MapDifficulty;
 import com.accsaber.backend.model.entity.map.MapDifficultyStatus;
+import com.accsaber.backend.model.entity.map.VoteType;
 import com.accsaber.backend.model.entity.user.User;
 import com.accsaber.backend.model.entity.user.UserCategoryStatistics;
 import com.accsaber.backend.repository.campaign.CampaignDifficultyRepository;
@@ -23,10 +25,12 @@ import com.accsaber.backend.repository.map.MapDifficultyComplexityRepository;
 import com.accsaber.backend.repository.map.MapDifficultyRepository;
 import com.accsaber.backend.repository.map.MapDifficultyStatisticsRepository;
 import com.accsaber.backend.repository.map.MapRepository;
+import com.accsaber.backend.repository.map.StaffMapVoteRepository;
 import com.accsaber.backend.repository.user.UserCategoryStatisticsRepository;
 import com.accsaber.backend.repository.user.UserRepository;
 import com.accsaber.backend.service.milestone.LevelService;
 import com.accsaber.backend.util.Rounding;
+import com.accsaber.backend.util.Texts;
 
 import lombok.RequiredArgsConstructor;
 
@@ -38,7 +42,7 @@ public class OgService {
     private static final String SITE_NAME = "AccSaber";
 
     @Value("${accsaber.domains}")
-    private List<String> domains;
+    private final List<String> domains;
 
     private String baseUrl() {
         return "https://" + domains.get(0);
@@ -52,6 +56,7 @@ public class OgService {
     private final MapDifficultyStatisticsRepository diffStatsRepository;
     private final CampaignRepository campaignRepository;
     private final CampaignDifficultyRepository campaignDifficultyRepository;
+    private final StaffMapVoteRepository voteRepository;
     private final LevelService levelService;
 
     public String buildPlayerOg(Long userId) {
@@ -108,7 +113,7 @@ public class OgService {
 
         String canonical = map.getBeatsaverCode() != null ? map.getBeatsaverCode() : map.getId().toString();
         String url = baseUrl() + "/maps/" + canonical;
-        String image = map.getCdnCoverUrl() != null ? map.getCdnCoverUrl() : map.getCoverUrl();
+        String image = cover(map);
 
         MapDifficulty diff = resolveDifficulty(map, legacyDifficultyId, difficulty, characteristic);
 
@@ -116,13 +121,8 @@ public class OgService {
         StringBuilder desc = new StringBuilder("Mapped by ").append(map.getMapAuthor());
 
         if (diff != null) {
-            title = map.getSongAuthor() + " - " + map.getSongName()
-                    + " [" + diff.getDifficulty().getDbValue() + "] | " + SITE_NAME;
-
-            desc.append("\n").append(diff.getDifficulty().getDbValue());
-            if (diff.getCategory() != null) {
-                desc.append(" \u00b7 ").append(diff.getCategory().getName());
-            }
+            title = title(diff);
+            desc.append("\n").append(difficultyLine(diff));
 
             complexityRepository.findByMapDifficultyIdAndActiveTrue(diff.getId())
                     .ifPresent(c -> desc.append("\nComplexity: ")
@@ -138,6 +138,79 @@ public class OgService {
         }
 
         return buildHtml("website", title, desc.toString(), image, url);
+    }
+
+    public String buildHubOg(String ref, Difficulty difficulty, String characteristic) {
+        MapDifficulty diff = resolveHubDifficulty(ref, difficulty, characteristic);
+        if (diff == null) {
+            return buildDefaultHtml(baseUrl() + "/ranked-queue/" + ref);
+        }
+        boolean rejected = diff.getDeactivatedAt() != null;
+        StringBuilder desc = new StringBuilder("Mapped by ").append(diff.getMap().getMapAuthor())
+                .append("\n").append(difficultyLine(diff))
+                .append("\n").append(hubStatus(diff.getStatus(), rejected));
+        String reason = rejected ? Texts.trimToNull(diff.getDeactivationReason()) : null;
+        if (reason != null) {
+            desc.append(": ").append(reason);
+        }
+        if (!rejected && diff.getStatus() != MapDifficultyStatus.SUGGESTED) {
+            desc.append("\n").append(rankVotes(diff.getId()));
+        }
+        return buildHtml("website", title(diff), desc.toString(), cover(diff.getMap()),
+                baseUrl() + "/ranked-queue/" + diff.getId());
+    }
+
+    private MapDifficulty resolveHubDifficulty(String ref, Difficulty difficulty, String characteristic) {
+        Optional<UUID> id;
+        try {
+            id = Optional.of(UUID.fromString(ref));
+        } catch (IllegalArgumentException notAnId) {
+            id = difficulty == null ? Optional.empty()
+                    : difficultyRepository.findHubDifficultyIds(ref, difficulty, characteristic,
+                            PageRequest.of(0, 1)).stream().findFirst();
+        }
+        return id.flatMap(difficultyRepository::findCommentable).orElse(null);
+    }
+
+    private String rankVotes(UUID difficultyId) {
+        long up = 0;
+        long down = 0;
+        for (Object[] row : voteRepository.countRankVotesByDifficultyIds(List.of(difficultyId))) {
+            long count = ((Number) row[2]).longValue();
+            if (row[1] == VoteType.UPVOTE) {
+                up = count;
+            } else if (row[1] == VoteType.DOWNVOTE) {
+                down = count;
+            }
+        }
+        return "▲ " + up + " / ▼ " + down;
+    }
+
+    private static String hubStatus(MapDifficultyStatus status, boolean rejected) {
+        boolean pending = status == MapDifficultyStatus.SUGGESTED || status == MapDifficultyStatus.QUEUE;
+        if (rejected) {
+            return pending ? "Rejected" : "Removed from ranking";
+        }
+        return switch (status) {
+            case SUGGESTED -> "Suggested for ranking";
+            case QUEUE -> "In queue";
+            case QUALIFIED -> "Qualified";
+            default -> "Ranked";
+        };
+    }
+
+    private static String title(MapDifficulty diff) {
+        return diff.getMap().getSongAuthor() + " - " + diff.getMap().getSongName() + " ["
+                + diff.getDifficulty().getLabel() + "] | " + SITE_NAME;
+    }
+
+    private static String difficultyLine(MapDifficulty diff) {
+        String label = diff.getDifficulty().getLabel();
+        return diff.getCategory() == null ? label : label + " \u00b7 " + diff.getCategory().getName();
+    }
+
+    private static String cover(Map map) {
+        return map.getCdnCoverUrl() != null ? map.getCdnCoverUrl() : map.getCoverUrl();
     }
 
     public String buildCampaignOg(String campaignIdOrSlug) {

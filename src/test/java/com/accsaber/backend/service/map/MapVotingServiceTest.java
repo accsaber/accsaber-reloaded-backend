@@ -168,7 +168,7 @@ class MapVotingServiceTest {
                         assertThat(response.getReason()).isEqualTo("Looks good");
                         assertThat(response.getStaff().getId()).isEqualTo(staffId);
                         verify(eventPublisher).publishEvent(
-                                new MapVoteCastEvent(diff, VoteType.UPVOTE, false));
+                                new MapVoteCastEvent(diff, VoteType.UPVOTE, "Looks good", false, 0));
                 }
 
                 @Test

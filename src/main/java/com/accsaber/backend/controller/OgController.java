@@ -43,6 +43,16 @@ public class OgController {
         return html(ogService.buildMapOg(mapIdOrCode, difficultyId, difficulty, characteristic));
     }
 
+    @Operation(summary = "Ranking hub link preview", description = "By difficulty id, or by BeatSaver code plus "
+            + "difficulty.")
+    @GetMapping(value = "/ranked-queue/{ref}", produces = MediaType.TEXT_HTML_VALUE)
+    public ResponseEntity<String> hubOg(
+            @PathVariable String ref,
+            @RequestParam(required = false) Difficulty difficulty,
+            @RequestParam(required = false) String characteristic) {
+        return html(ogService.buildHubOg(ref, difficulty, characteristic));
+    }
+
     @Operation(summary = "Campaign link preview", description = "By id or slug.")
     @GetMapping(value = "/campaigns/{campaignIdOrSlug}", produces = MediaType.TEXT_HTML_VALUE)
     public ResponseEntity<String> campaignOg(@PathVariable String campaignIdOrSlug) {

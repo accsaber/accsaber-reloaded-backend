@@ -38,6 +38,7 @@ public enum WebhookEvent {
     CLAN_SEASON_CLOSED("clan.season.closed", true, null),
     MAP_STATUS_CHANGED("map.status.changed", true, null, map),
     MAP_COMMENT_CREATED("map.comment.created", true, null, map),
+    MAP_VOTE_CAST("map.vote.cast", true, null, map),
     PLAYER_BANNED("player.banned", true, null, player),
     NOTIFICATION_CREATED("notification.created", false, ApplicationScope.NOTIFICATIONS_READ, player),
     NOTIFICATION_DISCORD("notification.discord", true, ApplicationScope.NOTIFICATIONS_RELAY),
