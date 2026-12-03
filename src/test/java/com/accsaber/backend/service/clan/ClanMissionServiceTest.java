@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyDouble;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -21,10 +22,12 @@ import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 
 import com.accsaber.backend.config.ClanProperties;
 import com.accsaber.backend.exception.ResourceNotFoundException;
+import com.accsaber.backend.model.dto.response.mission.MissionContributorResponse;
 import com.accsaber.backend.model.dto.response.mission.MissionResponse;
 import com.accsaber.backend.model.entity.clan.Clan;
 import com.accsaber.backend.model.entity.clan.ClanSeason;
@@ -56,6 +59,8 @@ class ClanMissionServiceTest {
     private ClanStandingService standingService;
     @Spy
     private ClanProperties clanProperties = pinned();
+    @Mock
+    private ClanFeed clanFeed;
 
     @InjectMocks
     private ClanMissionService service;
@@ -78,6 +83,32 @@ class ClanMissionServiceTest {
         return UserMission.builder().pool(MissionPool.clan).clan(clan)
                 .template(MissionTemplate.builder().type(type).pool(MissionPool.clan).eventTargets(targets).build())
                 .build();
+    }
+
+    @Test
+    void aFinishedClanMissionGoesOutWithItsTopContributors() {
+        UserMission done = targeted(MissionType.SCORES_N, null);
+        done.setId(UUID.randomUUID());
+        done.getTemplate().setXpMultiplier(1.0);
+        MissionContributorResponse top = MissionContributorResponse.builder().rank(1).contribution(12).build();
+        when(userMissionRepository.findSharedById(done.getId())).thenReturn(Optional.of(done));
+        when(sharedMissionContextLoader.load(any(), any())).thenReturn(MissionMapper.SharedContext.EMPTY);
+        when(sharedMissionContextLoader.contributors(done.getId(), PageRequest.of(0, 10)))
+                .thenReturn(new PageImpl<>(List.of(top)));
+
+        service.announceCompletion(done.getId());
+
+        verify(clanFeed).missionCompleted(eq(clan), any(MissionResponse.class), eq(List.of(top)));
+    }
+
+    @Test
+    void aCommunityMissionIsNotAClanAnnouncement() {
+        UserMission community = UserMission.builder().id(UUID.randomUUID()).pool(MissionPool.community).build();
+        when(userMissionRepository.findSharedById(community.getId())).thenReturn(Optional.of(community));
+
+        service.announceCompletion(community.getId());
+
+        verify(clanFeed, never()).missionCompleted(any(), any(), any());
     }
 
     @Test

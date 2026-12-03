@@ -70,6 +70,7 @@ public class SharedMissionService {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onCompleted(SharedMissionCompletedEvent event) {
         payRewards(event.missionId());
+        clanMissionService.announceCompletion(event.missionId());
         openMissing();
     }
 

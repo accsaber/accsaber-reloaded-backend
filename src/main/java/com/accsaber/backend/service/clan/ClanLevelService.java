@@ -8,6 +8,7 @@ import java.util.TreeSet;
 import java.util.UUID;
 import java.util.function.IntPredicate;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -32,6 +33,7 @@ import com.accsaber.backend.model.entity.clan.ClanWarModeAxis;
 import com.accsaber.backend.model.entity.clan.ClanXpSource;
 import com.accsaber.backend.model.entity.clan.war.ClanArena;
 import com.accsaber.backend.model.entity.clan.war.ClanRuleset;
+import com.accsaber.backend.model.event.ClanLeveledUpEvent;
 import com.accsaber.backend.repository.clan.ClanItemRepository;
 import com.accsaber.backend.repository.item.ItemRepository;
 import com.accsaber.backend.repository.clan.ClanLevelCapacityRepository;
@@ -63,6 +65,7 @@ public class ClanLevelService {
     private final ItemRepository itemRepository;
     private final ClanProperties clanProperties;
     private final ClanSeasonRepository seasonRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     public record CapacityTable(List<ClanLevelCapacity> rows, int maxMembers) {
 
@@ -171,6 +174,8 @@ public class ClanLevelService {
         int toLevel = curve.progressAt(totalXp).level();
         if (toLevel > fromLevel) {
             clanItemRepository.grantLevelItems(clanId, fromLevel, toLevel);
+            eventPublisher.publishEvent(new ClanLeveledUpEvent(clan, toLevel,
+                    loadUnlockRows().unlocks(level -> level > fromLevel && level <= toLevel)));
         }
         return true;
     }

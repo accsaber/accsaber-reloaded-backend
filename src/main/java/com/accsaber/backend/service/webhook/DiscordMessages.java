@@ -74,6 +74,10 @@ class DiscordMessages {
             case "clan.alliance.ended" -> text(pair(d) + " ended their alliance");
             case "clan.rival.declared" -> text(clan(d.path(0)) + " declared " + clan(d.path(1)) + " a rival");
             case "clan.season.closed" -> season(d);
+            case "clan.mission.completed" -> clanMission(d);
+            case "clan.member.joined" -> text(player(d.path("player")) + " joined " + clan(d.path("clan")));
+            case "clan.member.left" -> text(player(d.path("player")) + " left " + clan(d.path("clan")));
+            case "clan.leveled.up" -> clanLevel(d);
             case "map.status.changed" -> mapStatus(d);
             case "map.comment.created" -> text("**" + esc(sender(d.path("comment"))) + "** commented on "
                     + map(d.path("map")) + "\n" + quote(d.path("comment")));
@@ -186,6 +190,29 @@ class DiscordMessages {
         field(card, "Guard left", number(d.path("guardAfter")));
         field(card, "Standing moved", number(d.path("standingMoved")));
         return image(card, d.path("map"), "cdnCoverUrl", "coverUrl");
+    }
+
+    private ObjectNode clanLevel(JsonNode d) {
+        JsonNode unlocks = d.path("unlocks");
+        Stream<String> capacities = unlocks.path("capacities").properties().stream()
+                .map(entry -> "+" + entry.getValue().asLong() + " " + entry.getKey().replace('_', ' '));
+        Stream<String> named = Stream.of(list(unlocks.path("arenas")), list(unlocks.path("rulesets")))
+                .flatMap(List::stream).map(mode -> mode.asText().replace('_', ' '));
+        Stream<String> cosmetics = list(unlocks.path("cosmetics")).stream().map(item -> esc(t(item, "name")));
+        ObjectNode card = text(clan(d.path("clan")) + " reached level **" + d.path("level").asLong() + "**");
+        return field(card, "Unlocked", Stream.of(capacities, named, cosmetics).flatMap(s -> s)
+                .collect(Collectors.joining(", ")));
+    }
+
+    private ObjectNode clanMission(JsonNode d) {
+        JsonNode mission = d.path("mission");
+        ObjectNode card = text(clan(d.path("clan")) + " completed the clan mission **" + esc(t(mission, "name"))
+                + "**" + after("\n", esc(t(mission, "description"))));
+        field(card, "Top contributors", list(d.path("contributors")).stream().limit(3)
+                .map(row -> player(row.path("player"))).collect(Collectors.joining(", ")));
+        field(card, "Clan XP", mission.hasNonNull("clanXpReward") ? number(mission.path("clanXpReward")) : "");
+        return field(card, "Standing",
+                mission.hasNonNull("standingReward") ? number(mission.path("standingReward")) : "");
     }
 
     private ObjectNode season(JsonNode d) {

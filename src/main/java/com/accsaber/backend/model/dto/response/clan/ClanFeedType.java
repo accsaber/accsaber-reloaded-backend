@@ -10,5 +10,9 @@ public enum ClanFeedType {
     alliance_formed,
     alliance_ended,
     rival_declared,
-    season_closed
+    season_closed,
+    mission_completed,
+    member_joined,
+    member_left,
+    leveled_up
 }

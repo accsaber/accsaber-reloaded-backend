@@ -453,6 +453,23 @@ class ResponseJsonShapeTest {
         assertThat(voteJson.get("rating").isIntegralNumber()).isTrue();
         assertThat(voteJson.get("vote").asText()).isEqualTo("UPVOTE");
         assertThat(statusJson.get("reason").asText()).isEqualTo("Too hard");
+
+        var clanMissionJson = socketMapper.readTree(socketMapper.writeValueAsString(
+                new com.accsaber.backend.model.dto.response.clan.ClanMissionCompletedResponse(null,
+                        com.accsaber.backend.model.dto.response.mission.MissionResponse.builder().name("Score").build(),
+                        List.of(com.accsaber.backend.model.dto.response.mission.MissionContributorResponse.builder()
+                                .rank(1).contribution(12).build()))));
+
+        assertThat(clanMissionJson.get("mission").get("name").asText()).isEqualTo("Score");
+
+        var memberJson = socketMapper.readTree(socketMapper.writeValueAsString(
+                new com.accsaber.backend.model.dto.response.clan.ClanMemberChangeResponse(null, null)));
+        var levelJson = socketMapper.readTree(socketMapper.writeValueAsString(
+                new com.accsaber.backend.model.dto.response.clan.ClanLeveledUpResponse(null, 5, null)));
+
+        assertThat(memberJson.has("player")).isTrue();
+        assertThat(levelJson.get("level").isIntegralNumber()).isTrue();
+        assertThat(clanMissionJson.get("contributors").get(0).get("contribution").isIntegralNumber()).isTrue();
         assertThat(relayedJson.get("notification").get("title").asText()).isEqualTo("hi");
     }
 

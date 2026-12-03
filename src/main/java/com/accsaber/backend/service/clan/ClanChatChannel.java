@@ -14,6 +14,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 
 import com.accsaber.backend.model.dto.response.chat.ChatMessageResponse;
 import com.accsaber.backend.model.dto.response.chat.ChatUnreadResponse;
+import com.accsaber.backend.model.dto.response.clan.ClanFeedType;
 import com.accsaber.backend.model.dto.response.clan.PublicClanResponse;
 import com.accsaber.backend.model.entity.chat.ChatMessage;
 import com.accsaber.backend.model.entity.clan.Clan;
@@ -43,6 +44,7 @@ public class ClanChatChannel implements ChatChannel {
     private final ClanCosmeticService cosmeticService;
     private final ChatService chatService;
     private final ClanChatWebSocketHandler chatHandler;
+    private final ClanFeed clanFeed;
 
     public void announce(Clan clan, ChatNotice notice) {
         chatService.post(this, clan.getId(), ChatMessage.builder()
@@ -53,6 +55,12 @@ public class ClanChatChannel implements ChatChannel {
                 .subjectClan(notice.subjectClan())
                 .war(notice.war())
                 .build());
+        switch (notice.event()) {
+            case member_joined -> clanFeed.member(ClanFeedType.member_joined, clan, notice.actor());
+            case member_left -> clanFeed.member(ClanFeedType.member_left, clan, notice.actor());
+            default -> {
+            }
+        }
     }
 
     public ChatUnreadResponse unread(UUID clanId, PlayerUserDetails principal, Instant since, Boolean events) {

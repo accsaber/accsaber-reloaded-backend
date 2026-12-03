@@ -10,6 +10,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
@@ -23,7 +24,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
+import com.accsaber.backend.model.event.ClanLeveledUpEvent;
 import com.accsaber.backend.config.ClanProperties;
 import com.accsaber.backend.exception.ValidationException;
 import com.accsaber.backend.model.dto.response.clan.ClanLevelStepResponse;
@@ -73,6 +76,8 @@ class ClanLevelServiceTest {
     private ClanLevelItemRepository levelItemRepository;
     @Mock
     private ClanSeasonRepository seasonRepository;
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     private final ClanProperties clanProperties = new ClanProperties();
     private ClanLevelService levelService;
@@ -82,7 +87,7 @@ class ClanLevelServiceTest {
         lenient().when(clanRepository.requireActive(any())).thenCallRealMethod();
         levelService = new ClanLevelService(playerLevelService, clanRepository, memberRepository, grantRepository,
                 clanItemRepository, capacityRepository, warModeRepository, levelItemRepository, itemRepository,
-                clanProperties, seasonRepository);
+                clanProperties, seasonRepository, eventPublisher);
         lenient().when(playerLevelService.getLevelCurve()).thenReturn(new LevelCurve(100.0, 1.0, 100));
     }
 
@@ -189,6 +194,9 @@ class ClanLevelServiceTest {
             levelService.grantXp(clanId, new ClanXpAward(600.0, ClanXpSource.war_win, "w-1", false));
 
             verify(clanItemRepository).grantLevelItems(clanId, 0, 3);
+            ArgumentCaptor<ClanLeveledUpEvent> leveled = ArgumentCaptor.forClass(ClanLeveledUpEvent.class);
+            verify(eventPublisher).publishEvent(leveled.capture());
+            assertThat(leveled.getValue().level()).isEqualTo(3);
         }
 
         @Test
@@ -201,6 +209,7 @@ class ClanLevelServiceTest {
             levelService.grantXp(clanId, new ClanXpAward(20.0, ClanXpSource.mission, "m-2", false));
 
             verify(clanItemRepository, never()).grantLevelItems(eq(clanId), anyInt(), anyInt());
+            verifyNoInteractions(eventPublisher);
         }
 
         @Test

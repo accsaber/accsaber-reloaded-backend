@@ -21,6 +21,9 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.accsaber.backend.model.dto.response.clan.ClanFeedBroadcast;
+import com.accsaber.backend.model.dto.response.clan.ClanLeveledUpResponse;
+import com.accsaber.backend.model.dto.response.clan.ClanMemberChangeResponse;
+import com.accsaber.backend.model.dto.response.clan.ClanMissionCompletedResponse;
 import com.accsaber.backend.model.dto.response.clan.ClanWarHitResponse;
 import com.accsaber.backend.model.dto.response.clan.ClanWarResponse;
 import com.accsaber.backend.model.dto.response.clan.PublicClanResponse;
@@ -166,6 +169,12 @@ public class WebhookEventListener {
             case alliance_ended -> publish(WebhookEvent.CLAN_ALLIANCE_ENDED, listedClans(frame), frame);
             case rival_declared -> publish(WebhookEvent.CLAN_RIVAL_DECLARED, listedClans(frame), frame);
             case season_closed -> publish(WebhookEvent.CLAN_SEASON_CLOSED, List.of(), frame);
+            case member_joined -> publish(WebhookEvent.CLAN_MEMBER_JOINED, member(frame), frame);
+            case member_left -> publish(WebhookEvent.CLAN_MEMBER_LEFT, member(frame), frame);
+            case leveled_up -> publish(WebhookEvent.CLAN_LEVELED_UP,
+                    List.of(clan.key(((ClanLeveledUpResponse) frame.data()).clan().id())), frame);
+            case mission_completed -> publish(WebhookEvent.CLAN_MISSION_COMPLETED,
+                    List.of(clan.key(((ClanMissionCompletedResponse) frame.data()).clan().id())), frame);
             case war_break -> {
             }
         }
@@ -232,6 +241,11 @@ public class WebhookEventListener {
 
     private static List<String> warClans(ClanFeedBroadcast frame) {
         return clans(((ClanWarResponse) frame.data()).clanIds());
+    }
+
+    private static List<String> member(ClanFeedBroadcast frame) {
+        ClanMemberChangeResponse change = (ClanMemberChangeResponse) frame.data();
+        return List.of(clan.key(change.clan().id()), player.key(Long.valueOf(change.player().id())));
     }
 
     private static List<String> listedClans(ClanFeedBroadcast frame) {

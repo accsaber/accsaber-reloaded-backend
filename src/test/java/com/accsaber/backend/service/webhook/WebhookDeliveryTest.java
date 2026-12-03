@@ -229,6 +229,32 @@ class WebhookDeliveryTest {
         }
 
         @Test
+        void aLeaveNamesThePlayerAndALevelUpListsWhatItUnlocked() {
+            String left = messages.body("clan.member.left", "{\"clan\":{\"slug\":\"owls\",\"name\":\"Owls\"},"
+                    + "\"player\":{\"id\":\"7\",\"name\":\"Tiku\"}}");
+            String leveled = messages.body("clan.leveled.up", "{\"clan\":{\"slug\":\"owls\",\"name\":\"Owls\"},"
+                    + "\"level\":5,\"unlocks\":{\"capacities\":{\"member_slots\":2},\"arenas\":[\"category_turf\"],"
+                    + "\"rulesets\":[],\"cosmetics\":[{\"name\":\"Rampart\"}]}}");
+
+            assertThat(left).contains("[**Tiku**](https://accsaber.com/players/7) left "
+                    + "[**Owls**](https://accsaber.com/clans/owls)");
+            assertThat(leveled).contains("reached level **5**")
+                    .contains("{\"name\":\"Unlocked\",\"value\":\"+2 member slots, category turf, Rampart\"");
+        }
+
+        @Test
+        void aClanMissionNamesTheClanAndItsTopContributors() {
+            String body = messages.body("clan.mission.completed", "{\"clan\":{\"slug\":\"owls\",\"name\":\"Owls\"},"
+                    + "\"mission\":{\"name\":\"Score 40 times\",\"clanXpReward\":600},"
+                    + "\"contributors\":[{\"player\":{\"id\":\"7\",\"name\":\"Tiku\"}}]}");
+
+            assertThat(body).contains("[**Owls**](https://accsaber.com/clans/owls) completed the clan mission "
+                    + "**Score 40 times**")
+                    .contains("{\"name\":\"Top contributors\",\"value\":\"[**Tiku**](https://accsaber.com/players/7)\"")
+                    .contains("{\"name\":\"Clan XP\",\"value\":\"600\"");
+        }
+
+        @Test
         void aVoteNeverNamesWhoCastItAndCarriesItsReason() {
             String body = messages.body("map.vote.cast", "{\"map\":{\"id\":\"" + UUID.randomUUID()
                     + "\",\"songName\":\"Reality Check\",\"difficulty\":\"HARD\"},\"vote\":\"DOWNVOTE\","

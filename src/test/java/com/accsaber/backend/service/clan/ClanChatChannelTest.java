@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
@@ -23,6 +24,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.accsaber.backend.model.dto.response.clan.ClanFeedType;
 import com.accsaber.backend.exception.ForbiddenException;
 import com.accsaber.backend.model.dto.response.chat.ChatUnreadResponse;
 import com.accsaber.backend.model.dto.response.clan.PublicClanResponse;
@@ -54,6 +56,8 @@ class ClanChatChannelTest {
     private ChatService chatService;
     @Mock
     private ClanChatWebSocketHandler chatHandler;
+    @Mock
+    private ClanFeed clanFeed;
 
     @InjectMocks
     private ClanChatChannel channel;
@@ -102,6 +106,20 @@ class ClanChatChannelTest {
         assertThat(posted.getValue().getEvent()).isEqualTo(ChatEvent.alliance_formed);
         assertThat(posted.getValue().getSubjectClan()).isSameAs(lapiz);
         assertThat(posted.getValue().getContent()).isNull();
+    }
+
+    @Test
+    void joinsAndLeavesGoOutOnTheClanFeedButKicksStayInTheClan() {
+        User kicked = User.builder().id(2L).name("Kicked").build();
+
+        channel.announce(owls, ChatNotice.ofPlayer(ChatEvent.member_joined, founder, null));
+        channel.announce(owls, ChatNotice.ofPlayer(ChatEvent.member_left, kicked, null));
+        channel.announce(owls, ChatNotice.ofPlayer(ChatEvent.member_kicked, founder, kicked));
+        channel.announce(owls, ChatNotice.ofClan(ChatEvent.alliance_formed, founder, lapiz));
+
+        verify(clanFeed).member(ClanFeedType.member_joined, owls, founder);
+        verify(clanFeed).member(ClanFeedType.member_left, owls, kicked);
+        verifyNoMoreInteractions(clanFeed);
     }
 
     @Test
