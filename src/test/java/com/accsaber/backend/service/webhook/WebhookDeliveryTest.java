@@ -78,7 +78,7 @@ class WebhookDeliveryTest {
             WebhookClient client = mock(WebhookClient.class);
             when(client.post(any(), any(), any()))
                     .thenReturn(Mono.just(new WebhookClient.Result(204, null)));
-            WebhookSender sender = new WebhookSender(null, client, signer, new DiscordMessages(List.of()));
+            WebhookSender sender = new WebhookSender(null, client, signer, new DiscordMessages(List.of("accsaber.com")));
             String url = "https://a.example.com/hook";
 
             sender.ping(url, WebhookFormat.json);
