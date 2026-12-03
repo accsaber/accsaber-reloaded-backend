@@ -34,6 +34,7 @@ public enum UserSettingKey {
     APPEARANCE_HIDE_RELOADED_PROFILE_FEATURES("appearance.hideReloadedProfileFeatures", Boolean.class, false, false),
     APPEARANCE_SHOW_STATISTICS_CHART("appearance.showStatisticsChart", Boolean.class, false, false),
     APPEARANCE_CLAN_CHAT_BUBBLE("appearance.clanChatBubble", Boolean.class, true, false),
+    APPEARANCE_ANIMATE_ITEMS_ON_MOBILE("appearance.animateItemsOnMobile", Boolean.class, true, false),
 
     CLANS_WAR_PARTICIPATION("clans.warParticipation", Boolean.class, true, false),
 
