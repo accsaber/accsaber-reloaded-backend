@@ -97,7 +97,8 @@ class BeatLeaderScores implements PlatformScores<BeatLeaderScoreResponse> {
 
     @Override
     public boolean banned(BeatLeaderScoreResponse score) {
-        return PlatformScoreMapper.hasBannedModifier(score.getModifiers());
+        return PlatformScoreMapper.hasBannedModifier(score.getModifiers())
+                || (score.getPlayer() != null && score.getPlayer().isBot());
     }
 
     @Override

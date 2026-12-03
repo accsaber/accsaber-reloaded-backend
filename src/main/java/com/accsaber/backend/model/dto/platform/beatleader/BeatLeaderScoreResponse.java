@@ -32,5 +32,6 @@ public class BeatLeaderScoreResponse {
         private String name;
         private String avatar;
         private String country;
+        private boolean bot;
     }
 }

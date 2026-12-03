@@ -74,6 +74,9 @@ public class ScoreIngestionService {
                     blScore.getLeaderboardId());
             return;
         }
+        if (blScore.getPlayer().isBot()) {
+            return;
+        }
 
         boolean ranked = onRankedLeaderboard && !PlatformScoreMapper.hasBannedModifier(blScore.getModifiers());
         ingest("BL", ranked, metricsService.getBlScoresIngested(), () -> {

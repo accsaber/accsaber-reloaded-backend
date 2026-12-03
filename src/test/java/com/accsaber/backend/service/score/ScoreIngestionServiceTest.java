@@ -211,6 +211,18 @@ class ScoreIngestionServiceTest {
 
                         verify(scoreService, after(500).never()).submit(any());
                 }
+
+                @Test
+                void skipsScore_fromBeatLeaderBot() {
+                        BeatLeaderScoreResponse blScore = buildBlScore("bl_123", "");
+                        blScore.getPlayer().setBot(true);
+
+                        ingestionService.handleBeatLeaderScore(blScore);
+
+                        verify(scoreService, after(500).never()).submit(any());
+                        verify(scoreService, never()).submitCampaignScore(any());
+                        verifyNoInteractions(playerImportService);
+                }
         }
 
         @Nested
