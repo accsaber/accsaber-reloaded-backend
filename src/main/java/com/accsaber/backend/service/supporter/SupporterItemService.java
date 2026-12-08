@@ -30,7 +30,7 @@ import lombok.extern.slf4j.Slf4j;
 public class SupporterItemService {
 
     private static final List<TierItem> TIER_ITEMS = List.of(
-            new TierItem(0, "profile_border_shape", "Supporter Frame"),
+            new TierItem(0, "profile_border_shape", "Extra Life"),
             new TierItem(1, "profile_border_color", "Bronze Afterglow"),
             new TierItem(1, "title", "1UP"),
             new TierItem(1, "profile_thumbnail_background", "Coin Slot"),
