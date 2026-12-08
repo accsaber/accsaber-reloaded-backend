@@ -31,6 +31,7 @@ import com.accsaber.backend.service.score.ScoreRecalculationService;
 import com.accsaber.backend.service.score.UserScoreBackfillService;
 import com.accsaber.backend.service.score.XPReweightService;
 import com.accsaber.backend.service.songsuggest.SongSuggestService;
+import com.accsaber.backend.service.supporter.SupporterItemService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -54,6 +55,7 @@ public class AdminJobService {
     private final ComplexityEstimateService complexityEstimateService;
     private final ClanRoster clanRoster;
     private final ClanWarRosterService clanWarRosterService;
+    private final SupporterItemService supporterItemService;
 
     public List<JobTypeResponse> catalogue() {
         return Arrays.stream(JobType.values()).map(JobTypeResponse::from).toList();
@@ -143,6 +145,7 @@ public class AdminJobService {
 
             case WAIVE_CLAN_JOIN_COOLDOWN -> clanRoster.waiveCooldown(request.getUserId());
             case RESYNC_CLAN_WAR_ROSTERS -> clanWarRosterService.resyncAll();
+            case GRANT_SUPPORTER_ITEMS -> supporterItemService.grantMissing();
             case REGENERATE_SONG_SUGGEST -> songSuggestService.regenerateAsync();
             case REFRESH_COMPLEXITY_ESTIMATES -> complexityEstimateService.refreshAllAsync();
         };

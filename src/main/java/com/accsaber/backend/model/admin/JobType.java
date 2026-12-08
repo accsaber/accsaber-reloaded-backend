@@ -135,6 +135,10 @@ public enum JobType {
             "Rebuilds the fighter list of every war in prep or in progress from the clans as they are right now."
                     + " Use it when a war is missing fighters or shows people who already left."),
 
+    GRANT_SUPPORTER_ITEMS(JobGroup.MISC, "Hand out missing supporter items",
+            "Gives every active supporter the items of their tier they do not own yet. Run it after adding"
+                    + " or renaming a supporter item. Safe to re-run."),
+
     REGENERATE_SONG_SUGGEST(JobGroup.MISC, "Regenerate song suggestions",
             "Rebuilds the song suggestion data from current scores.");
 

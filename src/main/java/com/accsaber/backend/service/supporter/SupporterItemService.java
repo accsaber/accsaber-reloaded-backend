@@ -6,9 +6,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -53,13 +53,16 @@ public class SupporterItemService {
         }
     }
 
-    @Scheduled(cron = "${accsaber.scheduler.supporter-item-sync-cron:0 35 4 * * *}")
     @Transactional
-    public void grantMissing() {
+    public CompletableFuture<Void> grantMissing() {
         List<SupporterAccount> active = supporterAccountRepository.findActive();
         List<Unlock> unlocks = unlocks();
-        if (active.isEmpty() || unlocks.isEmpty())
-            return;
+        if (!active.isEmpty() && !unlocks.isEmpty())
+            grantMissing(active, unlocks);
+        return CompletableFuture.completedFuture(null);
+    }
+
+    private void grantMissing(List<SupporterAccount> active, List<Unlock> unlocks) {
         Map<Long, Set<UUID>> owned = userItemLinkRepository.findOwnedPairs(
                 active.stream().map(SupporterAccount::getUserId).toList(),
                 unlocks.stream().map(unlock -> unlock.item().getId()).toList()).stream()
