@@ -44,10 +44,6 @@ public record InventoryFilter(
         return Texts.trimToNull(search);
     }
 
-    public Boolean deprecatedEffective() {
-        return deprecated == null ? Boolean.FALSE : deprecated;
-    }
-
     private static <T> List<T> nullIfEmpty(List<T> values) {
         return values == null || values.isEmpty() ? null : values;
     }

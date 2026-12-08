@@ -202,6 +202,7 @@ accsaber:
     player-refresh-cron: "0 0 4 * * *"
     songsuggest-cron: "0 0 4 * * MON"
     supporter-debit-cron: "0 30 4 * * *"
+    supporter-item-sync-cron: "0 35 4 * * *"
   cdn:
     storage-path: ${CDN_STORAGE_PATH:./data/cdn}
     base-url: ${CDN_BASE_URL:http://localhost:8080/cdn}

@@ -17,13 +17,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.accsaber.backend.model.entity.supporter.SupporterAccount;
 import com.accsaber.backend.model.entity.supporter.SupporterTier;
-import com.accsaber.backend.repository.item.ItemRepository;
 import com.accsaber.backend.repository.supporter.KofiEventRepository;
 import com.accsaber.backend.repository.supporter.SupporterAccountRepository;
 import com.accsaber.backend.repository.supporter.SupporterTierRepository;
 import com.accsaber.backend.repository.user.OauthConnectionRepository;
 import com.accsaber.backend.repository.user.UserRepository;
-import com.accsaber.backend.service.item.ItemAwardService;
 
 @ExtendWith(MockitoExtension.class)
 class SupporterServiceTest {
@@ -40,9 +38,7 @@ class SupporterServiceTest {
     @Mock
     private UserRepository userRepository;
     @Mock
-    private ItemRepository itemRepository;
-    @Mock
-    private ItemAwardService itemAwardService;
+    private SupporterItemService supporterItemService;
     @Mock
     private OauthConnectionRepository oauthConnectionRepository;
 
@@ -51,7 +47,7 @@ class SupporterServiceTest {
     @BeforeEach
     void setUp() {
         service = new SupporterService(kofiEventRepository, supporterAccountRepository, supporterTierRepository,
-                userRepository, itemRepository, itemAwardService, oauthConnectionRepository);
+                userRepository, supporterItemService, oauthConnectionRepository);
     }
 
     private SupporterAccount dueAccount(int balanceCents, Duration sinceLastDebit) {

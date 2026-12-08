@@ -17,6 +17,9 @@ public interface SupporterAccountRepository extends JpaRepository<SupporterAccou
     @Query("SELECT a FROM SupporterAccount a WHERE a.currentTier IS NOT NULL AND a.lastDebitAt <= :cutoff")
     List<SupporterAccount> findActiveTiersDueForDebit(@Param("cutoff") Instant cutoff);
 
+    @Query("SELECT a FROM SupporterAccount a JOIN FETCH a.currentTier")
+    List<SupporterAccount> findActive();
+
     @Query("SELECT a FROM SupporterAccount a JOIN FETCH a.currentTier "
             + "WHERE a.userId IN :userIds AND a.currentTier IS NOT NULL")
     List<SupporterAccount> findActiveByUserIds(@Param("userIds") Collection<Long> userIds);

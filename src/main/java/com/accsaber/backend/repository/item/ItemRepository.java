@@ -1,5 +1,6 @@
 package com.accsaber.backend.repository.item;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -53,7 +54,8 @@ public interface ItemRepository extends JpaRepository<Item, UUID> {
 
     List<Item> findByMissionPoolableTrueAndActiveTrueAndDeprecatedFalse();
 
-    Optional<Item> findByType_KeyAndNameAndActiveTrue(String typeKey, String name);
+    @Query("SELECT i FROM Item i JOIN FETCH i.type WHERE i.name IN :names AND i.active = true")
+    List<Item> findActiveByNames(@Param("names") Collection<String> names);
 
     boolean existsByType_IdAndName(UUID typeId, String name);
 

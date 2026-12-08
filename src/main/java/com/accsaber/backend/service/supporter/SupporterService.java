@@ -4,13 +4,17 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.HashSet;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,25 +25,23 @@ import com.accsaber.backend.exception.UnauthorizedException;
 import com.accsaber.backend.model.dto.request.supporter.ManualSupporterGrantRequest;
 import com.accsaber.backend.model.dto.response.supporter.ManualSupporterGrantResponse;
 import com.accsaber.backend.model.dto.response.supporter.SupporterCreditsRowResponse;
-import com.accsaber.backend.model.entity.item.Item;
-import com.accsaber.backend.model.entity.item.ItemSource;
 import com.accsaber.backend.model.entity.supporter.KofiClaimSource;
 import com.accsaber.backend.model.entity.supporter.KofiEvent;
 import com.accsaber.backend.model.entity.supporter.KofiEventType;
 import com.accsaber.backend.model.entity.supporter.SupporterAccount;
 import com.accsaber.backend.model.entity.supporter.SupporterTier;
 import com.accsaber.backend.model.entity.user.User;
-import com.accsaber.backend.repository.item.ItemRepository;
 import com.accsaber.backend.repository.supporter.KofiEventRepository;
 import com.accsaber.backend.repository.supporter.SupporterAccountRepository;
 import com.accsaber.backend.repository.supporter.SupporterTierRepository;
+import com.accsaber.backend.repository.user.OauthConnectionRepository;
 import com.accsaber.backend.repository.user.UserRepository;
 import com.accsaber.backend.service.clan.ClanRefCache;
-import com.accsaber.backend.service.item.ItemAwardService;
 import com.accsaber.backend.util.Rounding;
 import com.accsaber.backend.util.Texts;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -57,9 +59,8 @@ public class SupporterService {
     private final SupporterAccountRepository supporterAccountRepository;
     private final SupporterTierRepository supporterTierRepository;
     private final UserRepository userRepository;
-    private final ItemRepository itemRepository;
-    private final ItemAwardService itemAwardService;
-    private final com.accsaber.backend.repository.user.OauthConnectionRepository oauthConnectionRepository;
+    private final SupporterItemService supporterItemService;
+    private final OauthConnectionRepository oauthConnectionRepository;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -123,7 +124,7 @@ public class SupporterService {
         if (event.getEmail() == null || event.getEmail().isBlank())
             return;
         List<Long> prior = kofiEventRepository.findClaimedUserIdsByEmail(
-                event.getEmail(), org.springframework.data.domain.PageRequest.of(0, 1));
+                event.getEmail(), PageRequest.of(0, 1));
         if (prior.isEmpty())
             return;
         try {
@@ -207,7 +208,7 @@ public class SupporterService {
         Instant now = Instant.now();
         String txnId = "manual-" + UUID.randomUUID();
 
-        com.fasterxml.jackson.databind.node.ObjectNode payload = objectMapper.createObjectNode();
+        ObjectNode payload = objectMapper.createObjectNode();
         payload.put("manual", true);
         payload.put("grantedAt", now.toString());
         if (note != null && !note.isBlank())
@@ -266,10 +267,10 @@ public class SupporterService {
     }
 
     @Transactional(readOnly = true)
-    public java.util.Map<Long, String> findCurrentTiersByUserIds(java.util.Collection<Long> userIds) {
+    public Map<Long, String> findCurrentTiersByUserIds(Collection<Long> userIds) {
         if (userIds == null || userIds.isEmpty())
-            return java.util.Map.of();
-        java.util.Map<Long, String> result = new java.util.HashMap<>();
+            return Map.of();
+        Map<Long, String> result = new HashMap<>();
         for (SupporterAccount a : supporterAccountRepository.findActiveByUserIds(userIds)) {
             result.put(a.getUserId(), a.getCurrentTier().getTierKey());
         }
@@ -277,8 +278,8 @@ public class SupporterService {
     }
 
     @Transactional(readOnly = true)
-    public org.springframework.data.domain.Page<SupporterCreditsRowResponse> findCredits(
-            String status, org.springframework.data.domain.Pageable pageable) {
+    public Page<SupporterCreditsRowResponse> findCredits(
+            String status, Pageable pageable) {
         String normalized = status == null ? "all" : status.toLowerCase();
         if (!normalized.equals("all") && !normalized.equals("active") && !normalized.equals("past")) {
             normalized = "all";
@@ -301,9 +302,9 @@ public class SupporterService {
     }
 
     @Transactional(readOnly = true)
-    public org.springframework.data.domain.Page<KofiEvent> findEvents(
+    public Page<KofiEvent> findEvents(
             String status, Long userId, String search,
-            org.springframework.data.domain.Pageable pageable) {
+            Pageable pageable) {
         String normalized = status == null ? "all" : status.toLowerCase();
         if (!normalized.equals("all") && !normalized.equals("unclaimed") && !normalized.equals("claimed")) {
             normalized = "all";
@@ -349,7 +350,7 @@ public class SupporterService {
         }
 
         supporterAccountRepository.save(account);
-        grantTierItems(userId, account.getCurrentTier().getTierKey());
+        supporterItemService.grant(userId, account.getCurrentTier());
     }
 
     @Scheduled(cron = "${accsaber.scheduler.supporter-debit-cron:0 30 4 * * *}")
@@ -454,44 +455,6 @@ public class SupporterService {
 
     private boolean isHigherTier(SupporterTier candidate, SupporterTier current) {
         return candidate.getSortOrder() > current.getSortOrder();
-    }
-
-    private void grantTierItems(Long userId, String tierKey) {
-        Set<TierItemRef> refs = new HashSet<>();
-        refs.add(new TierItemRef("profile_border_shape", "Supporter Frame"));
-        if (rankOf(tierKey) >= 1) {
-            refs.add(new TierItemRef("profile_border_color", "Bronze Supporter Color"));
-            refs.add(new TierItemRef("title", "Bronze Helper"));
-        }
-        if (rankOf(tierKey) >= 2) {
-            refs.add(new TierItemRef("profile_border_color", "Silver Supporter Color"));
-            refs.add(new TierItemRef("title", "Silver Hero"));
-        }
-        if (rankOf(tierKey) >= 3) {
-            refs.add(new TierItemRef("profile_border_color", "Golden Supporter Color"));
-            refs.add(new TierItemRef("title", "Golden Legend"));
-        }
-        for (TierItemRef ref : refs) {
-            Optional<Item> item = itemRepository.findByType_KeyAndNameAndActiveTrue(ref.typeKey, ref.name);
-            if (item.isEmpty()) {
-                log.warn("Supporter item missing: {} / {}", ref.typeKey, ref.name);
-                continue;
-            }
-            itemAwardService.awardSystem(userId, item.get().getId(), ItemSource.supporter_tier, tierKey,
-                    "Supported the platform through Ko-fi.");
-        }
-    }
-
-    private int rankOf(String tierKey) {
-        return switch (tierKey) {
-            case "bronze" -> 1;
-            case "silver" -> 2;
-            case "gold" -> 3;
-            default -> 0;
-        };
-    }
-
-    private record TierItemRef(String typeKey, String name) {
     }
 
     private static String textOrNull(JsonNode node, String field) {

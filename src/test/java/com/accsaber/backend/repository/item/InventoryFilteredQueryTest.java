@@ -96,6 +96,19 @@ class InventoryFilteredQueryTest extends PostgresQueryTest {
                 "Probe Owned:link", "Probe Stack:link");
     }
 
+    @Test
+    @DisplayName("a deprecated item is listed when owned and never as a missing item")
+    void deprecatedItemsShowOnlyWhenOwned() {
+        Item vintage = item("Probe Vintage", true);
+        vintage.setDeprecated(true);
+        link(vintage, 1L);
+        item("Probe Retired", true).setDeprecated(true);
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(names(true, null, null)).contains("Probe Vintage:link").doesNotContain("Probe Retired:none");
+    }
+
     private List<String> names(boolean includeUnowned, List<String> modifierKeys, Boolean duplicates) {
         return names(includeUnowned, modifierKeys, duplicates, null);
     }
@@ -103,7 +116,7 @@ class InventoryFilteredQueryTest extends PostgresQueryTest {
     private List<String> names(boolean includeUnowned, List<String> modifierKeys, Boolean duplicates,
             Boolean equipped) {
         return linkRepository.findInventoryFiltered(owner.getId(), includeUnowned, null, null, modifierKeys, null,
-                null, null, false, SEARCH, duplicates, equipped, equipped == null ? null : List.of(singleLinkId),
+                null, null, null, SEARCH, duplicates, equipped, equipped == null ? null : List.of(singleLinkId),
                 Pageable.unpaged())
                 .map(row -> ((Item) row[0]).getName() + (row[1] != null ? ":link" : ":none"))
                 .getContent();

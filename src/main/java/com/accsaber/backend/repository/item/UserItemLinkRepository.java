@@ -49,7 +49,7 @@ public interface UserItemLinkRepository extends JpaRepository<UserItemLink, UUID
                                 ON cs.sourceId = l.sourceId
                                 AND l.source = com.accsaber.backend.model.entity.item.ItemSource.crate_drop
                         LEFT JOIN cs.crateItem ci
-                        WHERE (l.id IS NOT NULL OR (:includeUnowned = TRUE AND i.visible = TRUE AND i.active = TRUE
+                        WHERE (l.id IS NOT NULL OR (:includeUnowned = TRUE AND i.visible = TRUE AND i.active = TRUE AND i.deprecated = FALSE
                                 AND (pt IS NULL OR pt.key <> 'clan_cosmetic')))
                         AND (:typeKeys IS NULL OR t.key IN :typeKeys OR pt.key IN :typeKeys)
                         AND (:rarities IS NULL OR i.rarity IN :rarities)
@@ -97,6 +97,11 @@ public interface UserItemLinkRepository extends JpaRepository<UserItemLink, UUID
                         Pageable pageable);
 
         boolean existsByUser_IdAndItem_Id(Long userId, UUID itemId);
+
+        @Query("SELECT l.user.id, l.item.id FROM UserItemLink l WHERE l.user.id IN :userIds AND l.item.id IN :itemIds")
+        List<Object[]> findOwnedPairs(
+                        @Param("userIds") Collection<Long> userIds,
+                        @Param("itemIds") Collection<UUID> itemIds);
 
         long countByUser_IdAndItem_IdAndSourceAndSourceId(Long userId, UUID itemId, ItemSource source,
                         String sourceId);

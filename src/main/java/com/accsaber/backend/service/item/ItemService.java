@@ -155,7 +155,7 @@ public class ItemService {
                 f.tradeable(),
                 f.sourcesOrNull(),
                 f.crateItemIdsOrNull(),
-                f.deprecatedEffective(),
+                f.deprecated(),
                 f.searchOrNull(),
                 f.duplicates(),
                 equippedLinkIds.isEmpty() ? null : f.equipped(),
