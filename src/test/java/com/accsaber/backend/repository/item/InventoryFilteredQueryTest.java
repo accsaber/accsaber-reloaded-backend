@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
 
 import com.accsaber.backend.PostgresQueryTest;
+import com.accsaber.backend.model.entity.item.CrateContent;
 import com.accsaber.backend.model.entity.item.Item;
 import com.accsaber.backend.model.entity.item.ItemModifier;
 import com.accsaber.backend.model.entity.item.ItemSource;
@@ -107,6 +108,25 @@ class InventoryFilteredQueryTest extends PostgresQueryTest {
         entityManager.clear();
 
         assertThat(names(true, null, null)).contains("Probe Vintage:link").doesNotContain("Probe Retired:none");
+    }
+
+    @Test
+    @DisplayName("a crate filter keeps the missing items that crate can drop")
+    void crateFilterKeepsMissingItemsInItsPool() {
+        Item crate = item("Probe Crate", true);
+        Item reward = item("Probe Reward", true);
+        entityManager.persist(CrateContent.builder()
+                .id(new CrateContent.CrateContentId(crate.getId(), reward.getId()))
+                .crateItem(crate).rewardItem(reward).dropWeight(1).build());
+        entityManager.flush();
+        entityManager.clear();
+
+        List<String> rows = linkRepository.findInventoryFiltered(owner.getId(), true, null, null, null, null,
+                null, List.of(crate.getId()), null, SEARCH, null, null, null, Pageable.unpaged())
+                .map(row -> ((Item) row[0]).getName() + (row[1] != null ? ":link" : ":none"))
+                .getContent();
+
+        assertThat(rows).containsExactly("Probe Reward:none");
     }
 
     private List<String> names(boolean includeUnowned, List<String> modifierKeys, Boolean duplicates) {

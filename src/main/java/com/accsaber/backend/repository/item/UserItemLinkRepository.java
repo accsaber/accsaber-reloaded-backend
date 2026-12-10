@@ -57,7 +57,9 @@ public interface UserItemLinkRepository extends JpaRepository<UserItemLink, UUID
                                 SELECT m FROM l.modifiers m WHERE m.key IN :modifierKeys))
                         AND (:tradeable IS NULL OR i.tradeable = :tradeable)
                         AND (:sources IS NULL OR l.source IN :sources)
-                        AND (:crateItemIds IS NULL OR ci.id IN :crateItemIds)
+                        AND (:crateItemIds IS NULL OR ci.id IN :crateItemIds
+                                OR (l.id IS NULL AND EXISTS (SELECT cc FROM CrateContent cc
+                                        WHERE cc.rewardItem = i AND cc.crateItem.id IN :crateItemIds)))
                         AND (:deprecated IS NULL OR i.deprecated = :deprecated)
                         AND (CAST(:search AS string) IS NULL
                                 OR LOWER(i.name) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')))
