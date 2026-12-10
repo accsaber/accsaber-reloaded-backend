@@ -257,10 +257,11 @@ public class MapImportService {
         MapDifficulty difficulty = mapDifficultyRepository.findByIdAndActiveTrue(difficultyId)
                 .orElseThrow(() -> new ResourceNotFoundException("MapDifficulty", difficultyId));
 
-        if (difficulty.getStatus() != MapDifficultyStatus.QUEUE
+        if (difficulty.getStatus() != MapDifficultyStatus.SUGGESTED
+                && difficulty.getStatus() != MapDifficultyStatus.QUEUE
                 && difficulty.getStatus() != MapDifficultyStatus.QUALIFIED) {
             throw new ValidationException(
-                    "Refresh is only allowed on QUEUE or QUALIFIED difficulties");
+                    "Refresh is only allowed on SUGGESTED, QUEUE or QUALIFIED difficulties");
         }
 
         String newBlId = request.getBlLeaderboardId();

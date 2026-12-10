@@ -106,7 +106,7 @@ public class RankingMapDifficultyController {
         }
 
         @Operation(summary = "Refresh from BeatLeader and BeatSaver", description = "Updates "
-                + "leaderboard IDs, max score and map info. QUEUE or QUALIFIED only.")
+                + "leaderboard IDs, max score and map info. SUGGESTED, QUEUE or QUALIFIED only.")
         @PostMapping("/{difficultyId}/refresh")
         @PreAuthorize("hasRole('RANKING_HEAD')")
         public ResponseEntity<MapDifficultyResponse> refresh(
