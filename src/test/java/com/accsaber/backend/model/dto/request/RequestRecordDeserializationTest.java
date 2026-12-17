@@ -56,6 +56,12 @@ import com.accsaber.backend.model.dto.request.market.PlaceBidRequest;
 import com.accsaber.backend.model.dto.request.milestone.ActivateMilestonesRequest;
 import com.accsaber.backend.model.dto.request.milestone.AddMapDifficultyLinksRequest;
 import com.accsaber.backend.model.dto.request.notification.BroadcastRequest;
+import com.accsaber.backend.model.dto.request.score.PluginNote;
+import com.accsaber.backend.model.dto.request.score.PluginNote.CutInfo;
+import com.accsaber.backend.model.dto.request.score.PluginNote.Hand;
+import com.accsaber.backend.model.dto.request.score.PluginNote.ScoreType;
+import com.accsaber.backend.model.dto.request.score.PluginSubmitRequest;
+import com.accsaber.backend.model.dto.request.score.PluginWallHit;
 import com.accsaber.backend.model.dto.request.staff.ForceChangePasswordRequest;
 import com.accsaber.backend.model.dto.request.staff.LinkUserRequest;
 import com.accsaber.backend.model.dto.request.staff.UpdateStaffRoleRequest;
@@ -73,6 +79,7 @@ import com.accsaber.backend.model.entity.clan.ClanRole;
 import com.accsaber.backend.model.entity.clan.war.ClanWarAidStatus;
 import com.accsaber.backend.model.entity.clan.war.ClanWarStatus;
 import com.accsaber.backend.model.entity.clan.war.ClanWarTeam;
+import com.accsaber.backend.model.entity.score.PlayEndType;
 import com.accsaber.backend.model.entity.staff.StaffRole;
 import com.accsaber.backend.model.entity.staff.StaffUserStatus;
 
@@ -169,6 +176,37 @@ class RequestRecordDeserializationTest {
     void deserializesObjectBody(String json, Record expected) {
         Object actual = mapper.readValue(json, expected.getClass());
         assertThat(actual).isEqualTo(expected);
+    }
+
+    @Test
+    void readsThePluginsNotes() {
+        PluginSubmitRequest body = mapper.readValue("""
+                {"endType": 1, "totalNotes": 400, "noteInfo": [
+                  {"score": 108, "maxScore": 115, "beat": 7.5, "cutInfo": {"preSwingValue": 68, "preSwingMax": 70,
+                   "accValue": 12, "accMax": 15, "postSwingValue": 28, "postSwingMax": 30},
+                   "scoreType": 0, "hand": 1, "posX": 2, "posY": 1, "direction": 1},
+                  {"scoreType": 1, "hand": 0}, {"scoreType": 2}, {"scoreType": 3}],
+                 "wallInfo": [{"beat": 12.25, "posX": 0, "posY": 2, "width": 2}]}
+                """, PluginSubmitRequest.class);
+
+        assertThat(body.getEndType()).isEqualTo(PlayEndType.restarted);
+        assertThat(body.getWallInfo()).containsExactly(new PluginWallHit(12.25f, 0, 2, 2));
+        assertThat(body.getNoteInfo()).containsExactly(
+                new PluginNote(ScoreType.normal, Hand.right, 115, new CutInfo(68, 70, 12, 28, 30), 7.5f, 2, 1),
+                new PluginNote(ScoreType.miss, Hand.left, null, null, null, null, null),
+                new PluginNote(ScoreType.badCut, null, null, null, null, null, null),
+                new PluginNote(ScoreType.bomb, null, null, null, null, null, null));
+    }
+
+    @Test
+    void brokenPluginNotesDoNotFailTheSubmission() {
+        PluginSubmitRequest body = mapper.readValue("""
+                {"endType": "exploded", "noteInfo": [{"scoreType": 9, "hand": "foot", "cutInfo": {"accValue": null}}, null]}
+                """, PluginSubmitRequest.class);
+
+        assertThat(body.getEndType()).isNull();
+        assertThat(body.getNoteInfo()).containsExactly(
+                new PluginNote(null, null, null, new CutInfo(null, null, null, null, null), null, null, null), null);
     }
 
     @Test

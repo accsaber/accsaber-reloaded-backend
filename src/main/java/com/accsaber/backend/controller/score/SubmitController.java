@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.accsaber.backend.model.dto.request.score.PluginSubmitRequest;
 import com.accsaber.backend.model.dto.response.score.ScoreResponse;
 import com.accsaber.backend.security.PlayerUserDetails;
-import com.accsaber.backend.service.score.ScoreService;
+import com.accsaber.backend.service.score.PluginSubmitService;
 
 import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.validation.Valid;
@@ -22,13 +22,13 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class SubmitController {
 
-    private final ScoreService scoreService;
+    private final PluginSubmitService pluginSubmitService;
 
     @PostMapping
     public ResponseEntity<ScoreResponse> submit(
             @Valid @RequestBody PluginSubmitRequest body,
             @AuthenticationPrincipal PlayerUserDetails principal) {
-        return scoreService.submitFromPlugin(body, principal)
+        return pluginSubmitService.submit(body, principal)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }

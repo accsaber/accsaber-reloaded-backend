@@ -116,6 +116,20 @@ class PlayerDataMergeQueryTest extends PostgresQueryTest {
     }
 
     @Test
+    void playsMoveToThePrimary() {
+        UUID map = (UUID) single("INSERT INTO maps (song_name, song_author, song_hash, map_author) "
+                + "VALUES ('s', 'a', ?1, 'm') RETURNING id", UUID.randomUUID().toString());
+        UUID difficulty = (UUID) single("INSERT INTO map_difficulties (map_id, difficulty, characteristic, status) "
+                + "VALUES (?1, 'Hard', 'Standard', 'campaign') RETURNING id", map);
+        run("INSERT INTO plays (user_id, ended_at, map_difficulty_id, end_type, modifier_ids, cuts, bomb_hits) "
+                + "VALUES (?1, NOW(), ?2, 'quit', '{}', '', '')", SECONDARY, difficulty);
+
+        merge();
+
+        assertThat(single("SELECT COUNT(*) FROM plays WHERE user_id = ?1", PRIMARY)).isEqualTo(1L);
+    }
+
+    @Test
     void supporterAccountMovesUnlessPrimaryHasOne() {
         run("INSERT INTO supporter_accounts (user_id, balance_cents) VALUES (?1, 500)", SECONDARY);
 

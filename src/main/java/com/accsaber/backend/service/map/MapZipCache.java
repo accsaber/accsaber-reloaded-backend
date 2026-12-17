@@ -33,31 +33,56 @@ public class MapZipCache {
     }
 
     public Optional<byte[]> get(String songHash) {
-        if (songHash == null || !SONG_HASH.matcher(songHash).matches()) {
+        if (!isSongHash(songHash)) {
             return Optional.empty();
         }
         String key = songHash.toLowerCase();
         Object lock = downloads.computeIfAbsent(key, hash -> new Object());
         synchronized (lock) {
             try {
-                return read(directory.resolve(key + ".zip"), songHash);
+                return read(fileOf(songHash), songHash);
             } finally {
                 downloads.remove(key, lock);
             }
         }
     }
 
+    public Optional<byte[]> getWithoutStoring(String songHash) {
+        if (!isSongHash(songHash)) {
+            return Optional.empty();
+        }
+        return stored(fileOf(songHash))
+                .or(() -> beatSaverClient.downloadMapZip(songHash));
+    }
+
+    private static boolean isSongHash(String songHash) {
+        return songHash != null && SONG_HASH.matcher(songHash).matches();
+    }
+
+    private Path fileOf(String songHash) {
+        return directory.resolve(songHash.toLowerCase() + ".zip");
+    }
+
     private Optional<byte[]> read(Path file, String songHash) {
-        if (Files.isRegularFile(file)) {
-            try {
-                return Optional.of(Files.readAllBytes(file));
-            } catch (IOException e) {
-                log.warn("Could not read cached zip {}: {}", file, e.getMessage());
-            }
+        Optional<byte[]> stored = stored(file);
+        if (stored.isPresent()) {
+            return stored;
         }
         Optional<byte[]> downloaded = beatSaverClient.downloadMapZip(songHash);
         downloaded.ifPresent(bytes -> store(file, bytes));
         return downloaded;
+    }
+
+    private Optional<byte[]> stored(Path file) {
+        if (!Files.isRegularFile(file)) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(Files.readAllBytes(file));
+        } catch (IOException e) {
+            log.warn("Could not read cached zip {}: {}", file, e.getMessage());
+            return Optional.empty();
+        }
     }
 
     private void store(Path file, byte[] bytes) {

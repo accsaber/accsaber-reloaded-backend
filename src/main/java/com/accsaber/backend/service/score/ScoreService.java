@@ -2,7 +2,6 @@ package com.accsaber.backend.service.score;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -11,17 +10,12 @@ import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import com.accsaber.backend.exception.ConflictException;
-import com.accsaber.backend.exception.ForbiddenException;
 import com.accsaber.backend.exception.ResourceNotFoundException;
-import com.accsaber.backend.exception.TooManyRequestsException;
 import com.accsaber.backend.exception.ValidationException;
 import com.accsaber.backend.model.dto.APResult;
-import com.accsaber.backend.model.dto.request.score.PluginSubmitRequest;
 import com.accsaber.backend.model.dto.request.score.SubmitScoreRequest;
 import com.accsaber.backend.model.dto.response.score.ScoreResponse;
 import com.accsaber.backend.model.entity.Modifier;
@@ -36,7 +30,6 @@ import com.accsaber.backend.repository.map.MapDifficultyRepository;
 import com.accsaber.backend.repository.score.ScoreModifierLinkRepository;
 import com.accsaber.backend.repository.score.ScoreRepository;
 import com.accsaber.backend.repository.user.UserRepository;
-import com.accsaber.backend.security.PlayerUserDetails;
 import com.accsaber.backend.service.campaign.CampaignEvaluationService;
 import com.accsaber.backend.service.infra.ModifierCacheService;
 import com.accsaber.backend.service.item.LevelUpAwardService;
@@ -44,7 +37,6 @@ import com.accsaber.backend.service.item.StrangeTrackingService;
 import com.accsaber.backend.service.map.MapDifficultyComplexityService;
 import com.accsaber.backend.service.map.MapDifficultyStatisticsService;
 import com.accsaber.backend.service.milestone.MilestoneEvaluationService;
-import com.accsaber.backend.service.staff.JwtService;
 import com.accsaber.backend.service.stats.RankingService;
 import com.accsaber.backend.service.stats.StatisticsService;
 import com.accsaber.backend.util.MapDifficultyMetrics;
@@ -79,64 +71,6 @@ public class ScoreService {
     private final TransactionTemplate transactionTemplate;
     private final StrangeTrackingService strangeTrackingService;
     private final ScoreQueryService scoreQueryService;
-    private final SubmitNonceService nonceService;
-    private final SubmitRateLimitService rateLimitService;
-
-    @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public Optional<ScoreResponse> submitFromPlugin(PluginSubmitRequest body, PlayerUserDetails principal) {
-        PlayerUserDetails.require(principal);
-        if (JwtService.SCOPE_WEB.equals(principal.getTokenScope())) {
-            throw new ForbiddenException(
-                    "Score submission requires a game session; website tokens cannot submit scores");
-        }
-        if (!nonceService.tryConsume(principal.getUserId(), body.getNonce())) {
-            throw new ConflictException("Duplicate submission: nonce already used");
-        }
-        if (!rateLimitService.tryAcquire(principal.getUserId())) {
-            throw new TooManyRequestsException("Submitting too fast; wait 60s between scores");
-        }
-        SubmitScoreRequest request = toSubmitRequest(body, principal.getUserId());
-        return transactionTemplate.execute(status -> submitPlayer(request));
-    }
-
-    private SubmitScoreRequest toSubmitRequest(PluginSubmitRequest body, Long userId) {
-        SubmitScoreRequest req = new SubmitScoreRequest();
-        req.setUserId(userId);
-        req.setMapDifficultyId(body.getMapDifficultyId());
-        req.setScore(body.getScore());
-        req.setScoreNoMods(body.getScoreNoMods());
-        req.setRank(0);
-        req.setRankWhenSet(0);
-        req.setMaxCombo(body.getMaxCombo());
-        req.setBadCuts(body.getBadCuts());
-        req.setMisses(body.getMisses());
-        req.setWallHits(body.getWallHits());
-        req.setBombHits(body.getBombHits());
-        req.setPauses(body.getPauses());
-        req.setStreak115(body.getStreak115());
-        req.setHmd(body.getHmd());
-        Instant now = Instant.now();
-        req.setTimeSet(body.getTimeSet() == null || body.getTimeSet().isAfter(now) ? now : body.getTimeSet());
-        req.setModifierIds(resolveModifierCodes(body.getModifierCodes()));
-        req.setPartial(body.isPartial());
-        return req;
-    }
-
-    private List<UUID> resolveModifierCodes(List<String> codes) {
-        if (codes == null || codes.isEmpty()) {
-            return List.of();
-        }
-        Map<String, UUID> codeToId = modifierCacheService.getModifierCodeToId();
-        List<UUID> ids = new ArrayList<>();
-        for (String code : codes) {
-            if (code == null) continue;
-            UUID id = codeToId.get(code.trim());
-            if (id != null) {
-                ids.add(id);
-            }
-        }
-        return ids;
-    }
 
     @Transactional
     public ScoreResponse submit(SubmitScoreRequest request) {

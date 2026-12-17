@@ -6,10 +6,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -31,17 +29,11 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.TransactionStatus;
-import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import com.accsaber.backend.exception.ConflictException;
-import com.accsaber.backend.exception.ForbiddenException;
 import com.accsaber.backend.exception.ResourceNotFoundException;
-import com.accsaber.backend.exception.TooManyRequestsException;
-import com.accsaber.backend.exception.UnauthorizedException;
 import com.accsaber.backend.exception.ValidationException;
 import com.accsaber.backend.model.dto.APResult;
-import com.accsaber.backend.model.dto.request.score.PluginSubmitRequest;
 import com.accsaber.backend.model.dto.request.score.SubmitScoreRequest;
 import com.accsaber.backend.model.dto.response.score.ScoreResponse;
 import com.accsaber.backend.model.entity.Category;
@@ -59,12 +51,10 @@ import com.accsaber.backend.repository.map.MapDifficultyRepository;
 import com.accsaber.backend.repository.score.ScoreModifierLinkRepository;
 import com.accsaber.backend.repository.score.ScoreRepository;
 import com.accsaber.backend.repository.user.UserRepository;
-import com.accsaber.backend.security.PlayerUserDetails;
 import com.accsaber.backend.service.map.MapDifficultyComplexityService;
 import com.accsaber.backend.service.map.MapDifficultyStatisticsService;
 import com.accsaber.backend.service.milestone.MilestoneEvaluationService;
 import com.accsaber.backend.service.player.DuplicateUserService;
-import com.accsaber.backend.service.staff.JwtService;
 import com.accsaber.backend.service.stats.RankingService;
 import com.accsaber.backend.service.stats.StatisticsService;
 
@@ -132,8 +122,7 @@ class ScoreServiceTest {
                                 strangeTrackingService,
                                 new ScoreQueryService(scoreRepository, modifierLinkRepository, null, mapDifficultyRepository,
                                                 mapComplexityService, xpCalculationService, duplicateUserService, null,
-                                                skillService, null),
-                                new SubmitNonceService(), new SubmitRateLimitService());
+                                                skillService, null));
                 lenient().when(duplicateUserService.resolvePrimaryUserId(any(Long.class)))
                                 .thenAnswer(inv -> inv.getArgument(0));
                 scoreCurve = Curve.builder()
@@ -682,134 +671,6 @@ class ScoreServiceTest {
                                         .multiplier(1.0)
                                         .active(true)
                                         .build();
-                }
-        }
-
-        @Nested
-        class SubmitFromPlugin {
-
-                private ScoreService service;
-                private PlayerUserDetails principal;
-
-                @BeforeEach
-                void setUp() {
-                        service = spy(scoreService);
-                        principal = new PlayerUserDetails(activeUser);
-                        lenient().when(transactionTemplate.execute(any())).thenAnswer(inv -> inv
-                                        .<TransactionCallback<?>>getArgument(0).doInTransaction(null));
-                }
-
-                private PluginSubmitRequest baseRequest() {
-                        PluginSubmitRequest r = new PluginSubmitRequest();
-                        r.setNonce(UUID.randomUUID().toString());
-                        r.setMapDifficultyId(UUID.randomUUID());
-                        r.setScore(900_000);
-                        r.setScoreNoMods(900_000);
-                        r.setTimeSet(Instant.now());
-                        return r;
-                }
-
-                private void acceptSubmission() {
-                        doReturn(Optional.of(ScoreResponse.builder().build())).when(service).submitPlayer(any());
-                }
-
-                private SubmitScoreRequest captureSubmitted() {
-                        ArgumentCaptor<SubmitScoreRequest> captor = ArgumentCaptor.forClass(SubmitScoreRequest.class);
-                        verify(service).submitPlayer(captor.capture());
-                        return captor.getValue();
-                }
-
-                @Test
-                void rejectsWhenPrincipalIsNull() {
-                        assertThatThrownBy(() -> service.submitFromPlugin(baseRequest(), null))
-                                        .isInstanceOf(UnauthorizedException.class);
-                        verify(service, never()).submitPlayer(any());
-                }
-
-                @Test
-                void rejectsWebScopeToken() {
-                        PlayerUserDetails webPrincipal = new PlayerUserDetails(activeUser, null, null,
-                                        JwtService.SCOPE_WEB);
-                        assertThatThrownBy(() -> service.submitFromPlugin(baseRequest(), webPrincipal))
-                                        .isInstanceOf(ForbiddenException.class);
-                        verify(service, never()).submitPlayer(any());
-                }
-
-                @Test
-                void forwardsBannedModifier_soCampaignRoutingCanDecide() {
-                        UUID nfId = UUID.randomUUID();
-                        UUID noId = UUID.randomUUID();
-                        when(modifierCacheService.getModifierCodeToId()).thenReturn(
-                                        java.util.Map.of("NF", nfId, "NO", noId));
-                        PluginSubmitRequest r = baseRequest();
-                        r.setModifierCodes(List.of("NF", "NO"));
-                        acceptSubmission();
-
-                        service.submitFromPlugin(r, principal);
-
-                        assertThat(captureSubmitted().getModifierIds()).containsExactlyInAnyOrder(nfId, noId);
-                }
-
-                @Test
-                void rejectsDuplicateNonce() {
-                        PluginSubmitRequest r = baseRequest();
-                        acceptSubmission();
-
-                        service.submitFromPlugin(r, principal);
-
-                        assertThatThrownBy(() -> service.submitFromPlugin(r, principal))
-                                        .isInstanceOf(ConflictException.class)
-                                        .hasMessageContaining("nonce");
-                }
-
-                @Test
-                void rejectsSecondSubmissionWithinRateLimitWindow() {
-                        acceptSubmission();
-
-                        service.submitFromPlugin(baseRequest(), principal);
-
-                        PluginSubmitRequest second = baseRequest();
-                        assertThatThrownBy(() -> service.submitFromPlugin(second, principal))
-                                        .isInstanceOf(TooManyRequestsException.class)
-                                        .hasMessageContaining("60s");
-                }
-
-                @Test
-                void acceptsHappyPath_passesUserIdFromPrincipal() {
-                        acceptSubmission();
-
-                        assertThat(service.submitFromPlugin(baseRequest(), principal)).isPresent();
-                        assertThat(captureSubmitted().getUserId()).isEqualTo(activeUser.getId());
-                }
-
-                @Test
-                void futureTimeSetIsClampedToNow() {
-                        PluginSubmitRequest r = baseRequest();
-                        r.setTimeSet(Instant.now().plusSeconds(86_400));
-                        acceptSubmission();
-
-                        service.submitFromPlugin(r, principal);
-
-                        assertThat(captureSubmitted().getTimeSet()).isBeforeOrEqualTo(Instant.now());
-                }
-
-                @Test
-                void pastTimeSetFromAnOfflineQueueIsKept() {
-                        PluginSubmitRequest r = baseRequest();
-                        Instant queued = Instant.now().minusSeconds(7 * 86_400);
-                        r.setTimeSet(queued);
-                        acceptSubmission();
-
-                        service.submitFromPlugin(r, principal);
-
-                        assertThat(captureSubmitted().getTimeSet()).isEqualTo(queued);
-                }
-
-                @Test
-                void discardedSubmission_isEmpty() {
-                        doReturn(Optional.empty()).when(service).submitPlayer(any());
-
-                        assertThat(service.submitFromPlugin(baseRequest(), principal)).isEmpty();
                 }
         }
 }

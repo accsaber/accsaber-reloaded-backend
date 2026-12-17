@@ -42,11 +42,25 @@ class MapZipCacheTest {
     }
 
     @Test
+    void readingWithoutStoringLeavesTheDiskAloneAndUsesACopyThatIsThere() {
+        when(beatSaverClient.downloadMapZip(HASH)).thenReturn(Optional.of(new byte[] { 1, 2, 3 }));
+        MapZipCache cache = new MapZipCache(beatSaverClient, directory.toString());
+
+        assertThat(cache.getWithoutStoring(HASH)).contains(new byte[] { 1, 2, 3 });
+        assertThat(directory.toFile().list()).isEmpty();
+
+        cache.get(HASH);
+        assertThat(cache.getWithoutStoring(HASH)).contains(new byte[] { 1, 2, 3 });
+        verify(beatSaverClient, times(2)).downloadMapZip(HASH);
+    }
+
+    @Test
     void anythingButASongHashIsRefusedBeforeTouchingTheDisk() {
         MapZipCache cache = new MapZipCache(beatSaverClient, directory.toString());
 
         assertThat(cache.get("../../etc/passwd")).isEmpty();
         assertThat(cache.get("abc")).isEmpty();
+        assertThat(cache.getWithoutStoring("../../etc/passwd")).isEmpty();
         verify(beatSaverClient, never()).downloadMapZip(any());
         assertThat(directory.toFile().list()).isEmpty();
     }
