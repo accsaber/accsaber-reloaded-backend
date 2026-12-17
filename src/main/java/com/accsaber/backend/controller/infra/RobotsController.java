@@ -16,8 +16,8 @@ public class RobotsController {
 
     private static final String DISALLOW_ALL = "User-agent: *\nDisallow: /\n";
 
-    @Operation(summary = "Keep crawlers out", description = "Only on environments "
-            + "like staging. Production does not serve it.")
+    @Operation(summary = "Keep crawlers out", description = "Only on environments like staging. Production doesn't "
+            + "serve it.")
     @GetMapping(value = "/robots.txt", produces = MediaType.TEXT_PLAIN_VALUE)
     public ResponseEntity<String> robots() {
         return ResponseEntity.ok(DISALLOW_ALL);

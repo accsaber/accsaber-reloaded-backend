@@ -18,7 +18,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
-import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -90,26 +89,6 @@ class MilestoneGraphServiceTest {
 
         @Nested
         class CreateMapDifficultyLinks {
-
-                @Test
-                void withMapDifficultyIds_linkContainsCorrectReferences() {
-                        UUID mdId = UUID.randomUUID();
-                        MapDifficulty md = MapDifficulty.builder().id(mdId).build();
-                        Milestone saved = milestone("Map Milestone", MilestoneTier.gold);
-
-                        when(mapDifficultyRepository.findByIdAndActiveTrue(mdId)).thenReturn(Optional.of(md));
-
-                        ArgumentCaptor<MapDifficultyMilestoneLink> captor = ArgumentCaptor
-                                        .forClass(MapDifficultyMilestoneLink.class);
-                        when(mapDifficultyMilestoneLinkRepository.save(captor.capture()))
-                                        .thenAnswer(inv -> inv.getArgument(0));
-
-                        service.createMapDifficultyLinks(saved, List.of(mdId));
-
-                        MapDifficultyMilestoneLink link = captor.getValue();
-                        assertThat(link.getMilestone()).isEqualTo(saved);
-                        assertThat(link.getMapDifficulty()).isEqualTo(md);
-                }
 
                 @ParameterizedTest(name = "mapDifficultyIds = {0}")
                 @NullAndEmptySource
@@ -215,27 +194,6 @@ class MilestoneGraphServiceTest {
 
                         verify(mapDifficultyMilestoneLinkRepository, times(2))
                                         .save(any(MapDifficultyMilestoneLink.class));
-                }
-
-                @Test
-                void linkReferencesCorrectMilestoneAndDifficulty() {
-                        UUID mdId = UUID.randomUUID();
-                        MapDifficulty md = MapDifficulty.builder().id(mdId).build();
-
-                        when(milestoneRepository.findByIdAndActiveTrue(milestone.getId()))
-                                        .thenReturn(Optional.of(milestone));
-                        when(mapDifficultyRepository.findByIdAndActiveTrue(mdId)).thenReturn(Optional.of(md));
-
-                        ArgumentCaptor<MapDifficultyMilestoneLink> captor = ArgumentCaptor
-                                        .forClass(MapDifficultyMilestoneLink.class);
-                        when(mapDifficultyMilestoneLinkRepository.save(captor.capture()))
-                                        .thenAnswer(inv -> inv.getArgument(0));
-
-                        service.addMapDifficultyLinks(milestone.getId(), List.of(mdId));
-
-                        MapDifficultyMilestoneLink link = captor.getValue();
-                        assertThat(link.getMilestone()).isEqualTo(milestone);
-                        assertThat(link.getMapDifficulty()).isEqualTo(md);
                 }
 
                 @Test

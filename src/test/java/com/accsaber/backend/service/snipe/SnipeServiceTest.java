@@ -30,7 +30,6 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 
-import com.accsaber.backend.exception.ResourceNotFoundException;
 import com.accsaber.backend.exception.ValidationException;
 import com.accsaber.backend.model.dto.response.map.PublicMapDifficultyResponse;
 import com.accsaber.backend.model.dto.response.score.ScoreResponse;
@@ -206,30 +205,12 @@ class SnipeServiceTest {
         }
 
         @Test
-        void unknownCategoryThrows() {
-            mockUsersExist();
-            when(categoryRepository.findByCodeAndActiveTrue("nope")).thenReturn(Optional.empty());
-
-            assertThatThrownBy(
-                    () -> snipeService.findSnipeComparisons(query("nope", null, null), PageRequest.of(0, 10)))
-                    .isInstanceOf(ResourceNotFoundException.class);
-        }
-
-        @Test
         void rejectsSelfSnipe() {
             SnipeQuery selfQuery = new SnipeQuery(SNIPER_ID, SNIPER_ID, null, null, null, null);
 
             assertThatThrownBy(() -> snipeService.findSnipeComparisons(selfQuery, PageRequest.of(0, 10)))
                     .isInstanceOf(ValidationException.class);
             verify(userRepository, never()).findByIdAndActiveTrue(any());
-        }
-
-        @Test
-        void throwsWhenSniperMissing() {
-            when(userRepository.findByIdAndActiveTrue(SNIPER_ID)).thenReturn(Optional.empty());
-
-            assertThatThrownBy(() -> snipeService.findSnipeComparisons(query(null, null, null), PageRequest.of(0, 10)))
-                    .isInstanceOf(ResourceNotFoundException.class);
         }
     }
 

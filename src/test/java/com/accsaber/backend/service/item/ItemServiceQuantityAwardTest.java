@@ -26,6 +26,7 @@ import com.accsaber.backend.model.entity.item.ItemModifier;
 import com.accsaber.backend.model.entity.item.ItemSource;
 import com.accsaber.backend.model.entity.item.ItemType;
 import com.accsaber.backend.model.entity.item.UserItemLink;
+import com.accsaber.backend.model.entity.notification.NotificationType;
 import com.accsaber.backend.model.entity.user.User;
 import com.accsaber.backend.repository.item.ItemModifierRepository;
 import com.accsaber.backend.repository.item.ItemRepository;
@@ -93,6 +94,23 @@ class ItemServiceQuantityAwardTest {
         itemAwardService.awardSystem(USER_ID, ITEM_ID, ItemSource.campaign_difficulty, NODE_ID, "reward", 2);
 
         verify(notificationService, times(1)).notify(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void openingACrateClearsTheNotificationItWasEarnedWith() {
+        UUID crateLinkId = UUID.randomUUID();
+        when(userItemLinkRepository.save(any())).thenAnswer(inv -> {
+            UserItemLink link = inv.getArgument(0);
+            link.setId(crateLinkId);
+            return link;
+        });
+        itemAwardService.awardSystem(USER_ID, ITEM_ID, ItemSource.campaign_difficulty, NODE_ID, "reward", 1);
+        ArgumentCaptor<String> earnedPath = ArgumentCaptor.forClass(String.class);
+        verify(notificationService).notify(any(), any(), any(), any(), earnedPath.capture());
+
+        itemAwardService.awardFromCrate(USER_ID, crate(), crateLinkId, null, null);
+
+        verify(notificationService).clearByLink(USER_ID, NotificationType.item_earned, earnedPath.getValue());
     }
 
     @Test

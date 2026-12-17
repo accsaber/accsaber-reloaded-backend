@@ -25,9 +25,11 @@ public class OpenApiConfig {
         public static final String STAFF_TOKEN = "Staff Token";
 
         private static final String INTRO = """
-                        The API behind the AccSaber site, Discord bot and in game plugin.
+                        The API behind the AccSaber site, Discord bot and in-game plugin.
 
-                        Lists take `page` (from 0), `size` (default 20, max 600) and `sort=field,direction`.                         The limit is 400 requests per 60 seconds. Errors carry a `code` to branch on and a                         `correlationId` to quote when you report one.
+                        Lists take `page` (from 0), `size` (default 20, max 600) and `sort=field,direction`. The limit is 400 requests per 60 seconds.
+
+                        Errors have a `code` you can check and a `correlationId` to send us when you report one.
                         """;
 
         @Bean
@@ -43,11 +45,11 @@ public class OpenApiConfig {
 
                 return new OpenAPI()
                                 .info(new Info()
-                                                .title("AccSaber Reloaded API")
+                                                .title("AccSaber API")
                                                 .description(INTRO)
                                                 .version(version)
                                                 .contact(new Contact()
-                                                                .name("AccSaber Reloaded")
+                                                                .name("AccSaber")
                                                                 .url(baseUrl)))
                                 .tags(tags())
                                 .components(components());
@@ -61,7 +63,7 @@ public class OpenApiConfig {
         private Components components() {
                 Components components = new Components()
                                 .addSecuritySchemes(PLAYER_TOKEN, bearer("From a Steam, Discord, BeatLeader or plugin sign in."))
-                                .addSecuritySchemes(STAFF_TOKEN, bearer("From the staff login. Not interchangeable with a player token."));
+                                .addSecuritySchemes(STAFF_TOKEN, bearer("From the staff login. It isn't the same as a player token."));
 
                 ModelConverters.getInstance().readAll(ErrorResponse.class).forEach(components::addSchemas);
                 return components;
@@ -87,7 +89,7 @@ public class OpenApiConfig {
                                 tag("Milestones", "Milestones, achievements and level thresholds."),
                                 tag("Missions and Events", "Dailies reset at 4AM server time, weeklies on Monday."),
                                 tag("Items and Market", "Items, crates, trades and the market."),
-                                tag("Playlists", "Paths are fixed. Standalone Beat Saber cannot sync a URL with a query string."),
+                                tag("Playlists", "Paths are fixed. Standalone Beat Saber can't sync a URL with a query string."),
                                 tag("Site Statistics", "Site wide boards and charts."),
                                 tag("Applications", "Third party applications, the OAuth token exchange and the access a player gave."),
                                 tag("Quest", "Quest mod releases and downloads."),

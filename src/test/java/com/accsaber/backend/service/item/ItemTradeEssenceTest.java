@@ -2,6 +2,7 @@ package com.accsaber.backend.service.item;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.AdditionalAnswers.returnsFirstArg;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
@@ -24,6 +25,7 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
 import com.accsaber.backend.exception.ValidationException;
+import com.accsaber.backend.model.dto.response.item.TradeResponse;
 import com.accsaber.backend.model.entity.item.EssenceReason;
 import com.accsaber.backend.model.entity.item.Item;
 import com.accsaber.backend.model.entity.item.TradeItemSide;
@@ -76,18 +78,13 @@ class ItemTradeEssenceTest {
         when(userRepository.findById(SENDER)).thenReturn(Optional.of(user(SENDER)));
         when(userRepository.findById(RECIPIENT)).thenReturn(Optional.of(user(RECIPIENT)));
         when(tradeItemRepository.findLinkIdsInTradesWithStatus(any(), any())).thenReturn(List.of());
-        when(tradeRepository.save(any())).thenAnswer(invocation -> {
-            UserItemTrade persisted = invocation.getArgument(0);
-            if (persisted.getId() == null) {
-                persisted.setId(TRADE_ID);
-            }
-            return persisted;
-        });
+        when(tradeRepository.saveAndFlush(any())).thenAnswer(returnsFirstArg());
+        when(tradeRepository.save(any())).thenAnswer(returnsFirstArg());
     }
 
     @Test
     void offeringEssenceReservesItUpFront() {
-        UserItemTrade trade = tradeService.create(SENDER, RECIPIENT, List.of(), List.of(), 100L, 0L, null);
+        TradeResponse trade = tradeService.create(SENDER, RECIPIENT, List.of(), List.of(), 100L, 0L, null);
 
         verify(essenceLedgerService).reserve(SENDER, 100L);
         assertThat(trade.getOfferedEssence()).isEqualTo(100L);

@@ -109,6 +109,15 @@ class ScorePayloadFieldsTest {
         }
 
         @Test
+        void scoreSaberDoesNotOverwriteTheBeatLeaderHeadset() {
+            Score existing = Score.builder().hmd("Quest 3S").blScoreId(34847842L).build();
+
+            assertThat(ScorePayloadFields.merge(existing, hmd("Quest 2", null, 94400443L))).isTrue();
+            assertThat(existing.getSsScoreId()).isEqualTo(94400443L);
+            assertThat(existing.getHmd()).isEqualTo("Quest 3S");
+        }
+
+        @Test
         void pluginDoesNotOverwriteThePlatformHeadset() {
             Score existing = Score.builder().hmd("Steam Frame").blScoreId(34847842L).build();
 

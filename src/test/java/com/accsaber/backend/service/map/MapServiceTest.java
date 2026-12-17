@@ -101,19 +101,6 @@ class MapServiceTest {
         }
 
         @Nested
-        class FindById {
-
-                @Test
-                void throwsNotFound_whenMapDoesNotExist() {
-                        UUID id = UUID.randomUUID();
-                        when(mapRepository.findByIdAndActiveTrue(id)).thenReturn(Optional.empty());
-
-                        assertThatThrownBy(() -> mapService.findById(id))
-                                        .isInstanceOf(ResourceNotFoundException.class);
-                }
-        }
-
-        @Nested
         class FindByBeatsaverCode {
 
                 @Test

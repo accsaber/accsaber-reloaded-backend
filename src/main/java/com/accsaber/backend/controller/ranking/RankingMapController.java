@@ -69,9 +69,9 @@ public class RankingMapController {
         return ResponseEntity.ok(mapImportService.estimateForDifficulty(songHash, difficulty, characteristic));
     }
 
-    @Operation(summary = "Preview a live leaderboard with our AP", description = "Pulls BeatLeader and "
-            + "ScoreSaber live and prices plays at the current or script complexity. Nothing is stored. limit caps "
-            + "rows, 500 max.")
+    @Operation(summary = "Preview a live leaderboard with our AP", description = "Pulls BeatLeader and ScoreSaber "
+            + "live and works out the AP at the current or script complexity. Nothing is stored. limit caps rows, "
+            + "500 max.")
     @GetMapping("/difficulties/{mapDifficultyId}/leaderboard-preview")
     public ResponseEntity<LeaderboardPreviewResponse> leaderboardPreview(
             @PathVariable UUID mapDifficultyId,
@@ -80,7 +80,7 @@ public class RankingMapController {
     }
 
     @Operation(summary = "List difficulties (staff)", description = "status takes several values, like "
-            + "status=QUEUE,QUALIFIED. batchId scopes to one batch. active=false shows removed difficulties.")
+            + "status=QUEUE,QUALIFIED. batchId filters to one batch. active=false shows removed difficulties.")
     @GetMapping("/difficulties")
     public ResponseEntity<Page<MapDifficultyResponse>> listDifficulties(
             @RequestParam(required = false) UUID categoryId,
@@ -151,8 +151,8 @@ public class RankingMapController {
         return ResponseEntity.ok(mapService.findByBeatsaverCode(beatsaverCode, difficulty, characteristic));
     }
 
-    @Operation(summary = "Ban a song from war pools", description = "Banned songs cannot be picked or rolled "
-            + "into a war pool. Pools that already hold one keep it.")
+    @Operation(summary = "Ban a song from war pools", description = "Banned songs can't be picked or rolled into a "
+            + "war pool. Pools that already have one keep it.")
     @PatchMapping("/{mapId}/war-banned")
     @PreAuthorize("hasRole('RANKING_HEAD')")
     public ResponseEntity<MapResponse> setWarBanned(@PathVariable UUID mapId, @RequestParam boolean banned) {

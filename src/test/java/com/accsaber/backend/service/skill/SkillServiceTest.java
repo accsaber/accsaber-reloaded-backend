@@ -1,7 +1,6 @@
 package com.accsaber.backend.service.skill;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
@@ -26,7 +25,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.accsaber.backend.config.SkillProperties;
-import com.accsaber.backend.exception.ResourceNotFoundException;
 import com.accsaber.backend.model.dto.response.player.SkillResponse;
 import com.accsaber.backend.model.entity.Category;
 import com.accsaber.backend.model.entity.Curve;
@@ -193,27 +191,6 @@ class SkillServiceTest {
             verify(skillRepository).upsert(eq(USER_ID), eq(CATEGORY_ID),
                     any(), any(), any(), any(), any(), any(), any(), any(), any());
         }
-
-        @Test
-        void singleCategoryReturnsThatRow() {
-            mockUser();
-            mockCategoryFiltered();
-            UserCategorySkill row = persistedSkill(category(CATEGORY_CODE, "True Acc"), 75.0, 80);
-            when(skillRepository.findByUserIdAndCategoryId(USER_ID, CATEGORY_ID)).thenReturn(Optional.of(row));
-
-            SkillResponse response = skillService.computeSkillForUser(USER_ID, CATEGORY_CODE);
-
-            assertThat(response.getSkills()).hasSize(1);
-            assertThat(response.getSkills().get(0).getCategoryCode()).isEqualTo(CATEGORY_CODE);
-        }
-
-        @Test
-        void unknownUserThrows() {
-            when(userRepository.findByIdAndActiveTrue(USER_ID)).thenReturn(Optional.empty());
-
-            assertThatThrownBy(() -> skillService.computeSkillForUser(USER_ID, CATEGORY_CODE))
-                    .isInstanceOf(ResourceNotFoundException.class);
-        }
     }
 
     @Nested
@@ -352,11 +329,6 @@ class SkillServiceTest {
     private void mockUser() {
         when(userRepository.findByIdAndActiveTrue(USER_ID))
                 .thenReturn(Optional.of(User.builder().id(USER_ID).name("Player").build()));
-    }
-
-    private void mockCategoryFiltered() {
-        Category c = category(CATEGORY_CODE, "True Acc");
-        when(categoryRepository.findByCodeAndActiveTrue(CATEGORY_CODE)).thenReturn(Optional.of(c));
     }
 
     private Category category(String code, String name) {

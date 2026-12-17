@@ -87,7 +87,7 @@ public class ItemController {
                 .toList());
     }
 
-    @Operation(summary = "Unusual effects", description = "These sit on one owned copy of an item.")
+    @Operation(summary = "Unusual effects", description = "Each one is on a single copy of an item.")
     @GetMapping("/unusual-effects")
     public ResponseEntity<List<UnusualEffectResponse>> listUnusualEffects() {
         return ResponseEntity.ok(unusualEffectService.findAll(false).stream()
@@ -95,15 +95,15 @@ public class ItemController {
                 .toList());
     }
 
-    @Operation(summary = "Unusual effects by crate", description = "Effects with no crate land "
-            + "in ungrouped. Hidden crate effects are left out.")
+    @Operation(summary = "Unusual effects by crate", description = "Effects with no crate are in ungrouped. Hidden "
+            + "crate effects are left out.")
     @GetMapping("/unusual-effects/grouped")
     public ResponseEntity<UnusualEffectGroupsResponse> listUnusualEffectsGrouped() {
         return ResponseEntity.ok(unusualEffectService.findAllGrouped(false));
     }
 
     @Operation(summary = "Item catalogue", description = "Filter with typeId. Clan cosmetics only show when you ask "
-            + "for their type. Hidden items do not show.")
+            + "for their type. Hidden items don't show.")
     @GetMapping("/items")
     public ResponseEntity<List<ItemResponse>> listItems(@RequestParam(required = false) UUID typeId) {
         var items = typeId == null
@@ -145,7 +145,7 @@ public class ItemController {
                 request.getVariantKey()));
     }
 
-    @Operation(summary = "A player's collection", description = "Flat list, narrow with typeKey. Use the "
+    @Operation(summary = "A player's collection", description = "Flat list, filter it with typeKey. Use the "
             + "inventory route for paging and filters.")
     @GetMapping("/users/{userId}/items")
     public ResponseEntity<List<UserItemResponse>> getUserItems(
@@ -213,7 +213,7 @@ public class ItemController {
     }
 
     @Operation(summary = "Download an item's file", description = "You need to own the item. The copy is signed to "
-            + "you and will not work for anyone else.")
+            + "you and won't work for anyone else.")
     @GetMapping("/users/me/items/{linkId}/download")
     public ResponseEntity<byte[]> downloadItemFile(
             @PathVariable UUID linkId,

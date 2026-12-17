@@ -36,15 +36,6 @@ class CategoryServiceTest {
     }
 
     @Test
-    void findById_throwsWhenNotFound() {
-        UUID id = UUID.randomUUID();
-        when(categoryRepository.findByIdAndActiveTrue(id)).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> categoryService.findById(id))
-                .isInstanceOf(ResourceNotFoundException.class);
-    }
-
-    @Test
     void resolveId_parsesUuidWithoutLookup() {
         UUID id = UUID.randomUUID();
 

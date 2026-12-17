@@ -54,8 +54,8 @@ public class AdminJobController {
         return ResponseEntity.ok(jobService.list().stream().map(JobResponse::from).toList());
     }
 
-    @Operation(summary = "Check a job", description = "Shows the error if it failed. Old jobs fall off the list and "
-            + "start giving 404.")
+    @Operation(summary = "Check a job", description = "Shows the error if it failed. Old jobs leave the list and "
+            + "give a 404.")
     @GetMapping("/{jobId}")
     public ResponseEntity<JobResponse> get(@PathVariable UUID jobId) {
         return ResponseEntity.ok(JobResponse.from(jobService.find(jobId)

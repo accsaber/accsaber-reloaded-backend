@@ -24,8 +24,8 @@ public class SkillController {
 
     private final SkillService skillService;
 
-    @Operation(summary = "A player's skill levels", description = "0 to 100 per category from rank, sustain and "
-            + "best play, given combined and per part. Every category unless you pass one.")
+    @Operation(summary = "A player's skill levels", description = "0 to 100 per category from rank, sustain and best "
+            + "play. You get the total and each part. Every category unless you pass one.")
     @GetMapping("/{userId}/skill")
     public ResponseEntity<SkillResponse> getSkill(
             @PathVariable Long userId,

@@ -87,26 +87,8 @@ public class MilestoneEvaluationService {
 
     @Transactional
     public void evaluateSingleMilestoneForUser(Long userId, Milestone milestone) {
-        UserMilestoneLink link = getOrCreateLink(userId, milestone);
-        if (link.isCompleted()) {
-            return;
-        }
-
-        UUID categoryId = milestone.getCategory() != null ? milestone.getCategory().getId() : null;
-        Progress progress = queryBuilderService.evaluateProgress(milestone.getQuerySpec(), userId, categoryId);
-        link.setProgress(progress.value());
-        link.setGateFraction(progress.gateFraction());
-
-        boolean newlyCompleted = isCompleted(milestone, progress.value())
-                && !claimUncompleted(userId, List.of(milestone)).isEmpty();
-        if (newlyCompleted) {
-            markCompleted(link, findQualifying(milestone, userId));
-        }
-
-        userMilestoneLinkRepository.save(link);
-
-        if (newlyCompleted) {
-            finishCompletion(userId, List.of(milestone));
+        if (userMilestoneLinkRepository.findCompletedMilestoneIds(userId, List.of(milestone.getId())).isEmpty()) {
+            completeAll(userId, List.of(milestone), null);
         }
     }
 
@@ -186,13 +168,9 @@ public class MilestoneEvaluationService {
     }
 
     private Score findQualifying(Milestone milestone, Long userId) {
-        if (milestone.getQuerySpec() == null
-                || queryBuilderService.requiresIndividualEvaluation(milestone.getQuerySpec())) {
-            return null;
-        }
-        UUID categoryId = milestone.getCategory() != null ? milestone.getCategory().getId() : null;
-        return queryBuilderService.findQualifyingScore(milestone.getQuerySpec(), userId, categoryId,
-                milestone.getTargetValue(), milestone.getComparison());
+        return queryBuilderService.requiresIndividualEvaluation(milestone.getQuerySpec())
+                ? null
+                : queryBuilderService.findQualifyingScore(milestone, userId);
     }
 
     private void publishCompletionEvent(Long userId, List<Milestone> milestones, List<MilestoneSet> sets,
@@ -224,12 +202,12 @@ public class MilestoneEvaluationService {
             Map<UUID, List<MilestoneRewardResponse>> rewards) {
         return MilestoneCompletedResponse.CompletedMilestone.builder()
                 .id(m.getId())
-                .setId(m.getMilestoneSet() != null ? m.getMilestoneSet().getId() : null)
-                .categoryId(m.getCategory() != null ? m.getCategory().getId() : null)
+                .setId(m.getMilestoneSet().getId())
+                .categoryId(m.categoryId())
                 .title(m.getTitle())
                 .description(m.getDescription())
                 .type(m.getType())
-                .tier(m.getTier() != null ? m.getTier().name() : null)
+                .tier(m.getTier().name())
                 .iconGroup(m.getIconGroup())
                 .querySpec(m.getQuerySpec())
                 .xp(m.getXp())
@@ -354,11 +332,8 @@ public class MilestoneEvaluationService {
         Map<UUID, Progress> results = new HashMap<>();
 
         for (Milestone m : milestones) {
-            if (m.getQuerySpec() == null) {
-                continue;
-            } else if (queryBuilderService.requiresIndividualEvaluation(m.getQuerySpec())) {
-                UUID catId = m.getCategory() != null ? m.getCategory().getId() : null;
-                results.put(m.getId(), queryBuilderService.evaluateProgress(m.getQuerySpec(), userId, catId));
+            if (queryBuilderService.requiresIndividualEvaluation(m.getQuerySpec())) {
+                results.put(m.getId(), queryBuilderService.evaluateProgress(m, userId));
             } else {
                 batchable.add(m);
             }
@@ -392,7 +367,7 @@ public class MilestoneEvaluationService {
 
         for (Milestone milestone : newlyCompleted) {
             MilestoneSet set = milestone.getMilestoneSet();
-            if (set == null || !checked.add(set.getId()))
+            if (!checked.add(set.getId()))
                 continue;
             if (claimSetBonus(userId, set, Instant.now()))
                 earned.add(set);
@@ -473,7 +448,7 @@ public class MilestoneEvaluationService {
     }
 
     private boolean isCompleted(Milestone milestone, Double currentValue) {
-        if (currentValue == null || milestone.getTargetValue() == null)
+        if (currentValue == null)
             return false;
         return "LTE".equals(milestone.getComparison())
                 ? currentValue.compareTo(milestone.getTargetValue()) <= 0
@@ -482,13 +457,5 @@ public class MilestoneEvaluationService {
 
     private Instant resolveCompletionTime(Score score) {
         return score != null && score.getTimeSet() != null ? score.getTimeSet() : Instant.now();
-    }
-
-    private UserMilestoneLink getOrCreateLink(Long userId, Milestone milestone) {
-        return userMilestoneLinkRepository.findByUser_IdAndMilestone_Id(userId, milestone.getId())
-                .orElseGet(() -> UserMilestoneLink.builder()
-                        .user(userRepository.getReferenceById(userId))
-                        .milestone(milestone)
-                        .build());
     }
 }

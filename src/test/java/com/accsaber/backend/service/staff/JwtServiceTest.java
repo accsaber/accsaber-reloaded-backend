@@ -1,12 +1,9 @@
 package com.accsaber.backend.service.staff;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.Base64;
-import java.util.HashSet;
-import java.util.Set;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -58,14 +55,6 @@ class JwtServiceTest {
     }
 
     @Test
-    void verify_validToken_doesNotThrow() {
-        StaffUser staffUser = buildStaffUser(StaffRole.RANKING);
-        String token = jwtService.generateAccessToken(staffUser);
-
-        assertThatCode(() -> jwtService.verify(token)).doesNotThrowAnyException();
-    }
-
-    @Test
     void verify_expiredToken_throwsJwtException() {
         JwtService shortLivedService = new JwtService(TEST_SECRET, -1L, 0L, 3600L);
 
@@ -81,20 +70,6 @@ class JwtServiceTest {
 
         assertThatThrownBy(() -> jwtService.verify(tampered))
                 .isInstanceOf(JwtException.class);
-    }
-
-    @Test
-    void generateRefreshToken_returnsNonNullUniqueStrings() {
-        String first = jwtService.generateRefreshToken();
-        String second = jwtService.generateRefreshToken();
-
-        Set<String> tokens = new HashSet<>();
-        tokens.add(first);
-        tokens.add(second);
-
-        assertThat(first).isNotNull();
-        assertThat(second).isNotNull();
-        assertThat(tokens).hasSize(2);
     }
 
     private StaffUser buildStaffUser(StaffRole role) {

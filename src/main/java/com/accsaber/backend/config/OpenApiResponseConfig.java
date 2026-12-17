@@ -43,22 +43,22 @@ public class OpenApiResponseConfig {
             String authorization = authorizationExpression(handlerMethod);
 
             if (hasInput(operation)) {
-                put(responses, "400", "Malformed parameter or body.");
+                put(responses, "400", "Something in the parameters or the body is wrong.");
             }
             if (authorization != null) {
                 put(responses, "401", "Missing or expired token.");
-                put(responses, "403", "Token lacks the required role.");
+                put(responses, "403", "Your token doesn't have the role for this.");
                 applySecurity(operation, authorization);
             }
             if (hasPathParameter(operation)) {
-                put(responses, "404", "Nothing exists at that id.");
+                put(responses, "404", "There's nothing with that id.");
             }
             if (isWrite(handlerMethod)) {
-                put(responses, "409", "Conflicts with the current state.");
-                put(responses, "422", "Validation failed. See fieldErrors.");
+                put(responses, "409", "It conflicts with something that's already there.");
+                put(responses, "422", "Validation failed. fieldErrors has the details.");
             }
-            put(responses, "429", "Over 400 requests in 60 seconds.");
-            put(responses, "500", "Server error. Quote the correlationId.");
+            put(responses, "429", "You went over 400 requests in 60 seconds.");
+            put(responses, "500", "Something broke on our side. Please send us the correlationId.");
 
             return operation;
         };

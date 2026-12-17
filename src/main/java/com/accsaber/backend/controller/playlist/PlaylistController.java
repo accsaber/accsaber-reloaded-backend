@@ -135,7 +135,7 @@ public class PlaylistController {
                                 syncUrl("/v1/playlists/batch/{batchId}", batchId)), null);
         }
 
-        @Operation(summary = "Clan war pool playlist", description = "Live once the pool locks.")
+        @Operation(summary = "Clan war pool playlist", description = "Available once the pool locks.")
         @GetMapping(value = "/clan-war/{warId}", produces = "application/json")
         public ResponseEntity<Map<String, Object>> getClanWarPlaylist(
                         @Parameter(description = "War ID") @PathVariable UUID warId) {
@@ -143,8 +143,8 @@ public class PlaylistController {
                                 syncUrl("/v1/playlists/clan-war/{warId}", warId)), null);
         }
 
-        @Operation(summary = "Campaign playlist", description = "The creator has to turn on playlist "
-                + "export. You get a 422 if they did not.")
+        @Operation(summary = "Campaign playlist", description = "The creator has to turn on playlist export. You get "
+                + "a 422 if they didn't.")
         @GetMapping(value = "/campaign/{campaignId}", produces = "application/json")
         public ResponseEntity<Map<String, Object>> getCampaignPlaylist(
                         @Parameter(description = "Campaign ID") @PathVariable UUID campaignId) {

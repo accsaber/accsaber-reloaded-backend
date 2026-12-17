@@ -32,10 +32,11 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class MilestoneSqlCompiler {
 
+    public static final Set<String> NULL_OPERATORS = Set.of("IS NULL", "IS NOT NULL");
+
     private static final Pattern INTERVAL_ARGUMENT = Pattern.compile(
             "^\\d{1,9} (second|minute|hour|day|week|month|year)s?$");
     private static final String OUTER_PREFIX = "OUTER.";
-    private static final Set<String> NULL_OPERATORS = Set.of("IS NULL", "IS NOT NULL");
 
     private final MilestoneSourceRegistry registry;
 

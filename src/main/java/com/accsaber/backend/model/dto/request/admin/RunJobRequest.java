@@ -14,8 +14,8 @@ import lombok.Data;
 @Data
 public class RunJobRequest {
 
-        @Schema(description = "Which job to run. The other fields are only read by the types that need them, and"
-                        + " GET /v1/admin/jobs/types tells you which ones those are.")
+        @Schema(description = "Which job to run. Each one only reads the fields it needs, GET /v1/admin/jobs/types "
+                        + "has the list.")
         @NotNull
         private JobType type;
 

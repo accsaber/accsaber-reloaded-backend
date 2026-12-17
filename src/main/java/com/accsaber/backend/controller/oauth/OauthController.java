@@ -60,8 +60,8 @@ public class OauthController {
     private final OauthStateService stateService;
     private final OauthProperties oauthProperties;
 
-    @Operation(summary = "Start sign in", description = "Send the browser here with discord, beatleader or steam. "
-            + "It redirects. returnTo must be one of our domains. If you are signed in, the provider links to your "
+    @Operation(summary = "Start sign in", description = "Send the browser here with discord, beatleader or steam. It "
+            + "redirects. returnTo must be one of our domains. If you're signed in, the provider links to your "
             + "account.")
     @GetMapping("/{provider}/start")
     public ResponseEntity<Void> start(
@@ -129,9 +129,9 @@ public class OauthController {
         }
     }
 
-    @Operation(summary = "In-game sign in", description = "The plugin sends a Steam or Oculus ticket "
-            + "and gets a player token. Only these tokens can submit scores. roles lists staff roles for the UI "
-            + "and grants nothing.")
+    @Operation(summary = "In-game sign in", description = "The plugin sends a Steam or Oculus ticket and gets a "
+            + "player token. Only these tokens can submit scores. roles has the staff roles for the UI, it doesn't "
+            + "give any access.")
     @PostMapping("/ingame")
     public ResponseEntity<PlayerAuthResponse> ingame(@Valid @RequestBody IngameAuthRequest request) {
         if (!INGAME_TICKET_PROVIDERS.contains(request.getProvider())) {
@@ -162,7 +162,7 @@ public class OauthController {
         return ResponseEntity.ok(oauthService.getMe(player.getUserId(), player.getStaffId()));
     }
 
-    @Operation(summary = "Unlink a provider", description = "You cannot remove your last one.")
+    @Operation(summary = "Unlink a provider", description = "You can't remove your last one.")
     @DeleteMapping("/connections/{provider}")
     public ResponseEntity<Void> removeConnection(
             @PathVariable String provider,

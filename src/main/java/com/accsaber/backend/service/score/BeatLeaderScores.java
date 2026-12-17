@@ -133,6 +133,9 @@ class BeatLeaderScores implements PlatformScores<BeatLeaderScoreResponse> {
     public void mergeIntoExisting(Score existing, BeatLeaderScoreResponse score, ImportTarget target,
             Long userId) {
         if (existing.getBlScoreId() != null) {
+            if (applyHeadset(existing, score)) {
+                scoreRepository.save(existing);
+            }
             reconcileModifierLinks(existing, score.getModifiers());
         } else {
             enrichWithBeatLeaderData(existing, score);
@@ -157,16 +160,22 @@ class BeatLeaderScores implements PlatformScores<BeatLeaderScoreResponse> {
         if (score.getMisses() == null && blScore.getMissedNotes() != null) {
             score.setMisses(blScore.getMissedNotes());
         }
-        String blHmd = HmdMapper.fromBeatLeaderId(blScore.getHmd());
-        if (blHmd != null) {
-            score.setHmd(blHmd);
-        }
+        applyHeadset(score, blScore);
         if (score.getTimeSet() == null && blScore.getTimepost() != null && blScore.getTimepost() > 0) {
             score.setTimeSet(Instant.ofEpochSecond(blScore.getTimepost()));
         }
         scoreRepository.save(score);
         reconcileModifierLinks(score, blScore.getModifiers());
         log.debug("Enriched score {} with BL data (blScoreId={})", score.getId(), blScore.getId());
+    }
+
+    private static boolean applyHeadset(Score score, BeatLeaderScoreResponse blScore) {
+        String headset = HmdMapper.fromBeatLeaderId(blScore.getHmd());
+        if (headset == null || headset.equals(score.getHmd())) {
+            return false;
+        }
+        score.setHmd(headset);
+        return true;
     }
 
     private void reconcileModifierLinks(Score score, String modifiersStr) {

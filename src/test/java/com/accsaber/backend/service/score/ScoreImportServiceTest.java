@@ -3,6 +3,7 @@ package com.accsaber.backend.service.score;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -14,6 +15,7 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 
 import com.accsaber.backend.model.dto.platform.beatleader.BeatLeaderScoreResponse;
 import com.accsaber.backend.model.dto.platform.scoresaber.ScoreSaberScoresPage;
@@ -44,8 +46,10 @@ class ScoreImportServiceTest extends ScoreImportTestSupport {
 
                 service.backfillDifficulty(difficulty);
 
-                verify(scoreService).submitForBackfill(any(), any(), any());
-                verify(playerImportService).ensurePlayerExists(STEAM_ID);
+                InOrder order = inOrder(beatLeaderClient, scoreService, scoreSaberClient);
+                order.verify(beatLeaderClient).getLeaderboardScores("bl_123", 1, 100);
+                order.verify(scoreService).submitForBackfill(any(), any(), any());
+                order.verify(scoreSaberClient).getLeaderboardScores("ss_456", 1);
         }
 
         @Test

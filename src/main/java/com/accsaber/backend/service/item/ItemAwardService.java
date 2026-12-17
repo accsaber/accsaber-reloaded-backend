@@ -157,6 +157,8 @@ public class ItemAwardService {
         if (rewardItem.isDeprecated()) {
             throw new ValidationException("rewardItem", "cannot award a deprecated item");
         }
+        notificationService.clearByLink(resolved, NotificationType.item_earned,
+                inventoryPath(resolved, consumedCrateLinkId));
         Set<ItemModifier> explicit = (rolledModifiers == null || rolledModifiers.isEmpty())
                 ? null
                 : rolledModifiers;
@@ -312,7 +314,11 @@ public class ItemAwardService {
                 ? "You received " + quantity + "x " + name + "!"
                 : "You received " + name + "!";
         notificationService.notify(userId, NotificationType.item_earned, null, title,
-                "/players/" + userId + "?inventoryHighlight=" + link.getId());
+                inventoryPath(userId, link.getId()));
+    }
+
+    private static String inventoryPath(Long userId, UUID linkId) {
+        return "/players/" + userId + "?inventoryHighlight=" + linkId;
     }
 
     static void reattribute(UserItemLink link, ItemSource source, String sourceId, StaffUser staff, String reason) {

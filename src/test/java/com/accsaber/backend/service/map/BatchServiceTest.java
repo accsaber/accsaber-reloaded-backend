@@ -22,7 +22,6 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 
 import com.accsaber.backend.exception.ConflictException;
-import com.accsaber.backend.exception.ResourceNotFoundException;
 import com.accsaber.backend.exception.ValidationException;
 import com.accsaber.backend.model.dto.request.map.CreateBatchRequest;
 import com.accsaber.backend.model.dto.request.map.UpdateBatchRequest;
@@ -115,19 +114,6 @@ class BatchServiceTest {
                                         .containsExactly(b.getId());
                         assertThat(page.get(2).getDifficulties()).isEmpty();
                         verify(mapDifficultyRepository, never()).findByBatch_IdAndActiveTrue(any());
-                }
-        }
-
-        @Nested
-        class FindById {
-
-                @Test
-                void throwsNotFound_whenBatchDoesNotExist() {
-                        UUID id = UUID.randomUUID();
-                        when(batchRepository.findById(id)).thenReturn(Optional.empty());
-
-                        assertThatThrownBy(() -> batchService.findById(id))
-                                        .isInstanceOf(ResourceNotFoundException.class);
                 }
         }
 

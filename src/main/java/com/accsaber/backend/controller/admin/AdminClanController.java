@@ -112,13 +112,13 @@ public class AdminClanController {
     }
 
     @Operation(summary = "New clan season",
-            description = "No overlaps. Wars stay closed until one exists.")
+            description = "Seasons can't overlap. Nobody can declare a war until there is one.")
     @PostMapping("/seasons")
     public ResponseEntity<ClanSeasonResponse> createSeason(@Valid @RequestBody ClanSeasonRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(seasonService.create(request));
     }
 
-    @Operation(summary = "Edit a clan season", description = "Closed seasons cannot change.")
+    @Operation(summary = "Edit a clan season", description = "Closed seasons can't change.")
     @PatchMapping("/seasons/{seasonId}")
     public ResponseEntity<ClanSeasonResponse> updateSeason(@PathVariable UUID seasonId,
             @Valid @RequestBody ClanSeasonRequest request) {
@@ -132,8 +132,8 @@ public class AdminClanController {
     }
 
     @Operation(summary = "Add a season reward",
-            description = "Goes to every clan ranked rankFrom to rankTo at season close. Clan cosmetics go to the "
-                    + "clan, the rest to contributors by contribution.")
+            description = "Goes to every clan ranked rankFrom to rankTo when the season closes. Clan cosmetics go to "
+                    + "the clan and everything else goes to its members by contribution.")
     @PostMapping("/seasons/{seasonId}/rewards")
     public ResponseEntity<ClanSeasonRewardResponse> addSeasonReward(@PathVariable UUID seasonId,
             @Valid @RequestBody ClanSeasonRewardRequest request) {

@@ -58,7 +58,7 @@ public class EventController {
     }
 
     @Operation(summary = "Event missions with your progress",
-            description = "Assigns any unlocked missions you are missing. Safe to poll. Id or slug.")
+            description = "Assigns any unlocked missions you're missing. Safe to poll. Id or slug.")
     @GetMapping("/{idOrSlug}/missions/me")
     public ResponseEntity<List<EventProgressResponse.EventMissionProgressResponse>> myMissions(
             @AuthenticationPrincipal PlayerUserDetails principal,
@@ -85,7 +85,7 @@ public class EventController {
     }
 
     @Operation(summary = "An event with your progress",
-            description = "Also assigns any unlocked missions you are missing.")
+            description = "Also assigns any unlocked missions you're missing.")
     @GetMapping("/{idOrSlug}/me")
     public ResponseEntity<EventProgressResponse> getMyProgress(
             @AuthenticationPrincipal PlayerUserDetails principal,

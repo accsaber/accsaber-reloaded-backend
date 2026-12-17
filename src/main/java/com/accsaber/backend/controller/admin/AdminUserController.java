@@ -32,17 +32,16 @@ public class AdminUserController {
     private final PlayerImportService playerImportService;
     private final PlayerRefreshScheduler playerRefreshScheduler;
 
-    @Operation(summary = "Ban or unban a player", description = "banned=true pulls a player off the leaderboards, "
-            + "banned=false puts them back. Boards update shortly after the 202.")
+    @Operation(summary = "Ban or unban a player", description = "banned=true takes a player off the leaderboards, "
+            + "banned=false puts them back. The boards update a bit after the 202.")
     @PatchMapping("/{userId}/ban")
     public ResponseEntity<Void> setBanned(@PathVariable Long userId, @RequestParam boolean banned) {
         userService.setBanned(userId, banned);
         return ResponseEntity.accepted().build();
     }
 
-    @Operation(summary = "Pin a player's country", description = "Send a country to pin it against "
-            + "refreshes. Send null to let the next refresh change it. Pinning reruns rankings, unpinning does "
-            + "not.")
+    @Operation(summary = "Pin a player's country", description = "Send a country to pin it so refreshes don't change "
+            + "it, or null to unpin it. Only pinning recalculates the rankings.")
     @PatchMapping("/{userId}/country")
     public ResponseEntity<Void> setCountryOverride(@PathVariable Long userId,
             @Valid @RequestBody CountryOverrideRequest request) {

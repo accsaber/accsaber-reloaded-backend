@@ -65,11 +65,11 @@ public class Milestone {
     @Builder.Default
     private double xp = 0.0;
 
-    @Column(name = "query_spec", columnDefinition = "jsonb")
+    @Column(name = "query_spec", nullable = false, columnDefinition = "jsonb")
     @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
     private MilestoneQuerySpec querySpec;
 
-    @Column(name = "target_value")
+    @Column(name = "target_value", nullable = false)
     private Double targetValue;
 
     @Column(nullable = false)
@@ -114,4 +114,13 @@ public class Milestone {
     @UpdateTimestamp
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
+
+    public boolean needsEveryRowAtTarget() {
+        return querySpec.having() != null && "MIN".equalsIgnoreCase(querySpec.select().function())
+                && "GTE".equals(comparison);
+    }
+
+    public UUID categoryId() {
+        return category != null ? category.getId() : null;
+    }
 }

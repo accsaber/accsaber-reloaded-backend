@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.accsaber.backend.exception.ResourceNotFoundException;
 import com.accsaber.backend.exception.ValidationException;
 import com.accsaber.backend.model.dto.request.item.CreateTradeRequest;
+import com.accsaber.backend.model.dto.response.item.TradeResponse;
 import com.accsaber.backend.model.entity.item.EssenceReason;
 import com.accsaber.backend.model.entity.item.ItemSource;
 import com.accsaber.backend.model.entity.item.TradeItemSide;
@@ -59,7 +60,7 @@ public class ItemTradeService {
     private final NotificationService notificationService;
     private final ApplicationEventPublisher eventPublisher;
 
-    public Page<UserItemTrade> listForUser(Long userId, String direction, Collection<TradeStatus> statuses,
+    public Page<TradeResponse> listForUser(Long userId, String direction, Collection<TradeStatus> statuses,
             Pageable pageable) {
         Long resolved = duplicateUserService.resolvePrimaryUserId(userId);
         boolean incoming = direction == null || direction.equalsIgnoreCase("incoming")
@@ -69,7 +70,8 @@ public class ItemTradeService {
         Collection<TradeStatus> effective = (statuses == null || statuses.isEmpty())
                 ? Arrays.asList(TradeStatus.values())
                 : statuses;
-        return tradeRepository.findByDirectionAndStatusIn(resolved, incoming, outgoing, effective, pageable);
+        return tradeRepository.findByDirectionAndStatusIn(resolved, incoming, outgoing, effective, pageable)
+                .map(ItemMapper::toTradeResponse);
     }
 
     public UserItemTrade findById(UUID id) {
@@ -78,7 +80,7 @@ public class ItemTradeService {
     }
 
     @Transactional
-    public UserItemTrade create(Long fromUserId, Long toUserId,
+    public TradeResponse create(Long fromUserId, Long toUserId,
             List<CreateTradeRequest.TradeItem> offered, List<CreateTradeRequest.TradeItem> requested,
             long offeredEssence, long requestedEssence, String message) {
         Long resolvedFrom = duplicateUserService.resolvePrimaryUserId(fromUserId);
@@ -134,15 +136,15 @@ public class ItemTradeService {
                 .add(buildItem(trade, offeredLinks.get(linkId), TradeItemSide.offered, qty)));
         requestedQty.forEach((linkId, qty) -> trade.getItems()
                 .add(buildItem(trade, requestedLinks.get(linkId), TradeItemSide.requested, qty)));
-        UserItemTrade saved = tradeRepository.save(trade);
+        UserItemTrade saved = tradeRepository.saveAndFlush(trade);
 
         notificationService.notify(resolvedTo, NotificationType.trade_offer, resolvedFrom,
                 "You received a new trade offer", "/trade-offers");
-        return saved;
+        return ItemMapper.toTradeResponse(saved);
     }
 
     @Transactional
-    public UserItemTrade accept(UUID tradeId, Long actingUserId) {
+    public TradeResponse accept(UUID tradeId, Long actingUserId) {
         Long resolved = duplicateUserService.resolvePrimaryUserId(actingUserId);
         List<UUID> linkIds = tradeItemRepository.findLinkIdsByTradeId(tradeId);
         if (!linkIds.isEmpty()) {
@@ -200,11 +202,11 @@ public class ItemTradeService {
         notifyResolution(trade, NotificationType.trade_accepted, receiverId);
         eventPublisher.publishEvent(new InventoryChangedEvent(senderId));
         eventPublisher.publishEvent(new InventoryChangedEvent(receiverId));
-        return tradeRepository.save(trade);
+        return ItemMapper.toTradeResponse(tradeRepository.save(trade));
     }
 
     @Transactional
-    public UserItemTrade decline(UUID tradeId, Long actingUserId) {
+    public TradeResponse decline(UUID tradeId, Long actingUserId) {
         Long resolved = duplicateUserService.resolvePrimaryUserId(actingUserId);
         UserItemTrade trade = lockPending(tradeId);
         if (!trade.getToUser().getId().equals(resolved)) {
@@ -214,11 +216,11 @@ public class ItemTradeService {
         trade.setStatus(TradeStatus.declined);
         trade.setResolvedAt(Instant.now());
         notifyResolution(trade, NotificationType.trade_declined, resolved);
-        return tradeRepository.save(trade);
+        return ItemMapper.toTradeResponse(tradeRepository.save(trade));
     }
 
     @Transactional
-    public UserItemTrade cancel(UUID tradeId, Long actingUserId) {
+    public TradeResponse cancel(UUID tradeId, Long actingUserId) {
         Long resolved = duplicateUserService.resolvePrimaryUserId(actingUserId);
         UserItemTrade trade = lockPending(tradeId);
         if (!trade.getFromUser().getId().equals(resolved)) {
@@ -227,7 +229,7 @@ public class ItemTradeService {
         refundOfferedEssence(trade);
         trade.setStatus(TradeStatus.cancelled);
         trade.setResolvedAt(Instant.now());
-        return tradeRepository.save(trade);
+        return ItemMapper.toTradeResponse(tradeRepository.save(trade));
     }
 
     @Transactional

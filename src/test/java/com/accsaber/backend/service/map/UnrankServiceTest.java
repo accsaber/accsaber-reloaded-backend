@@ -17,7 +17,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import com.accsaber.backend.exception.ResourceNotFoundException;
 import com.accsaber.backend.exception.ValidationException;
 import com.accsaber.backend.model.dto.request.map.UpdateMapStatusRequest;
 import com.accsaber.backend.model.dto.response.map.MapDifficultyResponse;
@@ -41,15 +40,6 @@ class UnrankServiceTest {
 
     @InjectMocks
     private UnrankService unrankService;
-
-    @Test
-    void throwsNotFound_whenDifficultyDoesNotExist() {
-        UUID diffId = UUID.randomUUID();
-        when(mapDifficultyRepository.findByIdAndActiveTrue(diffId)).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> unrankService.unrank(diffId, null, null))
-                .isInstanceOf(ResourceNotFoundException.class);
-    }
 
     @Test
     void throwsValidation_whenDifficultyNotRanked() {

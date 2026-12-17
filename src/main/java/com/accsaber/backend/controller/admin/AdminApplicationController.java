@@ -61,8 +61,8 @@ public class AdminApplicationController {
         return ResponseEntity.ok(applicationService.find(id));
     }
 
-    @Operation(summary = "Set an application's own scopes", description = "Replaces the set. Only scopes a "
-            + "player cannot grant, used with client_credentials.")
+    @Operation(summary = "Set an application's own scopes", description = "Replaces the whole set. Only takes scopes "
+            + "a player can't grant, for client_credentials.")
     @PutMapping("/{id}/scopes")
     public ResponseEntity<ApplicationResponse> setScopes(
             @PathVariable UUID id,
@@ -70,8 +70,8 @@ public class AdminApplicationController {
         return ResponseEntity.ok(applicationService.setScopes(id, request.scopes()));
     }
 
-    @Operation(summary = "Turn an application off or on", description = "Off suspends it. The owner cannot "
-            + "turn it back on.")
+    @Operation(summary = "Turn an application off or on", description = "Off suspends it. The owner can't turn it "
+            + "back on.")
     @PatchMapping("/{id}/active")
     public ResponseEntity<AdminApplicationResponse> setActive(
             @PathVariable UUID id,

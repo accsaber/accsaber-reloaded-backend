@@ -60,8 +60,8 @@ public class ClanChatController {
 
     @Operation(summary = "Unread clan chat count",
             description = "Members only. Messages after since that you didn't write, capped at 99, plus the newest "
-                    + "message time. events filters both the same way as reading the chat. "
-                    + "Cheap enough to poll instead of reading the chat.")
+                    + "message time. events filters both the same way as reading the chat. Poll this one instead of "
+                    + "the whole chat.")
     @PreAuthorize("isAuthenticated()")
     @RequiresScope(ApplicationScope.CLANS_CHAT_READ)
     @GetMapping("/{clanId}/chat/unread")

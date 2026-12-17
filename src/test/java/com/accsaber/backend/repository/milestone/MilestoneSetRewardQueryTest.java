@@ -12,6 +12,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import com.accsaber.backend.PostgresQueryTest;
+import com.accsaber.backend.model.dto.MilestoneQuerySpec;
+import com.accsaber.backend.model.dto.MilestoneQuerySpec.SelectSpec;
 import com.accsaber.backend.model.entity.item.Item;
 import com.accsaber.backend.model.entity.item.ItemSource;
 import com.accsaber.backend.model.entity.item.ItemType;
@@ -65,6 +67,7 @@ class MilestoneSetRewardQueryTest extends PostgresQueryTest {
                 .type("milestone")
                 .status(MilestoneStatus.ACTIVE)
                 .xp(100.0)
+                .querySpec(new MilestoneQuerySpec(new SelectSpec("COUNT", "id"), "scores", List.of()))
                 .targetValue(1.0)
                 .active(true)
                 .build();

@@ -81,7 +81,7 @@ public class ClanWarController {
     }
 
     @Operation(summary = "Forecast a war",
-            description = "Each team's outmatched worth if the attacker declared now. An estimate.")
+            description = "An estimate of each team's outmatched worth if the attacker declared now.")
     @GetMapping("/wars/forecast")
     public ResponseEntity<ClanWarForecastResponse> forecast(
             @RequestParam UUID attackerClanId,
@@ -131,8 +131,8 @@ public class ClanWarController {
     }
 
     @Operation(summary = "Retreat from a war",
-            description = "Send status ended. Only the leading commander or the attacking founder can. Standing "
-                    + "already moved stays moved.")
+            description = "Send status ended. Only the leading commander or the attacking founder can. Any Standing "
+                    + "already won or lost stays that way.")
     @PreAuthorize("isAuthenticated()")
     @PatchMapping("/wars/{warId}")
     public ResponseEntity<ClanWarResponse> retreat(
@@ -146,9 +146,9 @@ public class ClanWarController {
     }
 
     @Operation(summary = "War hits",
-            description = "Newest first. missingScore hits softer, broke marks the hit that emptied a guard. userId "
-                    + "keeps only hits that player dealt or took, clanId only hits that clan's fighters dealt, "
-                    + "chip=true only chips and chip=false only full hits.")
+            description = "Newest first. missingScore means the hit did less damage, broke means it emptied a guard. "
+                    + "userId keeps only hits that player dealt or took, clanId only hits that clan's fighters "
+                    + "dealt, chip=true only chips and chip=false only full hits.")
     @GetMapping("/wars/{warId}/hits")
     public ResponseEntity<Page<ClanWarHitResponse>> hits(
             @PathVariable UUID warId,
@@ -159,8 +159,8 @@ public class ClanWarController {
 
     @Operation(summary = "War rewards",
             description = "pool is the reward table. Each clan gets the clan XP it earned in this war and, once its "
-                    + "team won, the clan cosmetics. Each fighter gets the XP they earned and, on the winning team, the "
-                    + "items their contribution rank earns. Participation XP lands when the war is settled.")
+                    + "team won, the clan cosmetics. Each fighter gets the XP they earned and, on the winning team, "
+                    + "the items their contribution rank earns. Participation XP is given when the war is settled.")
     @GetMapping("/wars/{warId}/rewards")
     public ResponseEntity<ClanWarRewardsResponse> rewards(@PathVariable UUID warId) {
         return ResponseEntity.ok(rewardService.rewards(warId));
@@ -168,9 +168,9 @@ public class ClanWarController {
 
     @Operation(summary = "Ask a clan for help",
             description = "Commander or above on the clan that declared or the clan that got declared on. The other "
-                    + "clan has to be your ally, not allied with anyone on the other side, not helping in another war "
-                    + "and not pacifist. Clans joining the attack have to sit below the defender in Standing. Duels "
-                    + "only.")
+                    + "clan has to be your ally, not allied with anyone on the other side, not helping in another "
+                    + "war and not pacifist. Clans joining the attack have to be below the defender in Standing. "
+                    + "Duels only.")
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/wars/{warId}/aid-requests")
     public ResponseEntity<ClanWarAidResponse> requestAid(
@@ -220,7 +220,7 @@ public class ClanWarController {
 
     @Operation(summary = "Leave a war",
             description = "Send left true. Commander or above on a clan that joined to help. The clan's stake left "
-                    + "goes to the other team and its players stop fighting. The clans that started the war cannot "
+                    + "goes to the other team and its players stop fighting. The clans that started the war can't "
                     + "leave.")
     @PreAuthorize("isAuthenticated()")
     @PatchMapping("/wars/{warId}/sides/{clanId}")
@@ -234,9 +234,9 @@ public class ClanWarController {
 
     @Operation(summary = "Choose how your plays pick a target",
             description = "follow (the default) does what your commanders order, auto strikes the best option, "
-                    + "manual strikes userId, any enemy still fighting in a duel. userId only counts for manual, "
-                    + "so your pick is kept while you follow or go auto. A play that cannot hit or chip the target "
-                    + "goes auto instead.")
+                    + "manual strikes userId, any enemy still fighting in a duel. userId only counts for manual, so "
+                    + "your pick is kept while you follow or go auto. A play that can't hit or chip the target goes "
+                    + "auto instead.")
     @PreAuthorize("isAuthenticated()")
     @PutMapping("/wars/{warId}/target")
     public ResponseEntity<ClanWarParticipantResponse> target(

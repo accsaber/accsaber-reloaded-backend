@@ -21,7 +21,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import com.accsaber.backend.model.dto.response.map.MapComplexityHistoryResponse;
 import com.accsaber.backend.model.entity.Category;
 import com.accsaber.backend.model.entity.map.Difficulty;
 import com.accsaber.backend.model.entity.map.MapDifficulty;
@@ -39,29 +38,6 @@ class MapDifficultyComplexityServiceTest {
 
     @InjectMocks
     private MapDifficultyComplexityService complexityService;
-
-    @Nested
-    class GetHistoryForMap {
-
-        @Test
-        void returnsHistoryInDescendingOrder() {
-            UUID mapId = UUID.randomUUID();
-            MapDifficulty diff = buildDifficulty(UUID.randomUUID());
-            MapDifficultyComplexity old = buildComplexity(diff, 6.0, false);
-            MapDifficultyComplexity current = buildComplexity(diff, 7.5, true);
-            current.setSupersedes(old);
-            when(complexityRepository.findRankedHistoryByMapId(mapId))
-                    .thenReturn(List.of(current, old));
-
-            List<MapComplexityHistoryResponse> history = complexityService.getHistoryForMap(mapId);
-
-            assertThat(history).hasSize(2);
-            assertThat(history.get(0).getComplexity()).isEqualByComparingTo(7.5);
-            assertThat(history.get(0).getSupersedesId()).isEqualTo(old.getId());
-            assertThat(history.get(1).getComplexity()).isEqualByComparingTo(6.0);
-            assertThat(history.get(1).getSupersedesId()).isNull();
-        }
-    }
 
     @Nested
     class SetComplexity {

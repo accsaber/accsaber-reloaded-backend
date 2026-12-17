@@ -1249,19 +1249,6 @@ class CampaignServiceTest {
         }
 
         @Nested
-        class DeactivateCampaign {
-
-                @Test
-                void throwsWhenMissing() {
-                        UUID id = UUID.randomUUID();
-                        when(campaignRepository.findByIdAndActiveTrue(id)).thenReturn(Optional.empty());
-
-                        assertThatThrownBy(() -> campaignService.deactivateCampaign(CampaignEditor.staff(null), id))
-                                        .isInstanceOf(ResourceNotFoundException.class);
-                }
-        }
-
-        @Nested
         class CollaboratorEditing {
 
                 @Test

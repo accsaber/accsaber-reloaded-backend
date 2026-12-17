@@ -187,8 +187,8 @@ public class SiteStatisticsController {
                 filter(country, relation, principal), pageable));
     }
 
-    @Operation(summary = "Richest inventories", description = "Disintegrate value of tradeable items plus "
-            + "essence on hand.")
+    @Operation(summary = "Richest inventories", description = "Disintegrate value of tradeable items plus the "
+            + "essence they have.")
     @GetMapping("/leaderboards/most-valuable-inventory")
     public ResponseEntity<Page<InventoryValueResponse>> getMostValuableInventory(
             @RequestParam(required = false) String country,
@@ -252,8 +252,7 @@ public class SiteStatisticsController {
                 filter(country, relation, principal), pageable));
     }
 
-    @Operation(summary = "Most essence earned", description = "Lifetime essence from disintegrating. It is not the "
-            + "current balance.")
+    @Operation(summary = "Most essence earned", description = "All the essence they ever got from disintegrating.")
     @GetMapping("/leaderboards/most-essence-earned")
     public ResponseEntity<Page<EssenceEarnedResponse>> getMostEssenceEarned(
             @RequestParam(required = false) String country,
@@ -265,7 +264,7 @@ public class SiteStatisticsController {
     }
 
     @Operation(summary = "New players per day", description = "unit is h, d, w or mo, amount is how many back. Over "
-            + "65 days rolls up to weekly. Filter by country.")
+            + "65 days you get weekly points. Filter by country.")
     @GetMapping("/charts/new-players-per-day")
     public ResponseEntity<List<TimeSeriesPointResponse>> getNewPlayersPerDay(
             @RequestParam(defaultValue = "30") int amount,
@@ -278,7 +277,7 @@ public class SiteStatisticsController {
     }
 
     @Operation(summary = "Scores per day", description = "unit is h, d, w or mo, amount is how many back. Over 65 "
-            + "days rolls up to weekly. Filter by country.")
+            + "days you get weekly points. Filter by country.")
     @GetMapping("/charts/scores-per-day")
     public ResponseEntity<List<TimeSeriesPointResponse>> getScoresPerDay(
             @RequestParam(defaultValue = "30") int amount,
@@ -291,7 +290,7 @@ public class SiteStatisticsController {
     }
 
     @Operation(summary = "Accounts over time", description = "Running total of active accounts. unit is h, d, w or "
-            + "mo, amount is how many back. Over 65 days rolls up to weekly.")
+            + "mo, amount is how many back. Over 65 days you get weekly points.")
     @GetMapping("/charts/cumulative-accounts")
     public ResponseEntity<List<TimeSeriesPointResponse>> getCumulativeAccounts(
             @RequestParam(defaultValue = "30") int amount,
@@ -304,7 +303,7 @@ public class SiteStatisticsController {
     }
 
     @Operation(summary = "Scores over time", description = "Running total of all scores. unit is h, d, w or mo, "
-            + "amount is how many back. Over 65 days rolls up to weekly.")
+            + "amount is how many back. Over 65 days you get weekly points.")
     @GetMapping("/charts/cumulative-scores")
     public ResponseEntity<List<TimeSeriesPointResponse>> getCumulativeScores(
             @RequestParam(defaultValue = "30") int amount,

@@ -51,7 +51,6 @@ public class MilestoneQueryBuilderService {
             "AVG", "PLAIN");
     private static final Set<String> OPERATORS = Set.of(">", ">=", "<", "<=", "=", "!=");
     private static final Set<String> SUBQUERY_OPERATORS = Set.of("IN", "NOT IN", "EXISTS", "NOT EXISTS");
-    private static final Set<String> NULL_OPERATORS = Set.of("IS NULL", "IS NOT NULL");
     private static final Set<String> TRANSFORM_FUNCTIONS = Set.of("MOD", "INTERVAL_SUBTRACT");
     private static final Set<String> SCOPES = Set.of("USER", "COUNTRY");
 
@@ -70,13 +69,13 @@ public class MilestoneQueryBuilderService {
         return value(spec, userId, categoryId, havingValue(spec, userId, categoryId));
     }
 
-    public Progress evaluateProgress(MilestoneQuerySpec spec, Long userId, UUID categoryId) {
-        if (spec == null) {
-            return new Progress(null, null);
-        }
+    public Progress evaluateProgress(Milestone milestone, Long userId) {
+        MilestoneQuerySpec spec = milestone.getQuerySpec();
+        UUID categoryId = milestone.categoryId();
         Double havingValue = havingValue(spec, userId, categoryId);
+        MilestoneQuerySpec gated = milestone.needsEveryRowAtTarget() ? rowsAtTarget(milestone) : spec;
         return new Progress(value(spec, userId, categoryId, havingValue),
-                gateFraction(spec, userId, categoryId, havingValue));
+                gateFraction(gated, userId, categoryId, havingValue));
     }
 
     private Double evaluateGate(MilestoneQuerySpec spec, Long userId, UUID categoryId) {
@@ -139,27 +138,33 @@ public class MilestoneQueryBuilderService {
         return results;
     }
 
-    public Score findQualifyingScore(MilestoneQuerySpec spec, Long userId, UUID categoryId,
-            Double targetValue, String comparison) {
+    public Score findQualifyingScore(Milestone milestone, Long userId) {
+        MilestoneQuerySpec spec = milestone.getQuerySpec();
         if (!"scores".equals(spec.from())) {
             return null;
         }
         String function = spec.select().function().toUpperCase();
-        MilestoneQuerySpec bounded = spec;
-        if ("MAX".equals(function) || "MIN".equals(function)) {
-            List<FilterSpec> filters = new ArrayList<>(
-                    spec.filters() != null ? spec.filters() : List.<FilterSpec>of());
-            filters.add(new FilterSpec(spec.select().column(), "LTE".equals(comparison) ? "<=" : ">=", targetValue));
-            bounded = withFilters(spec, filters);
-        }
+        MilestoneQuerySpec bounded = "MAX".equals(function) || "MIN".equals(function)
+                ? rowsAtTarget(milestone)
+                : spec;
         MilestoneQuerySpec identity = new MilestoneQuerySpec(
                 new SelectSpec("PLAIN", "id"), bounded.from(), bounded.filters(), null, null, null, null,
                 List.of(new OrderBySpec("time_set", "ASC")), 1, bounded.orGroups(), bounded.scope());
 
-        Compiled compiled = compiler.scalar(identity, Context.of(userId, categoryId));
+        Compiled compiled = compiler.scalar(identity, Context.of(userId, milestone.categoryId()));
         List<?> ids = bind(compiled).getResultList();
         return ids.isEmpty() || ids.getFirst() == null ? null
                 : entityManager.find(Score.class, SqlValues.toUuid(ids.getFirst()));
+    }
+
+    private MilestoneQuerySpec rowsAtTarget(Milestone milestone) {
+        MilestoneQuerySpec spec = milestone.getQuerySpec();
+        List<FilterSpec> filters = new ArrayList<>(
+                spec.filters() != null ? spec.filters() : List.<FilterSpec>of());
+        filters.add(new FilterSpec(spec.select().column(),
+                "LTE".equals(milestone.getComparison()) ? "<=" : ">=", milestone.getTargetValue()));
+        return new MilestoneQuerySpec(spec.select(), spec.from(), filters, spec.having(), spec.divisor(),
+                spec.groupBy(), spec.outerFunction(), spec.orderBy(), spec.limit(), spec.orGroups(), spec.scope());
     }
 
     public MilestoneSchemaResponse getSchema() {
@@ -172,7 +177,7 @@ public class MilestoneQueryBuilderService {
         }
         return new MilestoneSchemaResponse(tables,
                 AGGREGATE_FUNCTIONS.stream().sorted().toList(),
-                Stream.concat(OPERATORS.stream(), NULL_OPERATORS.stream()).sorted().toList());
+                Stream.concat(OPERATORS.stream(), MilestoneSqlCompiler.NULL_OPERATORS.stream()).sorted().toList());
     }
 
     private ColumnInfo toColumnInfo(MilestoneSourceColumn column) {
@@ -204,7 +209,7 @@ public class MilestoneQueryBuilderService {
 
     private Map<UUID, Double> evaluateGroup(List<Milestone> group, Long userId) {
         Milestone reference = group.get(0);
-        UUID categoryId = reference.getCategory() != null ? reference.getCategory().getId() : null;
+        UUID categoryId = reference.categoryId();
         if (group.size() == 1) {
             return Collections.singletonMap(reference.getId(),
                     evaluate(reference.getQuerySpec(), userId, categoryId));
@@ -237,11 +242,6 @@ public class MilestoneQueryBuilderService {
         return query;
     }
 
-    private MilestoneQuerySpec withFilters(MilestoneQuerySpec spec, List<FilterSpec> filters) {
-        return new MilestoneQuerySpec(spec.select(), spec.from(), filters, spec.having(), spec.divisor(),
-                spec.groupBy(), spec.outerFunction(), spec.orderBy(), spec.limit(), spec.orGroups(), spec.scope());
-    }
-
     private record BatchKey(String from, UUID categoryId, String signature) {
     }
 
@@ -256,9 +256,7 @@ public class MilestoneQueryBuilderService {
         if (spec.scope() != null) {
             signature.append("|SCOPE:").append(spec.scope());
         }
-        return new BatchKey(spec.from(),
-                milestone.getCategory() != null ? milestone.getCategory().getId() : null,
-                signature.toString());
+        return new BatchKey(spec.from(), milestone.categoryId(), signature.toString());
     }
 
     private String filterSignature(List<FilterSpec> filters) {
@@ -403,10 +401,10 @@ public class MilestoneQueryBuilderService {
     private void validateFilter(FilterSpec filter, MilestoneSource source, MilestoneSource parent) {
         requireColumn(source, filter.column(), "filter column");
         boolean subqueryOperator = SUBQUERY_OPERATORS.contains(filter.operator());
-        boolean nullOperator = NULL_OPERATORS.contains(filter.operator());
+        boolean nullOperator = MilestoneSqlCompiler.NULL_OPERATORS.contains(filter.operator());
         if (!OPERATORS.contains(filter.operator()) && !subqueryOperator && !nullOperator) {
             throw new ValidationException("Unsupported operator: " + filter.operator()
-                    + ". Allowed: " + OPERATORS + ", null checks: " + NULL_OPERATORS
+                    + ". Allowed: " + OPERATORS + ", null checks: " + MilestoneSqlCompiler.NULL_OPERATORS
                     + " or subquery operators: " + SUBQUERY_OPERATORS);
         }
         if (nullOperator) {

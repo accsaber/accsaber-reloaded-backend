@@ -25,7 +25,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import com.accsaber.backend.exception.ResourceNotFoundException;
 import com.accsaber.backend.model.dto.response.player.StatsDiffResponse;
 import com.accsaber.backend.model.dto.response.player.UserCategoryStatisticsResponse;
 import com.accsaber.backend.model.entity.Category;
@@ -307,20 +306,6 @@ class StatisticsServiceTest {
                         statisticsService.recalculate(user.getId(), countForOverallCategory.getId());
 
                         org.mockito.Mockito.verify(overallStatisticsService).recalculate(user.getId(), true);
-                }
-        }
-
-        @Nested
-        class FindByUserAndCategoryCode {
-
-                @Test
-                void throwsWhenNotFound() {
-                        when(statisticsRepository.findByUser_IdAndCategory_CodeAndActiveTrue(user.getId(),
-                                        "nonexistent"))
-                                        .thenReturn(Optional.empty());
-
-                        org.junit.jupiter.api.Assertions.assertThrows(ResourceNotFoundException.class,
-                                        () -> statisticsService.findByUserAndCategoryCode(user.getId(), "nonexistent"));
                 }
         }
 

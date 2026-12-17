@@ -7,7 +7,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Service;
 
 import com.accsaber.backend.model.entity.Category;
-import com.accsaber.backend.model.entity.Curve;
 import com.accsaber.backend.model.entity.milestone.Milestone;
 import com.accsaber.backend.repository.CategoryRepository;
 import com.accsaber.backend.repository.user.UserCategoryStatisticsRepository;
@@ -15,9 +14,7 @@ import com.accsaber.backend.service.score.APCalculationService;
 import com.accsaber.backend.util.Rounding;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 
-@Slf4j
 @Service
 @RequiredArgsConstructor
 public class MilestoneProgressCalculator {
@@ -33,6 +30,9 @@ public class MilestoneProgressCalculator {
     private final Map<UUID, Long> populationCache = new ConcurrentHashMap<>();
 
     public Double normalize(Milestone milestone, Double progress, Double gateFraction) {
+        if (gateFraction != null && milestone.needsEveryRowAtTarget()) {
+            return clamp(gateFraction);
+        }
         Double valueFraction = normalize(milestone, progress);
         if (gateFraction == null) {
             return valueFraction;
@@ -44,7 +44,7 @@ public class MilestoneProgressCalculator {
     }
 
     public Double normalize(Milestone milestone, Double progress) {
-        if (progress == null || milestone.getTargetValue() == null) {
+        if (progress == null) {
             return null;
         }
         double value = progress;
@@ -75,16 +75,12 @@ public class MilestoneProgressCalculator {
     }
 
     private Double curveFraction(Milestone milestone, double value, double target, boolean lowerIsBetter) {
-        Curve curve = milestone.getProgressCurve();
-        if (curve == null) {
-            log.warn("Milestone {} uses CURVE progress with no curve attached", milestone.getId());
-            return linearFraction(milestone, value, target, lowerIsBetter);
-        }
-        double mappedValue = apCalculationService.interpolate(curve.getId(), value);
-        double mappedTarget = apCalculationService.interpolate(curve.getId(), target);
+        UUID curveId = milestone.getProgressCurve().getId();
+        double mappedValue = apCalculationService.interpolate(curveId, value);
+        double mappedTarget = apCalculationService.interpolate(curveId, target);
         Double floor = milestone.getProgressFloor();
         if (floor != null) {
-            return anchored(mappedValue, mappedTarget, apCalculationService.interpolate(curve.getId(), floor));
+            return anchored(mappedValue, mappedTarget, apCalculationService.interpolate(curveId, floor));
         }
         if (lowerIsBetter) {
             return mappedValue <= 0 ? null : mappedTarget / mappedValue;
@@ -118,7 +114,7 @@ public class MilestoneProgressCalculator {
     }
 
     private Double population(Milestone milestone) {
-        UUID key = milestone.getCategory() != null ? milestone.getCategory().getId() : GLOBAL_POPULATION;
+        UUID key = milestone.categoryId() != null ? milestone.categoryId() : GLOBAL_POPULATION;
         long count = populationCache.computeIfAbsent(key, this::countPlayers);
         return count <= 1 ? null : (double) count;
     }

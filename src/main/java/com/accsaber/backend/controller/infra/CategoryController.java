@@ -40,9 +40,8 @@ public class CategoryController {
         return ResponseEntity.ok(categoryService.findById(categoryService.resolveId(category)));
     }
 
-    @Operation(summary = "Reweight days", description = "One entry per UTC day, oldest first. For "
-            + "overall, categoryCodes says which ones moved. maps is null on days with more than five changed "
-            + "maps.")
+    @Operation(summary = "Reweight days", description = "One entry per UTC day, oldest first. For overall, "
+            + "categoryCodes says which ones changed. maps is null on days with more than five changed maps.")
     @GetMapping("/{category}/reweights")
     public ResponseEntity<List<ReweightDayResponse>> listReweights(@PathVariable String category) {
         return ResponseEntity.ok(reweightRoundService.findForCategory(categoryService.resolveId(category)));

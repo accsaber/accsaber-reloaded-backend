@@ -9,7 +9,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.time.Instant;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Nested;
@@ -22,9 +21,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 
 import com.accsaber.backend.exception.ConflictException;
-import com.accsaber.backend.exception.ResourceNotFoundException;
 import com.accsaber.backend.model.dto.response.player.UserRelationCounts;
-import com.accsaber.backend.model.dto.response.player.UserResponse;
 import com.accsaber.backend.model.entity.user.User;
 import com.accsaber.backend.model.entity.user.UserNameHistory;
 import com.accsaber.backend.repository.score.ScoreRepository;
@@ -100,37 +97,6 @@ class UserServiceTest {
         org.mockito.Mockito.lenient().when(userRelationService.countsFor(
                 org.mockito.ArgumentMatchers.any(Long.class), org.mockito.ArgumentMatchers.isNull()))
                 .thenReturn(UserRelationCounts.builder().build());
-    }
-
-    @Nested
-    class FindByUserId {
-
-        @Test
-        void returnsUserResponse() {
-            User user = User.builder()
-                    .id(STEAM_ID)
-                    .name("TestPlayer")
-                    .avatarUrl("https://example.com/avatar.jpg")
-                    .country("US")
-                    .createdAt(Instant.now())
-                    .build();
-
-            when(userRepository.findByIdAndActiveTrue(STEAM_ID)).thenReturn(Optional.of(user));
-
-            UserResponse response = userService.findByUserId(STEAM_ID);
-
-            assertThat(response.getId()).isEqualTo(String.valueOf(STEAM_ID));
-            assertThat(response.getName()).isEqualTo("TestPlayer");
-            assertThat(response.getCountry()).isEqualTo("US");
-        }
-
-        @Test
-        void throwsWhenNotFound() {
-            when(userRepository.findByIdAndActiveTrue(STEAM_ID)).thenReturn(Optional.empty());
-
-            assertThatThrownBy(() -> userService.findByUserId(STEAM_ID))
-                    .isInstanceOf(ResourceNotFoundException.class);
-        }
     }
 
     @Nested

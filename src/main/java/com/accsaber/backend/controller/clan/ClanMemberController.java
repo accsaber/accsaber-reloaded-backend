@@ -69,7 +69,7 @@ public class ClanMemberController {
     }
 
     @Operation(summary = "Take someone off wars or put them back",
-            description = "Commander and up, lower ranks only. Flips the member's own war participation setting.")
+            description = "Commander and up, lower ranks only. Changes the member's own war participation setting.")
     @PreAuthorize("isAuthenticated()")
     @PatchMapping("/{clanId}/members/{userId}/war-participation")
     public ResponseEntity<PlayerRef> setWarParticipation(
@@ -82,8 +82,9 @@ public class ClanMemberController {
     }
 
     @Operation(summary = "Leave or kick someone",
-            description = "Your own user ID leaves, anyone else's kicks. Kicks need officer or above and a higher "
-                    + "rank. Founders hand the clan over first unless they are the last one.")
+            description = "Your own user ID leaves, anyone else's kicks them. To kick you need officer or above and "
+                    + "a higher rank than them. A founder has to give the clan to someone first unless they're the "
+                    + "last one.")
     @PreAuthorize("isAuthenticated()")
     @DeleteMapping("/{clanId}/members/{userId}")
     public ResponseEntity<Void> remove(
@@ -94,7 +95,7 @@ public class ClanMemberController {
         return ResponseEntity.noContent().build();
     }
 
-    @Operation(summary = "Hand over or claim a clan",
+    @Operation(summary = "Give away or claim a clan",
             description = "The founder gives the clan to a member and they swap ranks. Your own user ID claims it "
                     + "instead. Only the longest serving commander can, once the founder has gone a year with zero "
                     + "scores.")
@@ -109,7 +110,7 @@ public class ClanMemberController {
     }
 
     @Operation(summary = "Join or invite",
-            description = "No userId asks to join yourself. A userId invites that player, officer and up.")
+            description = "Leave userId out to ask to join. Pass one to invite that player, officer and up.")
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/{clanId}/join-requests")
     public ResponseEntity<ClanJoinRequestResponse> createJoinRequest(

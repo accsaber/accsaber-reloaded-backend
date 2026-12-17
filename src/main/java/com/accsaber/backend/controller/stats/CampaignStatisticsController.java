@@ -88,7 +88,7 @@ public class CampaignStatisticsController {
     }
 
     @Operation(summary = "Top campaign creators", description = "Ranked by players and finishers. Drafts and "
-            + "official campaigns do not count.")
+            + "official campaigns don't count.")
     @GetMapping("/leaderboards/top-creators")
     public ResponseEntity<Page<CampaignCreatorResponse>> getTopCreators(
             @RequestParam(required = false) List<String> status,

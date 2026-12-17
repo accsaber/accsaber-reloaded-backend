@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -14,6 +15,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 import com.accsaber.backend.PostgresQueryTest;
 import com.accsaber.backend.exception.ConflictException;
+import com.accsaber.backend.model.dto.MilestoneQuerySpec;
+import com.accsaber.backend.model.dto.MilestoneQuerySpec.SelectSpec;
 import com.accsaber.backend.model.entity.milestone.Milestone;
 import com.accsaber.backend.model.entity.milestone.MilestoneSet;
 import com.accsaber.backend.model.entity.milestone.MilestoneStatus;
@@ -162,6 +165,7 @@ class PlayerDataMergeQueryTest extends PostgresQueryTest {
                 .type("milestone")
                 .status(MilestoneStatus.ACTIVE)
                 .xp(100.0)
+                .querySpec(new MilestoneQuerySpec(new SelectSpec("COUNT", "id"), "scores", List.of()))
                 .targetValue(1.0)
                 .active(true)
                 .build();

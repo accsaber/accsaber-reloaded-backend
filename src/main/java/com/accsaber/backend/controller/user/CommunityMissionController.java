@@ -43,7 +43,7 @@ public class CommunityMissionController {
     }
 
     @Operation(summary = "Get a community mission",
-            description = "Has your own share when you are signed in.")
+            description = "Has your own share when you're signed in.")
     @GetMapping("/{id}")
     public ResponseEntity<MissionResponse> get(
             @AuthenticationPrincipal PlayerUserDetails principal,
@@ -52,7 +52,7 @@ public class CommunityMissionController {
     }
 
     @Operation(summary = "Mission contributors",
-            description = "Biggest first, ties by who got there first. rewardedAt shows if they got paid.")
+            description = "Biggest first, ties by who got there first. rewardedAt is when they got their reward.")
     @GetMapping("/{id}/contributors")
     public ResponseEntity<Page<MissionContributorResponse>> contributors(@PathVariable UUID id,
             @PageableDefault(size = 20) Pageable pageable) {

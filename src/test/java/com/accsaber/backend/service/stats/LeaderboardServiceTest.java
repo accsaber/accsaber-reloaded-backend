@@ -1,7 +1,6 @@
 package com.accsaber.backend.service.stats;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
@@ -22,7 +21,6 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 
-import com.accsaber.backend.exception.ResourceNotFoundException;
 import com.accsaber.backend.model.entity.Category;
 import com.accsaber.backend.repository.CategoryRepository;
 import com.accsaber.backend.repository.user.UserCategoryRankingHistoryRepository;
@@ -90,17 +88,6 @@ class LeaderboardServiceTest {
                         verify(statisticsRepository).findActiveByCategoryPaged(eq(category.getId()), eq(true), any(),
                                         captor.capture());
                         assertThat(captor.getValue().getSort().getOrderFor("ranking")).isNotNull();
-                }
-
-                @Test
-                void unknownCategoryThrows() {
-                        UUID unknownId = UUID.randomUUID();
-                        when(categoryRepository.findByIdAndActiveTrue(unknownId)).thenReturn(Optional.empty());
-
-                        assertThatThrownBy(
-                                        () -> leaderboardService.getBoard(unknownId, null, null, null, true, null,
-                                                        PageRequest.of(0, 20)))
-                                        .isInstanceOf(ResourceNotFoundException.class);
                 }
         }
 

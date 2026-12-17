@@ -85,7 +85,7 @@ public class CampaignCollaboratorController {
         return ResponseEntity.noContent().build();
     }
 
-    @Operation(summary = "Your collaborations", description = "Includes invites you have not answered yet.")
+    @Operation(summary = "Your collaborations", description = "Includes invites you haven't answered yet.")
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/me/collaborations")
     public ResponseEntity<Page<CampaignCollaboratorResponse>> listMyCollaborations(

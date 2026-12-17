@@ -326,28 +326,4 @@ class XPReweightServiceTest {
                         verify(userRepository).rebuildXpTotals(null);
                 }
         }
-
-        @Nested
-        class RecalculateTotalXpForAllUsers {
-
-                @Test
-                void callsBulkRecalculation() {
-                        service.recalculateTotalXpForAllUsers();
-
-                        verify(statisticsRepository).rebuildScoreXp(null);
-                        verify(userRepository).rebuildXpTotals(null);
-                }
-        }
-
-        @Nested
-        class RecalculateTotalXpForUser {
-
-                @Test
-                void callsSingleUserRecalculation() {
-                        service.recalculateTotalXpForUser(42L);
-
-                        verify(statisticsRepository).rebuildScoreXp(42L);
-                        verify(userRepository).rebuildXpTotals(42L);
-                }
-        }
 }

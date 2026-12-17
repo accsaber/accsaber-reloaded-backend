@@ -91,8 +91,8 @@ public class RankingComplexityController {
                 new ComplexityComparisonService.Paging(page, size, sort, absolute)));
     }
 
-    @Operation(summary = "Player leaderboard, both scenarios", description = "Leave category off for "
-            + "Overall. Ladders count players with a 900, 1000 and 1100 play per scenario.")
+    @Operation(summary = "Player leaderboard, both scenarios", description = "Leave category off for Overall. "
+            + "ladders counts the players with a 900, 1000 and 1100 play per scenario.")
     @GetMapping("/players")
     public ResponseEntity<PlayerBoard> players(
             @RequestParam(required = false) UUID categoryId,
@@ -121,16 +121,15 @@ public class RankingComplexityController {
         return ResponseEntity.ok(comparisonService.previewPlayerPlays(rater, userId, limit));
     }
 
-    @Operation(summary = "Current rater constants", description = "Same shape the preview "
-            + "endpoint takes as its body. Worst shares off the listed bands snap to the nearest one.")
+    @Operation(summary = "Current rater constants", description = "You can send it back as the preview body. Worst "
+            + "shares outside the listed bands use the nearest one.")
     @GetMapping("/rater")
     public ResponseEntity<Rater> rater() {
         return ResponseEntity.ok(comparisonService.rater());
     }
 
-    @Operation(summary = "Preview new constants", description = "Nothing "
-            + "is stored. Changing the player play minimum or top play count refits the whole pool and takes a "
-            + "moment. Send those on commit.")
+    @Operation(summary = "Preview new constants", description = "Nothing is stored. Changing the player play minimum "
+            + "or top play count recalculates the whole pool and takes a moment, so send those on commit.")
     @PostMapping("/preview")
     public ResponseEntity<Preview> preview(
             @Valid @RequestBody ComplexityRaterSpec rater,
@@ -148,9 +147,9 @@ public class RankingComplexityController {
                 new ComplexityComparisonService.Paging(page, size, sort, absolute), playerLimit));
     }
 
-    @Operation(summary = "Apply the script", description = "Ranking heads only. Pinned maps are "
-            + "skipped. Pass a batch to scope it, QUEUE or QUALIFIED to set those directly, a step limit to cap "
-            + "each move.")
+    @Operation(summary = "Apply the script", description = "Ranking heads only. Pinned maps are skipped. Pass a "
+            + "batch to only do that one, QUEUE or QUALIFIED to set those directly, or a step limit to cap each "
+            + "change.")
     @PostMapping("/apply")
     @PreAuthorize("hasRole('RANKING_HEAD')")
     public ResponseEntity<Void> apply(

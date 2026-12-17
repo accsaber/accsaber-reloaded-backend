@@ -32,7 +32,7 @@ public class CrateController {
     private final CrateService crateService;
 
     @Operation(summary = "What a crate can drop", description = "Chances add up to one. Only visible items are "
-            + "listed. Unreleased stuff is missing from the pool.")
+            + "listed, so unreleased stuff isn't here.")
     @GetMapping("/crates/{crateItemId}/contents")
     public ResponseEntity<List<CrateContentResponse>> listContents(@PathVariable UUID crateItemId) {
         return ResponseEntity.ok(ItemMapper.toCrateContentResponses(crateService.listVisibleContents(crateItemId)));
@@ -53,7 +53,7 @@ public class CrateController {
                 .toList());
     }
 
-    @Operation(summary = "Open a crate", description = "The crate is used up either way. Results also go out on the "
+    @Operation(summary = "Open a crate", description = "The crate is used up either way. Results also show up on the "
             + "crate feed.")
     @PostMapping("/users/me/crates/{linkId}/open")
     public ResponseEntity<CrateOpenResponse> open(

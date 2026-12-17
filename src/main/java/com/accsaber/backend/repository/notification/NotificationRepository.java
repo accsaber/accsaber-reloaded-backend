@@ -11,6 +11,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.accsaber.backend.model.entity.notification.Notification;
+import com.accsaber.backend.model.entity.notification.NotificationType;
 
 public interface NotificationRepository extends JpaRepository<Notification, UUID> {
 
@@ -44,6 +45,11 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
     @Modifying
     @Query("DELETE FROM Notification n WHERE n.user.id = :userId")
     int deleteAllForUser(@Param("userId") Long userId);
+
+    @Modifying
+    @Query("DELETE FROM Notification n WHERE n.user.id = :userId AND n.type = :type AND n.linkTo = :linkTo")
+    int deleteByLink(@Param("userId") Long userId, @Param("type") NotificationType type,
+            @Param("linkTo") String linkTo);
 
     @Modifying
     @Query(value = """

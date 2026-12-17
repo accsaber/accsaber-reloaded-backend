@@ -140,9 +140,9 @@ public class MapController {
                 userRelationService.resolveRelationFilter(relation, principal), pageable));
     }
 
-    @Operation(summary = "Difficulty leaderboard", description = "Relation filter needs a player "
-            + "token. warId keeps only that clan war's fighters and wins over relation. maxStreak115, playCount and "
-            + "lastPlayedAt count every attempt.")
+    @Operation(summary = "Difficulty leaderboard", description = "Relation filter needs a player token. warId keeps "
+            + "only that clan war's fighters and overrides relation. maxStreak115, playCount and lastPlayedAt count "
+            + "every attempt.")
     @GetMapping("/difficulties/{difficultyId}/scores")
     public ResponseEntity<Page<ScoreResponse>> getDifficultyLeaderboard(
             @PathVariable UUID difficultyId,

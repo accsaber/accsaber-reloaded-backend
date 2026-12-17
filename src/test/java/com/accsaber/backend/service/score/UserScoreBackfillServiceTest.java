@@ -1,5 +1,6 @@
 package com.accsaber.backend.service.score;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyIterable;
 import static org.mockito.Mockito.lenient;
@@ -153,6 +154,7 @@ class UserScoreBackfillServiceTest extends ScoreImportTestSupport {
                                 .id(UUID.randomUUID())
                                 .scoreNoMods(bl.getBaseScore())
                                 .blScoreId(999L)
+                                .hmd("Index")
                                 .build();
                 when(scoreRepository.findByUser_IdAndMapDifficulty_IdAndActiveTrue(STEAM_ID,
                                 difficulty.getId()))
@@ -166,6 +168,28 @@ class UserScoreBackfillServiceTest extends ScoreImportTestSupport {
                 verify(scoreModifierLinkRepository, times(1)).saveAll(anyIterable());
                 verify(scoreService, never()).submitForBackfill(any(), any(), any());
                 verify(scoreRepository, never()).save(any(Score.class));
+        }
+
+        @Test
+        void restoresTheBeatLeaderHeadset_onScoreAlreadyBlBacked() {
+                BeatLeaderScoreResponse bl = buildBlScore(null);
+                bl.setHmd(513);
+                when(beatLeaderClient.getPlayerScoreOnLeaderboard(String.valueOf(STEAM_ID), "hash_123", "ExpertPlus", "Standard"))
+                                .thenReturn(Optional.of(bl));
+                Score existing = Score.builder()
+                                .id(UUID.randomUUID())
+                                .scoreNoMods(bl.getBaseScore())
+                                .blScoreId(999L)
+                                .hmd("Quest 2")
+                                .build();
+                when(scoreRepository.findByUser_IdAndMapDifficulty_IdAndActiveTrue(STEAM_ID,
+                                difficulty.getId()))
+                                .thenReturn(Optional.of(existing));
+
+                service.backfillUser(STEAM_ID);
+
+                assertThat(existing.getHmd()).isEqualTo("Quest 3S");
+                verify(scoreRepository, times(1)).save(existing);
         }
 
         @Test

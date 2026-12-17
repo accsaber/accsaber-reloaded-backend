@@ -40,8 +40,8 @@ public class CampaignChatController {
     private final ChatService chatService;
     private final CampaignChatChannel campaignChatChannel;
 
-    @Operation(summary = "Campaign chat", description = "Owner and collaborators only, newest last. Also "
-            + "live over the campaign presence socket.")
+    @Operation(summary = "Campaign chat", description = "Owner and collaborators only, newest last. The campaign "
+            + "presence socket has it live too.")
     @PreAuthorize("isAuthenticated()")
     @RequiresScope(ApplicationScope.CAMPAIGNS_CHAT_READ)
     @GetMapping("/{campaignId}/chat")

@@ -70,7 +70,8 @@ public class UserRelationController {
                 categoryService.resolveId(categoryId), search, includePrincipal, pageable));
     }
 
-    @Operation(summary = "Follow, rival or block", description = "One directional. They do not get you on their list.")
+    @Operation(summary = "Follow, rival or block", description = "It only goes one way, you won't show up on their "
+                + "list.")
     @RequiresScope(ApplicationScope.RELATIONS_WRITE)
     @PostMapping("/me/relations")
     public ResponseEntity<UserRelationResponse> createRelation(

@@ -118,8 +118,8 @@ public class RankingMapDifficultyController {
         }
 
         @Operation(summary = "Deactivate a difficulty", description = "ranking_head or admin only. The reason is "
-                + "public. Also how a suggestion gets rejected. On one that is already deactivated it rewrites the "
-                + "reason.")
+                + "public. This is also how you reject a suggestion. If it's already deactivated, only the reason "
+                + "changes.")
         @PatchMapping("/{difficultyId}/deactivate")
         @PreAuthorize("hasRole('RANKING_HEAD')")
         public ResponseEntity<Void> deactivate(
@@ -189,8 +189,8 @@ public class RankingMapDifficultyController {
                 return ResponseEntity.accepted().build();
         }
 
-        @Operation(summary = "Recalculate a difficulty's scores", description = "Uses the current complexity. "
-                + "Skips when AP does not change.")
+        @Operation(summary = "Recalculate a difficulty's scores", description = "Uses the current complexity. Skips "
+                + "when AP doesn't change.")
         @PostMapping("/{difficultyId}/recalculate")
         @PreAuthorize("hasRole('RANKING_HEAD')")
         public ResponseEntity<Void> recalculate(@PathVariable UUID difficultyId) {

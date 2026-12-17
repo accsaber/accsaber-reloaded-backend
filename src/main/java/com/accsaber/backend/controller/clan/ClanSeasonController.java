@@ -31,8 +31,8 @@ public class ClanSeasonController {
     private final ClanSeasonService seasonService;
     private final ClanStandingService standingService;
 
-    @Operation(summary = "List clan seasons", description = "Newest first. closedAt is set once a season has paid "
-            + "out.")
+    @Operation(summary = "List clan seasons", description = "Newest first. closedAt is set once the season ends and "
+            + "its rewards are given.")
     @GetMapping("/seasons")
     public ResponseEntity<Page<ClanSeasonResponse>> seasons(@PageableDefault(size = 20) Pageable pageable) {
         return ResponseEntity.ok(seasonService.list(pageable));

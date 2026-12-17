@@ -75,7 +75,7 @@ public class NotificationController {
         return ResponseEntity.ok(Map.of("updated", notificationService.markAllRead(me)));
     }
 
-    @Operation(summary = "Clear your notifications", description = "Empties the feed. This cannot be undone.")
+    @Operation(summary = "Clear your notifications", description = "Removes all of them. This cannot be undone.")
     @DeleteMapping
     public ResponseEntity<Void> clearAll(@AuthenticationPrincipal PlayerUserDetails principal) {
         Long me = PlayerUserDetails.require(principal).getUserId();

@@ -53,7 +53,6 @@ import com.accsaber.backend.repository.user.UserRepository;
 import com.accsaber.backend.service.item.ItemAwardService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.accsaber.backend.service.item.LevelUpAwardService;
-import com.accsaber.backend.service.milestone.MilestoneQueryBuilderService.Progress;
 import com.accsaber.backend.service.mission.MissionProgressService;
 
 @ExtendWith(MockitoExtension.class)
@@ -342,109 +341,15 @@ class MilestoneEvaluationServiceTest {
         class EvaluateSingleMilestoneForUser {
 
                 @Test
-                void completedWhenTargetMet() {
-                        Milestone milestone = buildMilestone((double) (5), "GTE");
-                        User user = User.builder().id(USER_ID).totalXp(0.0).build();
-
-                        when(queryBuilderService.evaluateProgress(querySpec, USER_ID, null))
-                                        .thenReturn(new Progress((double) (10), null));
-                        when(userMilestoneLinkRepository.findByUser_IdAndMilestone_Id(USER_ID, milestone.getId()))
-                                        .thenReturn(Optional.empty());
-                        when(userRepository.getReferenceById(USER_ID)).thenReturn(user);
-                        when(userMilestoneLinkRepository.save(any())).thenAnswer(i -> i.getArgument(0));
-                        when(userMilestoneSetBonusRepository.existsByUser_IdAndMilestoneSet_Id(USER_ID,
-                                        milestoneSet.getId())).thenReturn(false);
-                        when(milestoneRepository.countActiveBySetId(milestoneSet.getId())).thenReturn(1L);
-                        when(userMilestoneLinkRepository.countCompletedByUserAndSet(USER_ID, milestoneSet.getId()))
-                                        .thenReturn(0L);
-                        when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));
-
-                        service.evaluateSingleMilestoneForUser(USER_ID, milestone);
-
-                        ArgumentCaptor<UserMilestoneLink> captor = ArgumentCaptor.forClass(UserMilestoneLink.class);
-                        verify(userMilestoneLinkRepository).save(captor.capture());
-                        assertThat(captor.getValue().isCompleted()).isTrue();
-                }
-
-                @Test
-                void notCompletedWhenTargetNotMet() {
-                        Milestone milestone = buildMilestone((double) (500), "GTE");
-                        User user = User.builder().id(USER_ID).build();
-
-                        when(queryBuilderService.evaluateProgress(querySpec, USER_ID, null))
-                                        .thenReturn(new Progress((double) (200), null));
-                        when(userMilestoneLinkRepository.findByUser_IdAndMilestone_Id(USER_ID, milestone.getId()))
-                                        .thenReturn(Optional.empty());
-                        when(userRepository.getReferenceById(USER_ID)).thenReturn(user);
-                        when(userMilestoneLinkRepository.save(any())).thenAnswer(i -> i.getArgument(0));
-
-                        service.evaluateSingleMilestoneForUser(USER_ID, milestone);
-
-                        ArgumentCaptor<UserMilestoneLink> captor = ArgumentCaptor.forClass(UserMilestoneLink.class);
-                        verify(userMilestoneLinkRepository).save(captor.capture());
-                        assertThat(captor.getValue().isCompleted()).isFalse();
-                }
-
-                @Test
-                void categoryIdPassedCorrectly() {
-                        UUID catId = UUID.randomUUID();
-                        Category category = Category.builder().id(catId).build();
-                        Milestone milestone = buildMilestone((double) (100), "GTE", category);
-                        User user = User.builder().id(USER_ID).build();
-
-                        when(queryBuilderService.evaluateProgress(querySpec, USER_ID, catId))
-                                        .thenReturn(new Progress((double) (50), null));
-                        when(userMilestoneLinkRepository.findByUser_IdAndMilestone_Id(USER_ID, milestone.getId()))
-                                        .thenReturn(Optional.empty());
-                        when(userRepository.getReferenceById(USER_ID)).thenReturn(user);
-                        when(userMilestoneLinkRepository.save(any())).thenAnswer(i -> i.getArgument(0));
-
-                        service.evaluateSingleMilestoneForUser(USER_ID, milestone);
-
-                        verify(queryBuilderService).evaluateProgress(querySpec, USER_ID, catId);
-                }
-
-                @Test
                 void alreadyCompletedLink_skippedEntirely() {
                         Milestone milestone = buildMilestone((double) (100), "GTE");
-                        UserMilestoneLink existingLink = UserMilestoneLink.builder()
-                                        .milestone(milestone)
-                                        .completed(true)
-                                        .build();
-
-                        when(userMilestoneLinkRepository.findByUser_IdAndMilestone_Id(USER_ID, milestone.getId()))
-                                        .thenReturn(Optional.of(existingLink));
+                        when(userMilestoneLinkRepository.findCompletedMilestoneIds(USER_ID, List.of(milestone.getId())))
+                                        .thenReturn(Set.of(milestone.getId()));
 
                         service.evaluateSingleMilestoneForUser(USER_ID, milestone);
 
-                        verify(queryBuilderService, never()).evaluateProgress(any(), any(), any());
-                        verify(userMilestoneLinkRepository, never()).save(any());
-                        verify(userRepository, never()).findById(any());
-                }
-
-                @Test
-                void xpAwardedWhenCompleted() {
-                        Milestone milestone = buildMilestone((double) (100), "GTE");
-                        User user = User.builder().id(USER_ID).totalXp((double) (500)).build();
-
-                        when(userMilestoneLinkRepository.findByUser_IdAndMilestone_Id(USER_ID, milestone.getId()))
-                                        .thenReturn(Optional.empty());
-                        when(queryBuilderService.evaluateProgress(querySpec, USER_ID, null))
-                                        .thenReturn(new Progress((double) (150), null));
-                        when(userRepository.getReferenceById(USER_ID)).thenReturn(user);
-                        when(userMilestoneLinkRepository.save(any())).thenAnswer(i -> i.getArgument(0));
-                        when(userMilestoneSetBonusRepository.existsByUser_IdAndMilestoneSet_Id(USER_ID,
-                                        milestoneSet.getId())).thenReturn(false);
-                        when(milestoneRepository.countActiveBySetId(milestoneSet.getId())).thenReturn(1L);
-                        when(userMilestoneLinkRepository.countCompletedByUserAndSet(USER_ID, milestoneSet.getId()))
-                                        .thenReturn(0L);
-                        when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));
-
-                        service.evaluateSingleMilestoneForUser(USER_ID, milestone);
-
-                        verify(levelUpAwardService).addXp(USER_ID, (double) (300));
-                        verify(missionProgressService).creditXp(USER_ID, (double) (300));
-                        verify(userRepository, never()).save(any(User.class));
+                        verify(queryBuilderService, never()).evaluateBatch(any(), any());
+                        verify(userMilestoneLinkRepository, never()).saveAll(any());
                 }
 
                 @Test
@@ -465,12 +370,10 @@ class MilestoneEvaluationServiceTest {
                                         .build();
                         User user = User.builder().id(USER_ID).totalXp(0.0).build();
 
-                        when(userMilestoneLinkRepository.findByUser_IdAndMilestone_Id(USER_ID, milestone.getId()))
-                                        .thenReturn(Optional.empty());
-                        when(queryBuilderService.evaluateProgress(querySpec, USER_ID, null))
-                                        .thenReturn(new Progress((double) (100), null));
+                        mockNoExistingLinks();
+                        mockBatchEval(List.of(milestone), (double) (100));
                         when(userRepository.getReferenceById(USER_ID)).thenReturn(user);
-                        when(userMilestoneLinkRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+                        when(userMilestoneLinkRepository.saveAll(any())).thenAnswer(i -> i.getArgument(0));
                         when(userMilestoneSetBonusRepository.existsByUser_IdAndMilestoneSet_Id(USER_ID,
                                         bonusSet.getId())).thenReturn(false);
                         when(milestoneRepository.countActiveBySetId(bonusSet.getId())).thenReturn(1L);
@@ -495,14 +398,11 @@ class MilestoneEvaluationServiceTest {
                                         .build();
                         User user = User.builder().id(USER_ID).totalXp(0.0).build();
 
-                        when(queryBuilderService.evaluateProgress(querySpec, USER_ID, null))
-                                        .thenReturn(new Progress((double) (200), null));
-                        when(queryBuilderService.findQualifyingScore(querySpec, USER_ID, null,
-                                        (double) (100), "GTE")).thenReturn(qualifying);
-                        when(userMilestoneLinkRepository.findByUser_IdAndMilestone_Id(USER_ID, milestone.getId()))
-                                        .thenReturn(Optional.empty());
+                        mockBatchEval(List.of(milestone), (double) (200));
+                        when(queryBuilderService.findQualifyingScore(milestone, USER_ID)).thenReturn(qualifying);
+                        mockNoExistingLinks();
                         when(userRepository.getReferenceById(USER_ID)).thenReturn(user);
-                        when(userMilestoneLinkRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+                        when(userMilestoneLinkRepository.saveAll(any())).thenAnswer(i -> i.getArgument(0));
                         when(userMilestoneSetBonusRepository.existsByUser_IdAndMilestoneSet_Id(USER_ID,
                                         milestoneSet.getId())).thenReturn(false);
                         when(milestoneRepository.countActiveBySetId(milestoneSet.getId())).thenReturn(1L);
@@ -512,29 +412,20 @@ class MilestoneEvaluationServiceTest {
 
                         service.evaluateSingleMilestoneForUser(USER_ID, milestone);
 
-                        var captor = org.mockito.ArgumentCaptor.forClass(UserMilestoneLink.class);
-                        verify(userMilestoneLinkRepository).save(captor.capture());
-                        assertThat(captor.getValue().getCompletedAt()).isEqualTo(scoreTime);
-                        assertThat(captor.getValue().getAchievedWithScore()).isEqualTo(qualifying);
+                        UserMilestoneLink saved = captureSavedLinks().get(0);
+                        assertThat(saved.getCompletedAt()).isEqualTo(scoreTime);
+                        assertThat(saved.getAchievedWithScore()).isEqualTo(qualifying);
                 }
 
                 @Test
                 void backfill_noQualifyingScore_fallsBackToNow() {
-                        MilestoneQuerySpec statsSpec = new MilestoneQuerySpec(
-                                        new MilestoneQuerySpec.SelectSpec("MIN", "ranking"),
-                                        "user_category_statistics", List.of());
                         Milestone milestone = buildMilestone((double) (10), "LTE");
-                        milestone.setQuerySpec(statsSpec);
                         User user = User.builder().id(USER_ID).totalXp(0.0).build();
 
-                        when(queryBuilderService.evaluateProgress(statsSpec, USER_ID, null))
-                                        .thenReturn(new Progress(1.0, null));
-                        when(queryBuilderService.findQualifyingScore(statsSpec, USER_ID, null,
-                                        (double) (10), "LTE")).thenReturn(null);
-                        when(userMilestoneLinkRepository.findByUser_IdAndMilestone_Id(USER_ID, milestone.getId()))
-                                        .thenReturn(Optional.empty());
+                        mockBatchEval(List.of(milestone), 1.0);
+                        mockNoExistingLinks();
                         when(userRepository.getReferenceById(USER_ID)).thenReturn(user);
-                        when(userMilestoneLinkRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+                        when(userMilestoneLinkRepository.saveAll(any())).thenAnswer(i -> i.getArgument(0));
                         when(userMilestoneSetBonusRepository.existsByUser_IdAndMilestoneSet_Id(USER_ID,
                                         milestoneSet.getId())).thenReturn(false);
                         when(milestoneRepository.countActiveBySetId(milestoneSet.getId())).thenReturn(1L);
@@ -545,10 +436,9 @@ class MilestoneEvaluationServiceTest {
                         Instant before = Instant.now();
                         service.evaluateSingleMilestoneForUser(USER_ID, milestone);
 
-                        var captor = org.mockito.ArgumentCaptor.forClass(UserMilestoneLink.class);
-                        verify(userMilestoneLinkRepository).save(captor.capture());
-                        assertThat(captor.getValue().getCompletedAt()).isAfterOrEqualTo(before);
-                        assertThat(captor.getValue().getAchievedWithScore()).isNull();
+                        UserMilestoneLink saved = captureSavedLinks().get(0);
+                        assertThat(saved.getCompletedAt()).isAfterOrEqualTo(before);
+                        assertThat(saved.getAchievedWithScore()).isNull();
                 }
         }
 

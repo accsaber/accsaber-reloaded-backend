@@ -33,7 +33,7 @@ public class EventStatisticsController {
     private final EventService eventService;
 
     @Operation(summary = "How one event went", description = "UUID or slug both work. Counts are per player. "
-            + "completions is raw clears. week filters missions, numbered from 1. country narrows every number.")
+            + "completions counts every clear. week filters missions, numbered from 1. country filters every number.")
     @GetMapping("/{idOrSlug}/summary")
     public ResponseEntity<EventSummaryResponse> getSummary(
             @PathVariable String idOrSlug,
@@ -55,8 +55,8 @@ public class EventStatisticsController {
                 eventService.resolveId(idOrSlug), templateId, country, pageable));
     }
 
-    @Operation(summary = "Compare events", description = "Newest first. Pass eventId more than once to "
-            + "pick a few. country scopes the counts.")
+    @Operation(summary = "Compare events", description = "Newest first. Pass eventId more than once to pick a few. "
+            + "country filters the counts.")
     @GetMapping("/participation")
     public ResponseEntity<Page<EventParticipationResponse>> getParticipation(
             @RequestParam(required = false) List<String> eventId,

@@ -41,7 +41,7 @@ public class MilestoneController {
     private final LevelService levelService;
     private final CategoryService categoryService;
 
-    @Operation(summary = "List milestones", description = "The catalogue, not anyone's progress. Filter by set, "
+    @Operation(summary = "List milestones", description = "Just the milestones, no player progress. Filter by set, "
             + "category UUID or code, or type: milestone or achievement.")
     @GetMapping("/milestones")
     public ResponseEntity<Page<MilestoneResponse>> listMilestones(

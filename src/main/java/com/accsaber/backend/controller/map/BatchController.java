@@ -29,7 +29,7 @@ public class BatchController {
 
     private final BatchService batchService;
 
-    @Operation(summary = "Released batches", description = "Newest first. Unreleased batches do not show up.")
+    @Operation(summary = "Released batches", description = "Newest first. Unreleased batches don't show up.")
     @GetMapping
     public ResponseEntity<Page<BatchResponse<PublicMapDifficultyResponse>>> listBatches(
             @RequestParam(required = false) String search,

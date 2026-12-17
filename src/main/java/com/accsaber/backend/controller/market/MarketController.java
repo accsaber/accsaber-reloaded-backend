@@ -78,8 +78,8 @@ public class MarketController {
         return ResponseEntity.ok(bidService.findBids(id));
     }
 
-    @Operation(summary = "Sell an item", description = "Fixed price shop listing or auction. You cannot "
-            + "equip or trade the item while it is listed.")
+    @Operation(summary = "Sell an item", description = "Fixed price shop listing or auction. You can't equip or "
+            + "trade the item while it is listed.")
     @PostMapping("/listings")
     public ResponseEntity<MarketListingResponse> create(@Valid @RequestBody CreateListingRequest req,
             @AuthenticationPrincipal PlayerUserDetails principal) {
@@ -95,7 +95,7 @@ public class MarketController {
         return ResponseEntity.ok(listingService.cancel(id, me));
     }
 
-    @Operation(summary = "Place a bid", description = "Your essence is held while you are top bidder. Bidding at or "
+    @Operation(summary = "Place a bid", description = "Your essence is held while you're top bidder. Bidding at or "
             + "above buyout completes the sale right away.")
     @PostMapping("/listings/{id}/bids")
     public ResponseEntity<MarketListingResponse> placeBid(@PathVariable UUID id,
@@ -115,8 +115,8 @@ public class MarketController {
         return ResponseEntity.ok(listingService.findDetail(id));
     }
 
-    @Operation(summary = "Your market activity", description = "What you are selling, have bid on and have won, "
-            + "in one call.")
+    @Operation(summary = "Your market activity", description = "What you're selling, have bid on and have won, in "
+            + "one call.")
     @GetMapping("/me/listings")
     public ResponseEntity<Page<MarketListingResponse>> myListings(
             @RequestParam(required = false) List<MarketListingStatus> status,

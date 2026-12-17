@@ -104,8 +104,8 @@ public class CampaignController {
                 StaffPrincipals.canViewCampaignDrafts(authentication), pageable));
     }
 
-    @Operation(summary = "Get a campaign", description = "Nodes, barriers and text, everything to draw the map. No "
-            + "reward totals here.")
+    @Operation(summary = "Get a campaign", description = "Nodes, barriers and text, everything you need to draw the "
+            + "map. Reward totals are only on the list.")
     @GetMapping("/{campaignId}")
     public ResponseEntity<CampaignDetailResponse> getCampaign(
             @PathVariable UUID campaignId,
@@ -259,7 +259,7 @@ public class CampaignController {
     }
 
     @Operation(summary = "Publish your campaign", description = "Needs at least one terminal node. It gives no XP "
-            + "until a curator looks at it.")
+            + "until it gets curated.")
     @PreAuthorize("isAuthenticated()")
     @PatchMapping("/{campaignId}/publish")
     public ResponseEntity<CampaignResponse> publishMyCampaign(
@@ -290,8 +290,8 @@ public class CampaignController {
     }
 
     @Operation(summary = "Import a map for campaigns", description = "Unranked maps only, needs a BeatLeader "
-            + "leaderboard ID and optionally a ScoreSaber one. Limit 100 per player. Known maps attach instead of "
-            + "failing.")
+            + "leaderboard ID and optionally a ScoreSaber one. Limit 100 per player. A map we already have gets "
+            + "attached instead of failing.")
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/maps/import")
     public ResponseEntity<PublicMapDifficultyResponse> importCampaignMap(
@@ -326,8 +326,7 @@ public class CampaignController {
                 nodeService.updateDifficulty(editorFor(authentication, principal), campaignDifficultyId, request));
     }
 
-    @Operation(summary = "Swap a node's map", description = "Other campaigns using the same map are "
-            + "not affected.")
+    @Operation(summary = "Swap a node's map", description = "Other campaigns using the same map aren't affected.")
     @PreAuthorize("isAuthenticated()")
     @PutMapping("/difficulties/{campaignDifficultyId}/map")
     public ResponseEntity<CampaignDifficultyResponse> updateDifficultyMapOnMyCampaign(
@@ -527,8 +526,8 @@ public class CampaignController {
         return ResponseEntity.noContent().build();
     }
 
-    @Operation(summary = "Bulk move elements", description = "Moves nodes, barriers and text in one go. Checked as one "
-            + "layout. A moved block never collides with itself.")
+    @Operation(summary = "Bulk move elements", description = "Moves nodes, barriers and text in one go. The new "
+            + "layout gets checked as a whole, so elements you move together don't collide with each other.")
     @PreAuthorize("isAuthenticated()")
     @PatchMapping("/{campaignId}/positions")
     public ResponseEntity<Void> moveElementsOnMyCampaign(

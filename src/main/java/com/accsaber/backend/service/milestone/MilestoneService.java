@@ -432,6 +432,7 @@ public class MilestoneService {
             milestone.setDescription(request.getDescription());
         }
         if (request.getQuerySpec() != null) {
+            queryBuilderService.validate(request.getQuerySpec());
             milestone.setQuerySpec(request.getQuerySpec());
         }
         if (request.getXp() != null) {
@@ -626,7 +627,7 @@ public class MilestoneService {
         return MilestoneResponse.builder()
                 .id(m.getId())
                 .setId(m.getMilestoneSet().getId())
-                .categoryId(m.getCategory() != null ? m.getCategory().getId() : null)
+                .categoryId(m.categoryId())
                 .title(m.getTitle())
                 .description(m.getDescription())
                 .type(m.getType())
@@ -670,7 +671,7 @@ public class MilestoneService {
                 .completedAt(link != null ? link.getCompletedAt() : null)
                 .completionPercentage(stats != null ? stats.getCompletionPercentage() : 0.0)
                 .setId(m.getMilestoneSet().getId())
-                .categoryId(m.getCategory() != null ? m.getCategory().getId() : null)
+                .categoryId(m.categoryId())
                 .positionX(m.getPositionX())
                 .positionY(m.getPositionY())
                 .rewards(rewards)
@@ -712,7 +713,7 @@ public class MilestoneService {
                 .positionX(m.getPositionX())
                 .positionY(m.getPositionY())
                 .rewards(rewards)
-                .categoryId(m.getCategory() != null ? m.getCategory().getId() : null)
+                .categoryId(m.categoryId())
                 .completions(stats != null ? stats.getCompletions() : 0L)
                 .totalPlayers(stats != null ? stats.getTotalPlayers() : 0L)
                 .completionPercentage(stats != null ? stats.getCompletionPercentage() : 0.0);

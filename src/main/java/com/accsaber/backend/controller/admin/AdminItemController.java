@@ -95,8 +95,8 @@ public class AdminItemController {
         return ResponseEntity.ok(ItemMapper.toTypeResponse(type));
     }
 
-    @Operation(summary = "Toggle an item type", description = "Nothing gets deleted. Items of that "
-            + "type stay put.")
+    @Operation(summary = "Toggle an item type", description = "Nothing gets deleted and items of that type stay as "
+            + "they are.")
     @PatchMapping("/item-types/{id}/active")
     public ResponseEntity<ItemTypeResponse> setTypeActive(@PathVariable UUID id,
             @RequestParam boolean active) {
@@ -137,8 +137,8 @@ public class AdminItemController {
     }
 
     @Operation(summary = "Set an item's cutoff",
-            description = "After it, the item cannot be a campaign reward or go in a crate pool. Copies players hold "
-                    + "are untouched. Leave the param off to clear it.")
+            description = "After it, the item can't be a campaign reward or go in a crate pool. Copies players "
+                    + "already have don't change. Leave the param off to clear it.")
     @PatchMapping("/items/{id}/obtainable-until")
     public ResponseEntity<ItemResponse> setObtainableUntil(@PathVariable UUID id,
             @RequestParam(required = false) Instant at) {

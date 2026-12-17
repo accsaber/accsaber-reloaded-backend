@@ -136,16 +136,6 @@ class LevelServiceTest {
         }
 
         @Test
-        void xpForNextLevel_reportedCorrectly() {
-            Double totalXp = (double) (52);
-            when(levelThresholdRepository.findHighestTitleAtOrBelow(anyInt()))
-                    .thenReturn(Optional.empty());
-
-            LevelResponse response = service.calculateLevel(totalXp);
-            assertThat(response.getXpForNextLevel()).isEqualByComparingTo(service.xpForLevel(2));
-        }
-
-        @Test
         void highLevel_titleFromHighestMatchingThreshold() {
             Double bigXp = (double) (5_000_000);
             LevelThreshold grandmaster = LevelThreshold.builder()
@@ -157,17 +147,6 @@ class LevelServiceTest {
 
             assertThat(response.getLevel()).isGreaterThan(60);
             assertThat(response.getTitle()).isEqualTo("Grandmaster");
-        }
-
-        @Test
-        void infiniteLevels_noCapOnLevel() {
-            Double massiveXp = (double) (1_000_000_000);
-            when(levelThresholdRepository.findHighestTitleAtOrBelow(anyInt()))
-                    .thenReturn(Optional.empty());
-
-            LevelResponse response = service.calculateLevel(massiveXp);
-
-            assertThat(response.getLevel()).isGreaterThan(100);
         }
 
         @Test

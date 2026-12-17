@@ -102,16 +102,16 @@ public class AdminMissionController {
     }
 
     @Operation(summary = "Open due community missions",
-            description = "They open on their own every hour. This skips the wait. Safe to repeat, returns how many "
-                    + "opened.")
+            description = "They open on their own every hour, this just skips the wait. Safe to repeat. Returns how "
+                    + "many opened.")
     @PostMapping("/community/open")
     public ResponseEntity<Integer> openCommunityMissions() {
         return ResponseEntity.ok(sharedMissionService.openMissing());
     }
 
     @Operation(summary = "Reroll missions for everyone",
-            description = "Async. Leave pool empty for daily and weekly. Wipes active and expired missions in that "
-                    + "pool, then rerolls everyone.")
+            description = "Runs in the background. Leave pool empty for daily and weekly. Removes active and expired "
+                    + "missions in that pool and rerolls everyone.")
     @PostMapping("/rollout")
     public ResponseEntity<Void> rolloutAll(@RequestParam(required = false) MissionPool pool) {
         if (pool == null) {

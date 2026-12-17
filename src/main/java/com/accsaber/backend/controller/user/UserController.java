@@ -66,8 +66,8 @@ public class UserController {
     private final CampaignProgressService campaignProgressService;
     private final CategoryService categoryService;
 
-    @Operation(summary = "Player profile", description = "statistics=true adds all category stats. "
-            + "Same for every viewer. relations holds the public counts, the relations counts route has yours.")
+    @Operation(summary = "Player profile", description = "statistics=true adds all category stats. Same for every "
+            + "viewer. relations has the public counts, the relations counts route has yours.")
     @GetMapping("/{userId}")
     public ResponseEntity<UserResponse> getUser(
             @PathVariable Long userId,
@@ -186,8 +186,8 @@ public class UserController {
                 .ok(scoreQueryService.findByUser(userId, categoryService.resolveId(categoryId), search, pageable));
     }
 
-    @Operation(summary = "AP curves", description = "Top AP values per category, best first, up to 100 each. "
-            + "One query for every category, for the profile curve chart.")
+    @Operation(summary = "AP curves", description = "Top AP values per category, best first, up to 100 each. Used by "
+            + "the profile curve chart.")
     @GetMapping("/{userId}/ap-curves")
     public ResponseEntity<List<ApCurveResponse>> getApCurves(
             @PathVariable Long userId,
@@ -195,8 +195,8 @@ public class UserController {
         return ResponseEntity.ok(scoreQueryService.findApCurves(userId, limit));
     }
 
-    @Operation(summary = "All scores, no paging", description = "Trimmed fields, best AP first. The "
-            + "plugin uses this to fill its cache.")
+    @Operation(summary = "All scores, no paging", description = "Fewer fields, best AP first. The plugin uses this "
+            + "to fill its cache.")
     @GetMapping("/{userId}/scores/all")
     public ResponseEntity<List<UserScoreSummaryResponse>> getAllUserScores(@PathVariable Long userId) {
         return ResponseEntity.ok(scoreQueryService.findAllSummariesByUser(userId));
@@ -249,8 +249,8 @@ public class UserController {
                 complexityMin, complexityMax, search, userId, true, pageable));
     }
 
-    @Operation(summary = "Maps above an AP mark", description = "Difficulties where "
-            + "they have at least apMin, as a flat list. Can scope to one category.")
+    @Operation(summary = "Maps above an AP mark", description = "Difficulties where they have at least apMin, as a "
+            + "flat list. Can filter to one category.")
     @GetMapping("/{userId}/maps-above-ap")
     public ResponseEntity<List<PublicMapDifficultyResponse>> getMapsAboveAp(
             @PathVariable Long userId,

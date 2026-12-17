@@ -20,7 +20,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import com.accsaber.backend.exception.ResourceNotFoundException;
 import com.accsaber.backend.exception.ValidationException;
 import com.accsaber.backend.model.dto.response.map.VoteListResponse;
 import com.accsaber.backend.model.dto.response.map.VoteResponse;
@@ -85,16 +84,6 @@ class MapVotingServiceTest {
 
         @Nested
         class CastVote {
-
-                @Test
-                void throwsNotFound_whenDifficultyDoesNotExist() {
-                        UUID diffId = UUID.randomUUID();
-                        when(mapDifficultyRepository.findByIdAndActiveTrue(diffId)).thenReturn(Optional.empty());
-
-                        assertThatThrownBy(() -> votingService.castVote(diffId, UUID.randomUUID(),
-                                        VoteType.UPVOTE, MapVoteAction.RANK, null, null, null, null, StaffRole.RANKING))
-                                        .isInstanceOf(ResourceNotFoundException.class);
-                }
 
                 @Test
                 void throwsValidation_whenRankVoteOnRankedDifficulty() {

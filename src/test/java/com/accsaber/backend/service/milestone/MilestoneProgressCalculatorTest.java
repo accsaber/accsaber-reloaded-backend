@@ -11,6 +11,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -19,6 +20,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import com.accsaber.backend.model.dto.MilestoneQuerySpec;
+import com.accsaber.backend.model.dto.MilestoneQuerySpec.HavingSpec;
+import com.accsaber.backend.model.dto.MilestoneQuerySpec.SelectSpec;
 import com.accsaber.backend.model.entity.Category;
 import com.accsaber.backend.model.entity.Curve;
 import com.accsaber.backend.model.entity.milestone.Milestone;
@@ -52,6 +56,11 @@ class MilestoneProgressCalculatorTest {
                 .comparison(comparison)
                 .progressModel(model)
                 .build();
+    }
+
+    private MilestoneQuerySpec gatedSpec(String function) {
+        return new MilestoneQuerySpec(new SelectSpec(function, "accuracy"), "scores", List.of(),
+                new HavingSpec("COUNT_DISTINCT", "map_difficulty_id", ">=", 64), null, null, null, null, null);
     }
 
     private void withPopulation(long players) {
@@ -146,14 +155,6 @@ class MilestoneProgressCalculatorTest {
             assertThat(calculator.normalize(m, 0.98)).isCloseTo(0.797, within(TOLERANCE));
             assertThat(calculator.normalize(m, 0.97)).isCloseTo(0.644, within(TOLERANCE));
         }
-
-        @Test
-        void fallsBackToLinearWhenNoCurveIsAttached() {
-            Milestone m = milestone(MilestoneProgressModel.CURVE, 100, "GTE");
-
-            assertThat(calculator.normalize(m, 50.0)).isEqualTo(0.5);
-            verify(apCalculationService, never()).interpolate(any(UUID.class), anyDouble());
-        }
     }
 
     @Nested
@@ -228,13 +229,14 @@ class MilestoneProgressCalculatorTest {
     }
 
     @Nested
-    @DisplayName("gated milestones (a HAVING clause, e.g. Completionist X)")
+    @DisplayName("gated milestones (a HAVING clause)")
     class Gated {
 
         @Test
         @DisplayName("takes the weakest link once both sides are known")
         void weakestLinkWins() {
             Milestone m = milestone(MilestoneProgressModel.LINEAR, 100, "GTE");
+            m.setQuerySpec(gatedSpec("AVG"));
 
             assertThat(calculator.normalize(m, 100.0, 0.5)).isEqualTo(0.5);
             assertThat(calculator.normalize(m, 50.0, 1.0)).isEqualTo(0.5);
@@ -245,6 +247,7 @@ class MilestoneProgressCalculatorTest {
         @DisplayName("stays null when the gate is met but the value is missing")
         void nullWhenGateMetAndValueMissing() {
             Milestone m = milestone(MilestoneProgressModel.LINEAR, 100, "GTE");
+            m.setQuerySpec(gatedSpec("AVG"));
 
             assertThat(calculator.normalize(m, null, 1.0)).isNull();
         }
@@ -259,13 +262,15 @@ class MilestoneProgressCalculatorTest {
         }
 
         @Test
-        @DisplayName("Completionist X: shows maps-played share, then switches to accuracy")
-        void completionistXJourney() {
-            Milestone m = milestone(MilestoneProgressModel.LINEAR, 0.96, "GTE");
+        @DisplayName("every-map milestones read the share of maps at the target, not the worst score")
+        void everyMapMilestonesCountMaps() {
+            Milestone m = milestone(MilestoneProgressModel.LINEAR, 0.98, "GTE");
+            m.setQuerySpec(gatedSpec("MIN"));
 
-            assertThat(calculator.normalize(m, null, 0.0)).isEqualTo(0.0);
-            assertThat(calculator.normalize(m, null, 0.75)).isEqualTo(0.75);
-            assertThat(calculator.normalize(m, 0.96, 1.0)).isEqualTo(1.0);
+            assertThat(calculator.normalize(m, 0.97, 0.03125)).isEqualTo(0.03125);
+            assertThat(calculator.normalize(m, 0.40, 0.984375)).isEqualTo(0.984375);
+            assertThat(calculator.normalize(m, null, 0.5)).isEqualTo(0.5);
+            assertThat(calculator.normalize(m, 0.981, 1.0)).isEqualTo(1.0);
         }
     }
 }

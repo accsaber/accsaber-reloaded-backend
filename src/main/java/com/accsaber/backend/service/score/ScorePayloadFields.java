@@ -78,7 +78,7 @@ final class ScorePayloadFields {
             return false;
         }
         T current = b.fromScore().apply(target);
-        T resolved = current == null || (b.platformWins() && fromPlatform(source))
+        T resolved = current == null || (b.platformWins() && outranks(source, target))
                 ? incoming
                 : b.resolve().apply(current, incoming);
         if (resolved.equals(current)) {
@@ -88,8 +88,9 @@ final class ScorePayloadFields {
         return true;
     }
 
-    private static boolean fromPlatform(SubmitScoreRequest source) {
-        return source.getBlScoreId() != null || source.getSsScoreId() != null;
+    private static boolean outranks(SubmitScoreRequest source, Score target) {
+        return source.getBlScoreId() != null
+                || (source.getSsScoreId() != null && target.getBlScoreId() == null);
     }
 
     private static <T> void copyOne(Binding<T> b, Score from, Score to) {

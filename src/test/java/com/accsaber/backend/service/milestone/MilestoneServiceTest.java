@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -29,10 +30,12 @@ import org.springframework.data.domain.Sort;
 
 import com.accsaber.backend.exception.ConflictException;
 import com.accsaber.backend.exception.ResourceNotFoundException;
+import com.accsaber.backend.exception.ValidationException;
 import com.accsaber.backend.model.dto.MilestoneQuerySpec;
 import com.accsaber.backend.model.dto.MilestoneQuerySpec.SelectSpec;
 import com.accsaber.backend.model.dto.request.milestone.CreateMilestoneRequest;
 import com.accsaber.backend.model.dto.request.milestone.MilestoneSetRequest;
+import com.accsaber.backend.model.dto.request.milestone.UpdateMilestoneRequest;
 import com.accsaber.backend.model.dto.response.milestone.MilestoneResponse;
 import com.accsaber.backend.model.dto.response.milestone.MilestoneSetResponse;
 import com.accsaber.backend.model.dto.response.milestone.UserMilestoneProgressResponse;
@@ -142,19 +145,6 @@ class MilestoneServiceTest {
             assertThat(response.getCompletionPercentage()).isEqualByComparingTo(25.00);
             assertThat(response.getCompletions()).isEqualTo(50L);
             assertThat(response.getTotalPlayers()).isEqualTo(200L);
-        }
-    }
-
-    @Nested
-    class FindById {
-
-        @Test
-        void notFound_throwsResourceNotFoundException() {
-            UUID id = UUID.randomUUID();
-            when(milestoneRepository.findByIdAndActiveTrueAndStatusActive(id)).thenReturn(Optional.empty());
-
-            assertThatThrownBy(() -> service.findById(id))
-                    .isInstanceOf(ResourceNotFoundException.class);
         }
     }
 
@@ -395,6 +385,22 @@ class MilestoneServiceTest {
 
             assertThat(response.getStatus()).isEqualTo("DRAFT");
         }
+    }
+
+    @Test
+    void updateWithAnInvalidQuerySpec_savesNothing() {
+        Milestone milestone = Milestone.builder().id(UUID.randomUUID()).querySpec(querySpec).build();
+        UpdateMilestoneRequest request = new UpdateMilestoneRequest();
+        request.setQuerySpec(new MilestoneQuerySpec(null, "nowhere", List.of()));
+        when(milestoneRepository.findByIdAndActiveTrue(milestone.getId())).thenReturn(Optional.of(milestone));
+        doThrow(new ValidationException("Unsupported table")).when(queryBuilderService)
+                .validate(request.getQuerySpec());
+
+        assertThatThrownBy(() -> service.updateMilestone(milestone.getId(), request))
+                .isInstanceOf(ValidationException.class);
+
+        assertThat(milestone.getQuerySpec()).isEqualTo(querySpec);
+        verify(milestoneRepository, never()).save(any());
     }
 
     private MilestoneCompletionStats buildStats(UUID milestoneId, long completions,

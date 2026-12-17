@@ -56,7 +56,7 @@ public class ClanController {
     }
 
     @Operation(summary = "Start a clan",
-            description = "You need to be clanless and past your join cooldown. Name and tag must be free.")
+            description = "You can't be in a clan or on join cooldown, and the name and tag have to be free.")
     @PreAuthorize("isAuthenticated()")
     @PostMapping
     public ResponseEntity<ClanResponse> create(
@@ -72,7 +72,7 @@ public class ClanController {
     }
 
     @Operation(summary = "Edit your clan",
-            description = "Founder only. Send only what changes. Renaming moves the slug.")
+            description = "Founder only. Send only what changes. Renaming changes the slug too.")
     @PreAuthorize("isAuthenticated()")
     @PatchMapping("/{clanId}")
     public ResponseEntity<ClanResponse> update(
@@ -96,9 +96,9 @@ public class ClanController {
     }
 
     @Operation(summary = "Turn pacifism on or off",
-            description = "Founder only. A pacifist clan cannot declare war, get declared on or help in a war. "
+            description = "Founder only. A pacifist clan can't declare war, get declared on or help in a war. "
                     + "Turning it on needs no open attacks, and works straight away or 7 days after the clan's last "
-                    + "attack. Defending does not count. Turning it off is immediate.")
+                    + "attack. Defending doesn't count. Turning it off is immediate.")
     @PreAuthorize("isAuthenticated()")
     @PatchMapping("/{clanId}/pacifism")
     public ResponseEntity<ClanResponse> pacifism(
@@ -119,7 +119,7 @@ public class ClanController {
     }
 
     @Operation(summary = "Disband a clan",
-            description = "Founder only. Members leave with no cooldown. Name, tag and slug free up.")
+            description = "Founder only. Members leave with no cooldown. The name, tag and slug can be used again.")
     @PreAuthorize("isAuthenticated()")
     @DeleteMapping("/{clanId}")
     public ResponseEntity<Void> disband(

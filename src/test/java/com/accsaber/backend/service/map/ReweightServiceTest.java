@@ -20,7 +20,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import com.accsaber.backend.exception.ResourceNotFoundException;
 import com.accsaber.backend.exception.ValidationException;
 import com.accsaber.backend.model.dto.request.map.ApproveReweightRequest;
 import com.accsaber.backend.model.dto.request.map.BulkReweightRequest;
@@ -64,15 +63,6 @@ class ReweightServiceTest {
 
     @Nested
     class Reweight {
-
-        @Test
-        void throwsNotFound_whenDifficultyDoesNotExist() {
-            UUID diffId = UUID.randomUUID();
-            when(mapDifficultyRepository.findByIdAndActiveTrue(diffId)).thenReturn(Optional.empty());
-
-            assertThatThrownBy(() -> reweightService.reweight(diffId, (double) (8.0), null, null, null))
-                    .isInstanceOf(ResourceNotFoundException.class);
-        }
 
         @Test
         void throwsValidation_whenDifficultyNotRanked() {

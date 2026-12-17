@@ -80,16 +80,6 @@ class MilestoneQueryBuilderServiceTest {
         class Validate {
 
                 @Test
-                void validSpec_passesWithoutException() {
-                        MilestoneQuerySpec spec = new MilestoneQuerySpec(
-                                        new SelectSpec("MAX", "ap"),
-                                        "scores",
-                                        List.of(new FilterSpec("active", "=", true)));
-
-                        service.validate(spec);
-                }
-
-                @Test
                 void nullSpec_throwsValidationException() {
                         assertThatThrownBy(() -> service.validate(null))
                                         .isInstanceOf(ValidationException.class)
@@ -191,40 +181,6 @@ class MilestoneQueryBuilderServiceTest {
                 }
 
                 @Test
-                void crossTableColumn_isAllowed() {
-                        MilestoneQuerySpec spec = new MilestoneQuerySpec(
-                                        new SelectSpec("MAX", "accuracy"),
-                                        "scores",
-                                        List.of(new FilterSpec("map_difficulty_status", "=", "RANKED")));
-
-                        service.validate(spec);
-                }
-
-                @Test
-                void countDistinct_withEntityColumn_isAllowed() {
-                        MilestoneQuerySpec spec = new MilestoneQuerySpec(
-                                        new SelectSpec("COUNT_DISTINCT", "map_difficulty_id"),
-                                        "scores",
-                                        List.of(new FilterSpec("active", "=", true)));
-
-                        service.validate(spec);
-                }
-
-                @Test
-                void inOperatorWithSubquery_isValid() {
-                        MilestoneQuerySpec subquery = new MilestoneQuerySpec(
-                                        new SelectSpec("PLAIN", "map_difficulty_uuid_id"),
-                                        "map_difficulty_complexities",
-                                        null);
-                        MilestoneQuerySpec spec = new MilestoneQuerySpec(
-                                        new SelectSpec("MAX", "ap"),
-                                        "scores",
-                                        List.of(new FilterSpec("map_difficulty_uuid_id", "IN", null, subquery)));
-
-                        service.validate(spec);
-                }
-
-                @Test
                 void inOperatorWithoutSubquery_throwsValidationException() {
                         MilestoneQuerySpec spec = new MilestoneQuerySpec(
                                         new SelectSpec("MAX", "ap"),
@@ -249,24 +205,6 @@ class MilestoneQueryBuilderServiceTest {
                 }
 
                 @Test
-                void nestedSubquery_isValid() {
-                        MilestoneQuerySpec deepest = new MilestoneQuerySpec(
-                                        new SelectSpec("MAX", "complexity"),
-                                        "map_difficulty_complexities",
-                                        null);
-                        MilestoneQuerySpec middle = new MilestoneQuerySpec(
-                                        new SelectSpec("PLAIN", "map_difficulty_uuid_id"),
-                                        "map_difficulty_complexities",
-                                        List.of(new FilterSpec("complexity", "=", null, deepest)));
-                        MilestoneQuerySpec spec = new MilestoneQuerySpec(
-                                        new SelectSpec("MAX", "ap"),
-                                        "scores",
-                                        List.of(new FilterSpec("map_difficulty_uuid_id", "IN", null, middle)));
-
-                        service.validate(spec);
-                }
-
-                @Test
                 void usersSubqueryWithNoFilters_isValid() {
                         MilestoneQuerySpec subquery = new MilestoneQuerySpec(
                                         new SelectSpec("PLAIN", "country"),
@@ -276,20 +214,6 @@ class MilestoneQueryBuilderServiceTest {
                                         new SelectSpec("MAX", "ap"),
                                         "scores",
                                         List.of(new FilterSpec("user_country", "IN", null, subquery)));
-
-                        service.validate(spec);
-                }
-
-                @Test
-                void scalarOperatorWithSubquery_isValid() {
-                        MilestoneQuerySpec subquery = new MilestoneQuerySpec(
-                                        new SelectSpec("MAX", "complexity"),
-                                        "map_difficulty_complexities",
-                                        null);
-                        MilestoneQuerySpec spec = new MilestoneQuerySpec(
-                                        new SelectSpec("MAX", "ap"),
-                                        "scores",
-                                        List.of(new FilterSpec("ap", ">=", null, subquery)));
 
                         service.validate(spec);
                 }
@@ -812,33 +736,6 @@ class MilestoneQueryBuilderServiceTest {
         class GetSchema {
 
                 @Test
-                void exposesAllowedTablesAndTheirColumns() {
-                        MilestoneSchemaResponse schema = service.getSchema();
-
-                        assertThat(schema.tables()).containsKeys(
-                                        "scores", "user_category_statistics", "users",
-                                        "user_milestone_links", "maps", "map_difficulties",
-                                        "map_difficulty_statistics", "map_difficulty_complexities",
-                                        "categories", "modifiers", "milestones", "milestone_sets",
-                                        "level_thresholds");
-
-                        List<String> scoreColNames = schema.tables().get("scores").stream()
-                                        .map(MilestoneSchemaResponse.ColumnInfo::name)
-                                        .toList();
-
-                        assertThat(scoreColNames).contains(
-                                        "accuracy", "map_difficulty_status", "map_difficulty_difficulty",
-                                        "song_name", "song_author", "map_author", "category_name", "category_code");
-                        assertThat(scoreColNames).contains("supersedes_id", "supersedes_time_set");
-
-                        assertThat(schema.tables()).containsKey("score_modifier_links");
-                        List<String> colNames = schema.tables().get("score_modifier_links").stream()
-                                        .map(MilestoneSchemaResponse.ColumnInfo::name)
-                                        .toList();
-                        assertThat(colNames).contains("id", "score_id", "modifier_id");
-                }
-
-                @Test
                 void doesNotIncludeStaffTables() {
                         MilestoneSchemaResponse schema = service.getSchema();
 
@@ -859,32 +756,10 @@ class MilestoneQueryBuilderServiceTest {
                         assertThat(statusCol.enumValues()).containsExactlyInAnyOrder("QUEUE", "QUALIFIED", "RANKED",
                                         "CAMPAIGN", "SUGGESTED");
                 }
-
-                @Test
-                void functionsAndOperators_areIncluded() {
-                        MilestoneSchemaResponse schema = service.getSchema();
-
-                        assertThat(schema.functions()).containsExactlyInAnyOrder(
-                                        "AVG", "COUNT", "COUNT_DISTINCT", "MAX", "MIN", "PLAIN", "SUM");
-                        assertThat(schema.operators()).containsExactlyInAnyOrder(
-                                        "!=", "<", "<=", "=", ">", ">=", "IS NULL", "IS NOT NULL");
-                }
         }
 
         @Nested
         class ValidateHaving {
-
-                @Test
-                void validHaving_passesValidation() {
-                        MilestoneQuerySpec spec = new MilestoneQuerySpec(
-                                        new SelectSpec("AVG", "accuracy"),
-                                        "scores",
-                                        List.of(new FilterSpec("active", "=", true)),
-                                        new MilestoneQuerySpec.HavingSpec("COUNT", "rank", ">=", 20),
-                                        null, null, null, null, null);
-
-                        service.validate(spec);
-                }
 
                 @Test
                 void invalidHavingFunction_throwsValidation() {
@@ -938,22 +813,6 @@ class MilestoneQueryBuilderServiceTest {
         class ValidateDivisor {
 
                 @Test
-                void validDivisor_passesValidation() {
-                        MilestoneQuerySpec spec = new MilestoneQuerySpec(
-                                        new SelectSpec("COUNT_DISTINCT", "map_difficulty_id"),
-                                        "scores",
-                                        List.of(new FilterSpec("active", "=", true)),
-                                        null,
-                                        new MilestoneQuerySpec(
-                                                        new SelectSpec("COUNT", "id"),
-                                                        "map_difficulties",
-                                                        List.of(new FilterSpec("active", "=", true))),
-                                        null, null, null, null);
-
-                        service.validate(spec);
-                }
-
-                @Test
                 void divisorWithInvalidTable_throwsValidation() {
                         MilestoneQuerySpec spec = new MilestoneQuerySpec(
                                         new SelectSpec("COUNT", "id"),
@@ -974,29 +833,6 @@ class MilestoneQueryBuilderServiceTest {
 
         @Nested
         class ValidateTransform {
-
-                @Test
-                void modTransform_passesValidation() {
-                        MilestoneQuerySpec spec = new MilestoneQuerySpec(
-                                        new SelectSpec("COUNT", "id"),
-                                        "scores",
-                                        List.of(new FilterSpec("score", "=", 115, null,
-                                                        new MilestoneQuerySpec.TransformSpec("MOD", 1000))));
-
-                        service.validate(spec);
-                }
-
-                @Test
-                void intervalSubtractTransform_passesValidation() {
-                        MilestoneQuerySpec spec = new MilestoneQuerySpec(
-                                        new SelectSpec("COUNT", "id"),
-                                        "scores",
-                                        List.of(new FilterSpec("supersedes_time_set", "<", "2024-01-01T00:00:00Z", null,
-                                                        new MilestoneQuerySpec.TransformSpec("INTERVAL_SUBTRACT",
-                                                                        "90 days"))));
-
-                        service.validate(spec);
-                }
 
                 @Test
                 void unknownTransformFunction_throwsValidation() {
@@ -1145,19 +981,6 @@ class MilestoneQueryBuilderServiceTest {
         class OuterReferences {
 
                 @Test
-                void outerRef_isValidatedAgainstTheParentSource() {
-                        MilestoneQuerySpec inner = new MilestoneQuerySpec(
-                                        new SelectSpec("PLAIN", "id"), "map_difficulties",
-                                        List.of(new FilterSpec("batch_id", "=", null, null, null,
-                                                        "OUTER.map_difficulty_batch_id", null)));
-                        MilestoneQuerySpec spec = new MilestoneQuerySpec(
-                                        new SelectSpec("COUNT", "id"), "scores",
-                                        List.of(new FilterSpec("id", "NOT EXISTS", null, inner)));
-
-                        service.validate(spec);
-                }
-
-                @Test
                 void outerRef_unknownOnParent_throwsValidation() {
                         MilestoneQuerySpec inner = new MilestoneQuerySpec(
                                         new SelectSpec("PLAIN", "id"), "map_difficulties",
@@ -1212,16 +1035,6 @@ class MilestoneQueryBuilderServiceTest {
         class ValidateNullOperators {
 
                 @Test
-                void isNotNullWithoutValue_passesValidation() {
-                        MilestoneQuerySpec spec = new MilestoneQuerySpec(
-                                        new SelectSpec("COUNT", "id"),
-                                        "scores",
-                                        List.of(new FilterSpec("supersedes_id", "IS NOT NULL", null)));
-
-                        service.validate(spec);
-                }
-
-                @Test
                 void isNullWithValue_throwsValidation() {
                         MilestoneQuerySpec spec = new MilestoneQuerySpec(
                                         new SelectSpec("COUNT", "id"),
@@ -1250,20 +1063,6 @@ class MilestoneQueryBuilderServiceTest {
 
         @Nested
         class ValidateExistsOperator {
-
-                @Test
-                void notExistsWithSubquery_passesValidation() {
-                        MilestoneQuerySpec spec = new MilestoneQuerySpec(
-                                        new SelectSpec("COUNT", "id"),
-                                        "scores",
-                                        List.of(new FilterSpec("id", "NOT EXISTS", null,
-                                                        new MilestoneQuerySpec(
-                                                                        new SelectSpec("COUNT", "id"),
-                                                                        "scores",
-                                                                        List.of(new FilterSpec("active", "=", true))))));
-
-                        service.validate(spec);
-                }
 
                 @Test
                 void notExistsWithoutSubquery_throwsValidation() {

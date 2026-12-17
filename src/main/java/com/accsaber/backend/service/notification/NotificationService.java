@@ -110,6 +110,12 @@ public class NotificationService {
         return notificationRepository.deleteAllForUser(resolved);
     }
 
+    @Transactional
+    public void clearByLink(Long userId, NotificationType type, String linkTo) {
+        Long resolved = duplicateUserService.resolvePrimaryUserId(userId);
+        notificationRepository.deleteByLink(resolved, type, linkTo);
+    }
+
     private boolean isEnabled(Long resolvedUserId, NotificationType type) {
         Boolean enabled = userSettingsService.get(resolvedUserId, type.preference(), Boolean.class);
         return enabled == null || enabled;

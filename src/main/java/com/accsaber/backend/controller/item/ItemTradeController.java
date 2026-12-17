@@ -22,7 +22,6 @@ import com.accsaber.backend.model.dto.request.item.CreateTradeRequest;
 import com.accsaber.backend.model.dto.response.item.TradeResponse;
 import com.accsaber.backend.model.entity.item.TradeStatus;
 import com.accsaber.backend.security.PlayerUserDetails;
-import com.accsaber.backend.service.item.ItemMapper;
 import com.accsaber.backend.service.item.ItemTradeService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -38,16 +37,16 @@ public class ItemTradeController {
 
     private final ItemTradeService tradeService;
 
-    @Operation(summary = "Offer a trade", description = "Nothing moves until they accept. Untradeable items are not "
-            + "allowed.")
+    @Operation(summary = "Offer a trade", description = "Nobody gets any items until they accept. Untradeable items "
+            + "aren't allowed.")
     @PostMapping
     public ResponseEntity<TradeResponse> create(@Valid @RequestBody CreateTradeRequest req,
             @AuthenticationPrincipal PlayerUserDetails principal) {
         Long me = PlayerUserDetails.require(principal).getUserId();
-        var trade = tradeService.create(me, req.getToUserId(),
+        TradeResponse trade = tradeService.create(me, req.getToUserId(),
                 req.getOfferedItems(), req.getRequestedItems(),
                 req.getOfferedEssence(), req.getRequestedEssence(), req.getMessage());
-        return ResponseEntity.status(HttpStatus.CREATED).body(ItemMapper.toTradeResponse(trade));
+        return ResponseEntity.status(HttpStatus.CREATED).body(trade);
     }
 
     @Operation(summary = "Accept a trade")
@@ -55,7 +54,7 @@ public class ItemTradeController {
     public ResponseEntity<TradeResponse> accept(@PathVariable UUID id,
             @AuthenticationPrincipal PlayerUserDetails principal) {
         Long me = PlayerUserDetails.require(principal).getUserId();
-        return ResponseEntity.ok(ItemMapper.toTradeResponse(tradeService.accept(id, me)));
+        return ResponseEntity.ok(tradeService.accept(id, me));
     }
 
     @Operation(summary = "Decline a trade")
@@ -63,7 +62,7 @@ public class ItemTradeController {
     public ResponseEntity<TradeResponse> decline(@PathVariable UUID id,
             @AuthenticationPrincipal PlayerUserDetails principal) {
         Long me = PlayerUserDetails.require(principal).getUserId();
-        return ResponseEntity.ok(ItemMapper.toTradeResponse(tradeService.decline(id, me)));
+        return ResponseEntity.ok(tradeService.decline(id, me));
     }
 
     @Operation(summary = "Cancel your offer")
@@ -71,7 +70,7 @@ public class ItemTradeController {
     public ResponseEntity<TradeResponse> cancel(@PathVariable UUID id,
             @AuthenticationPrincipal PlayerUserDetails principal) {
         Long me = PlayerUserDetails.require(principal).getUserId();
-        return ResponseEntity.ok(ItemMapper.toTradeResponse(tradeService.cancel(id, me)));
+        return ResponseEntity.ok(tradeService.cancel(id, me));
     }
 
     @Operation(summary = "Your trades", description = "Newest first. direction is incoming, outgoing or both. "
@@ -83,7 +82,6 @@ public class ItemTradeController {
             @PageableDefault(size = 30, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
             @AuthenticationPrincipal PlayerUserDetails principal) {
         Long me = PlayerUserDetails.require(principal).getUserId();
-        return ResponseEntity.ok(tradeService.listForUser(me, direction, status, pageable)
-                .map(ItemMapper::toTradeResponse));
+        return ResponseEntity.ok(tradeService.listForUser(me, direction, status, pageable));
     }
 }

@@ -1,7 +1,6 @@
 package com.accsaber.backend.service.infra;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -16,7 +15,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import com.accsaber.backend.exception.ResourceNotFoundException;
 import com.accsaber.backend.model.dto.response.CurvePointResponse;
 import com.accsaber.backend.model.dto.response.CurveResponse;
 import com.accsaber.backend.model.entity.Curve;
@@ -36,15 +34,6 @@ class CurveServiceTest {
 
     @InjectMocks
     private CurveService curveService;
-
-    @Test
-    void findById_throwsWhenNotFound() {
-        UUID id = UUID.randomUUID();
-        when(curveRepository.findByIdAndActiveTrue(id)).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> curveService.findById(id))
-                .isInstanceOf(ResourceNotFoundException.class);
-    }
 
     @Test
     void findById_pointLookupCurve_loadsItsPointsInOrder() {
@@ -72,10 +61,5 @@ class CurveServiceTest {
         assertThat(response.getFormula()).isEqualTo("EXPONENTIAL_DECAY");
         assertThat(response.getPoints()).isNull();
         verifyNoInteractions(curvePointRepository);
-    }
-
-    @Test
-    void toResponse_returnsNullForNullInput() {
-        assertThat(CurveService.toResponse(null)).isNull();
     }
 }

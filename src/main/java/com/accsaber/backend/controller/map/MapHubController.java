@@ -84,7 +84,7 @@ public class MapHubController {
         return ResponseEntity.noContent().build();
     }
 
-    @Operation(summary = "Everything the hub page of a difficulty shows", description = "The difficulty, its rank "
+    @Operation(summary = "Hub page of a difficulty", description = "The difficulty, its rank "
             + "votes, the first page of comments and, with a player token, whether you follow it.")
     @GetMapping("/difficulties/{difficultyId}/hub")
     public ResponseEntity<MapHubResponse<PublicMapDifficultyResponse>> hub(
@@ -135,8 +135,8 @@ public class MapHubController {
                 ChatPost.of(principal, request)));
     }
 
-    @Operation(summary = "Follow a difficulty", description = "Notifies on new comments, status changes "
-            + "and rank votes. Suggesting a map follows it already.")
+    @Operation(summary = "Follow a difficulty", description = "You get notified of new comments, status changes and "
+            + "rank votes. You already follow the maps you suggest.")
     @PutMapping("/difficulties/{difficultyId}/subscription")
     public ResponseEntity<Void> subscribe(
             @PathVariable UUID difficultyId,
@@ -155,8 +155,8 @@ public class MapHubController {
     }
 
     @Operation(summary = "Check a BeatSaver map against the criteria", description = "By song hash, up to ten "
-            + "difficulties in one call. Nothing is stored on the map. One call is one of five checks per ten "
-            + "minutes, shared with the refresh below.")
+            + "difficulties in one call. Nothing is stored on the map. You get five checks every ten minutes, shared "
+            + "with the refresh below.")
     @PostMapping(value = "/criteria-check", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<List<AutoCriteriaCheckResponse>> check(
             @Valid @RequestBody CriteriaCheckRequest request,
@@ -165,8 +165,8 @@ public class MapHubController {
                 PlayerUserDetails.require(principal).getUserId(), request, null));
     }
 
-    @Operation(summary = "Check an uploaded map zip against the criteria", description = "For maps that are not "
-            + "on BeatSaver. Same request as a JSON part named request, the hash is ignored.")
+    @Operation(summary = "Check an uploaded map zip against the criteria", description = "For maps that aren't on "
+            + "BeatSaver. Same request as a JSON part named request, the hash is ignored.")
     @PostMapping(value = "/criteria-check", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<List<AutoCriteriaCheckResponse>> checkUpload(
             @RequestPart("file") MultipartFile file,

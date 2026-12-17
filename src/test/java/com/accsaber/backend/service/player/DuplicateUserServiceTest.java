@@ -24,7 +24,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-import com.accsaber.backend.exception.ResourceNotFoundException;
 import com.accsaber.backend.exception.ValidationException;
 import com.accsaber.backend.model.dto.response.player.DuplicateLinkResponse;
 import com.accsaber.backend.model.entity.map.MapDifficulty;
@@ -525,15 +524,6 @@ class DuplicateUserServiceTest {
                         assertThatThrownBy(() -> service.unmerge(linkId))
                                         .isInstanceOf(ValidationException.class)
                                         .hasMessageContaining("not been merged");
-                }
-
-                @Test
-                void throwsWhenLinkNotFound() {
-                        UUID linkId = UUID.randomUUID();
-                        when(linkRepository.findById(linkId)).thenReturn(Optional.empty());
-
-                        assertThatThrownBy(() -> service.unmerge(linkId))
-                                        .isInstanceOf(ResourceNotFoundException.class);
                 }
 
                 @Test

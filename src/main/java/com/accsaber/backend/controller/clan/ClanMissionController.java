@@ -44,7 +44,7 @@ public class ClanMissionController {
     }
 
     @Operation(summary = "Mission contributors",
-            description = "Biggest first, ties to whoever got there first. Reward items go out in this order.")
+            description = "Biggest first, ties go to whoever got there first. Reward items are given in this order.")
     @GetMapping("/{clanId}/missions/{missionId}/contributors")
     public ResponseEntity<Page<MissionContributorResponse>> contributors(
             @PathVariable UUID clanId,

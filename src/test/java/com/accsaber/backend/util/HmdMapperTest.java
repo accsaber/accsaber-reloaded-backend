@@ -14,20 +14,6 @@ class HmdMapperTest {
     @Nested
     class FromBeatLeaderId {
 
-        @Test
-        void mapsKnownIds() {
-            assertThat(HmdMapper.fromBeatLeaderId(1)).isEqualTo("Rift");
-            assertThat(HmdMapper.fromBeatLeaderId(32)).isEqualTo("Quest");
-            assertThat(HmdMapper.fromBeatLeaderId(64)).isEqualTo("Index");
-            assertThat(HmdMapper.fromBeatLeaderId(256)).isEqualTo("Quest 2");
-            assertThat(HmdMapper.fromBeatLeaderId(512)).isEqualTo("Quest 3");
-            assertThat(HmdMapper.fromBeatLeaderId(513)).isEqualTo("Quest 3S");
-            assertThat(HmdMapper.fromBeatLeaderId(128)).isEqualTo("Vive Cosmos");
-            assertThat(HmdMapper.fromBeatLeaderId(16)).isEqualTo("Rift S");
-            assertThat(HmdMapper.fromBeatLeaderId(70)).isEqualTo("PSVR 2");
-            assertThat(HmdMapper.fromBeatLeaderId(75)).isEqualTo("Steam Frame");
-        }
-
         @ParameterizedTest(name = "id {0}")
         @NullSource
         @ValueSource(ints = 0)

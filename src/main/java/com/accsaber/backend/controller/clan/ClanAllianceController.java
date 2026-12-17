@@ -37,8 +37,7 @@ public class ClanAllianceController {
     private final ClanAllianceService allianceService;
 
     @Operation(summary = "A clan's allies",
-            description = "Active alliances, newest first. trust has the Trust Level, how many players can be on "
-                    + "loan at once and what lent players contributed.")
+            description = "Active alliances, newest first.")
     @GetMapping("/{clanId}/alliances")
     public ResponseEntity<Page<ClanAllianceResponse>> alliances(
             @PathVariable UUID clanId,

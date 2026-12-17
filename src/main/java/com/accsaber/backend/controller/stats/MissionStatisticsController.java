@@ -42,8 +42,8 @@ public class MissionStatisticsController {
     private final CategoryService categoryService;
 
     @Operation(summary = "Mission calibration table", description = "One row per template, band and skill tier. "
-            + "Missions voided by staff do not count. Filters take several values and widen the result. skillMin "
-            + "and skillMax cut on the raw skill value. minAssigned hides rare combos.")
+            + "Missions voided by staff don't count. Filters take several values. skillMin and skillMax filter by "
+            + "the raw skill value. minAssigned hides rare combos.")
     @GetMapping("/calibration")
     public ResponseEntity<Page<MissionCalibrationResponse>> getCalibration(
             @RequestParam(required = false) List<MissionPool> pool,
@@ -82,7 +82,7 @@ public class MissionStatisticsController {
                 filter(pool, null, null, categoryId, band, null, skillMin, skillMax, country, from, to, 1)));
     }
 
-    @Operation(summary = "Mission XP payouts", description = "Total, average, median and 90th percentile XP "
+    @Operation(summary = "Mission XP by template", description = "Total, average, median and 90th percentile XP "
             + "per template and band, plus its share of all mission XP.")
     @GetMapping("/xp")
     public ResponseEntity<Page<MissionXpResponse>> getXpPayouts(
@@ -121,7 +121,7 @@ public class MissionStatisticsController {
     }
 
     @Operation(summary = "Completion rate over time", description = "Whole percentage. unit is h, d, w or mo, amount "
-            + "is how many back. Over 65 days rolls up to weekly.")
+            + "is how many back. Over 65 days you get weekly points.")
     @GetMapping("/charts/completion-rate")
     public ResponseEntity<List<TimeSeriesPointResponse>> getCompletionRate(
             @RequestParam(defaultValue = "30") int amount,

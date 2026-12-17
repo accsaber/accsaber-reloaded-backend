@@ -47,7 +47,8 @@ public class ClanRivalController {
     }
 
     @Operation(summary = "Call a rival",
-            description = "Commander or above. Status only, shows in both clans' chat. Allies cannot be rivals.")
+            description = "Commander or above. It's just a status and it shows in both clans' chat. Allies can't be "
+                    + "rivals.")
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/{clanId}/rivals")
     public ResponseEntity<ClanRivalResponse> declare(
