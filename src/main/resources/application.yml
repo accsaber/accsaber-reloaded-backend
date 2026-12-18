@@ -156,7 +156,7 @@ accsaber:
     model-check-interval-ms: 300000
     scenario-refresh-ms: 600000
     rater:
-      version: pay-fair-2026-11-22
+      version: pay-fair-2026-12-18
       pay-fair:
         min-player-plays: 20
         top-plays: 10
@@ -167,11 +167,11 @@ accsaber:
         max-weight: 0.6
       categories:
         true_acc:
-          intercept: 22.54
-          mean-slope: -11.67
-          reset-slope: -0.554
-          dot-slope: -2.508
-          njs-slope: -0.311
+          intercept: 20.787
+          mean-slope: -10.61
+          reset-slope: -0.504
+          dot-slope: -2.28
+          njs-slope: -0.283
         standard_acc:
           intercept: 21.039
           mean-slope: -13.353

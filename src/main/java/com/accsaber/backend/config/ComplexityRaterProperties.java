@@ -16,5 +16,5 @@ import lombok.Setter;
 public class ComplexityRaterProperties extends ComplexityRaterSpec {
 
     @JsonIgnore
-    private String version = "pay-fair-2026-11-22";
+    private String version = "pay-fair-2026-12-18";
 }
