@@ -297,7 +297,7 @@ public class ScoreRecalculationService {
 
     public enum PlayerRecalc {
         AP_CHANGE(true, true, true),
-        CURVE_CHANGE(true, false, true),
+        CURVE_CHANGE(true, false, false),
         SCORE_IMPORT(false, false, true),
         MERGE(false, false, false);
 
