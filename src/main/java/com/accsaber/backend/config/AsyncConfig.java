@@ -32,7 +32,8 @@ public class AsyncConfig {
 
     @Bean(name = "backfillExecutor")
     public Executor backfillExecutor() {
-        return pool(10, 10, Integer.MAX_VALUE, "accsaber-backfill-");
+        int threads = Math.clamp(2 * Runtime.getRuntime().availableProcessors(), 10, 16);
+        return pool(threads, threads, Integer.MAX_VALUE, "accsaber-backfill-");
     }
 
     @Bean(name = "cdnBackfillExecutor")

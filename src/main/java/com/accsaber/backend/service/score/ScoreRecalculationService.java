@@ -177,7 +177,6 @@ public class ScoreRecalculationService {
                             }
                             scoreRankingService.reassignRanks(difficulty.getId());
                             mapDifficultyStatisticsService.recalculate(difficulty, null);
-                            xpReweightService.reweightScoresForDifficulty(difficulty.getId());
                         }
                     } catch (Exception e) {
                         log.error("Raw AP recalc failed for difficulty {}: {}", difficulty.getId(), e.getMessage());
@@ -187,7 +186,7 @@ public class ScoreRecalculationService {
 
         futures.forEach(CompletableFuture::join);
 
-        recalculatePlayers(affectedByCategory, overallCategoryIds, PlayerRecalc.AP_CHANGE);
+        recalculatePlayers(affectedByCategory, overallCategoryIds, PlayerRecalc.CURVE_CHANGE);
 
         int totalUsers = affectedByCategory.values().stream().mapToInt(Set::size).sum();
         log.info("Raw AP recalculation complete for {} difficulties, {} users affected",
@@ -298,6 +297,7 @@ public class ScoreRecalculationService {
 
     public enum PlayerRecalc {
         AP_CHANGE(true, true, true),
+        CURVE_CHANGE(true, false, true),
         SCORE_IMPORT(false, false, true),
         MERGE(false, false, false);
 
