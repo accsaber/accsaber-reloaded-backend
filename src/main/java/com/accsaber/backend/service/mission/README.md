@@ -275,7 +275,7 @@ Finishing it is a native update too. It only works if the row is still active an
 
 The cap is `maxPerUser`, null for none. Binary types are always capped at 1. A "get 95% on this map" with a count of 500 needs 500 different people.
 
-### Who gets paid
+### Who gets rewards
 
 XP and item both, one player per transaction. `rewarded_at` gets set before the reward in that same transaction, so a crash halfway continues where it was and never pays twice. The hourly sweep retries whoever is left and opens the community missions whose time has come.
 

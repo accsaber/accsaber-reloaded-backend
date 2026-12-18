@@ -20,7 +20,7 @@ public enum JobType {
                     RunJobRequest::getDifficultyIds)),
 
     RECALCULATE_AP_RAW(JobGroup.RECALCULATION, "Recalculate raw AP everywhere",
-            "Rebuilds raw AP for every score on the site. This one is heavy."),
+            "Rebuilds raw AP for every score on the site. Run this after a score curve change. It leaves XP alone."),
 
     RECALCULATE_AP_WEIGHTED(JobGroup.RECALCULATION, "Recalculate weighted AP everywhere",
             "Reapplies the weight curve to everyone's ranked plays. Run this after a weight curve change."),
