@@ -16,7 +16,6 @@ import com.accsaber.backend.model.dto.request.score.PluginSubmitRequest;
 import com.accsaber.backend.model.dto.request.score.SubmitScoreRequest;
 import com.accsaber.backend.model.dto.response.score.ScoreResponse;
 import com.accsaber.backend.model.entity.score.Play;
-import com.accsaber.backend.model.entity.score.PlayEndType;
 import com.accsaber.backend.repository.score.PlayRepository;
 import com.accsaber.backend.security.PlayerUserDetails;
 import com.accsaber.backend.service.infra.ModifierCacheService;
@@ -50,7 +49,7 @@ public class PluginSubmitService {
         }
         SubmitScoreRequest request = toSubmitRequest(body, principal.getUserId());
         PlayCuts.pack(body, layout)
-                .ifPresent(packed -> playRepository.record(toPlay(request, body.getEndType(), packed)));
+                .ifPresent(packed -> playRepository.record(toPlay(request, body, packed)));
         return scored ? scoreService.submitPlayer(request) : Optional.empty();
     }
 
@@ -69,13 +68,14 @@ public class PluginSubmitService {
         return played == 0 || played >= SCORED_COMPLETION * total;
     }
 
-    private static Play toPlay(SubmitScoreRequest request, PlayEndType endType, PlayCuts.Packed packed) {
+    private static Play toPlay(SubmitScoreRequest request, PluginSubmitRequest body, PlayCuts.Packed packed) {
         return Play.builder()
                 .userId(request.getUserId())
                 .endedAt(request.getTimeSet())
                 .mapDifficultyId(request.getMapDifficultyId())
-                .endType(endType)
+                .endType(body.getEndType())
                 .pauses(request.getPauses())
+                .finishedTime(body.getFinishedTime())
                 .modifierIds(request.getModifierIds().toArray(UUID[]::new))
                 .cuts(packed.cuts())
                 .bombHits(packed.bombHits())

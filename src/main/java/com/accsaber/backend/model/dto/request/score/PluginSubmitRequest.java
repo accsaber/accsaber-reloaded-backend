@@ -43,6 +43,7 @@ public class PluginSubmitRequest {
     private int totalNotes;
     @JsonFormat(with = JsonFormat.Feature.READ_UNKNOWN_ENUM_VALUES_AS_NULL)
     private PlayEndType endType;
+    private Float finishedTime;
     private List<PluginNote> noteInfo;
     private List<PluginWallHit> wallInfo;
 }

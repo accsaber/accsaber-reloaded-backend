@@ -13,10 +13,11 @@ public interface PlayRepository extends JpaRepository<Play, Play.Key> {
     @Modifying
     @Transactional
     @Query(value = """
-            INSERT INTO plays (user_id, ended_at, map_difficulty_id, end_type, pauses, modifier_ids,
+            INSERT INTO plays (user_id, ended_at, map_difficulty_id, end_type, pauses, finished_time, modifier_ids,
                                cuts, bomb_hits, wall_hits)
             VALUES (:#{#play.userId}, :#{#play.endedAt}, :#{#play.mapDifficultyId}, :#{#play.endType?.name()},
-                    :#{#play.pauses}, :#{#play.modifierIds}, :#{#play.cuts}, :#{#play.bombHits}, :#{#play.wallHits})
+                    :#{#play.pauses}, :#{#play.finishedTime}, :#{#play.modifierIds}, :#{#play.cuts}, :#{#play.bombHits},
+                    :#{#play.wallHits})
             ON CONFLICT DO NOTHING
             """, nativeQuery = true)
     void record(@Param("play") Play play);

@@ -43,6 +43,9 @@ public class Play {
 
     private Integer pauses;
 
+    @Column(name = "finished_time")
+    private Float finishedTime;
+
     @Column(name = "modifier_ids", nullable = false)
     private UUID[] modifierIds;
 

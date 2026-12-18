@@ -129,12 +129,13 @@ class PluginSubmitServiceTest {
         PluginSubmitRequest request = withNotes(40, PlayEndType.quit);
         request.setModifierCodes(List.of("FS"));
         request.setPauses(1);
+        request.setFinishedTime(44.5f);
 
         service.submit(request, principal);
 
         assertThat(recorded()).usingRecursiveComparison().ignoringFields("cuts", "bombHits").isEqualTo(Play.builder()
                 .userId(player.getId()).endedAt(ENDED).mapDifficultyId(DIFFICULTY_ID).endType(PlayEndType.quit)
-                .pauses(1).modifierIds(new UUID[] { fasterSong }).build());
+                .pauses(1).finishedTime(44.5f).modifierIds(new UUID[] { fasterSong }).build());
     }
 
     @Test

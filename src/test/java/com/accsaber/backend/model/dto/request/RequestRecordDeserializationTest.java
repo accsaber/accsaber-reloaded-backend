@@ -181,7 +181,7 @@ class RequestRecordDeserializationTest {
     @Test
     void readsThePluginsNotes() {
         PluginSubmitRequest body = mapper.readValue("""
-                {"endType": 1, "totalNotes": 400, "noteInfo": [
+                {"endType": 1, "finishedTime": 44.5, "totalNotes": 400, "noteInfo": [
                   {"score": 108, "maxScore": 115, "beat": 7.5, "cutInfo": {"preSwingValue": 68, "preSwingMax": 70,
                    "accValue": 12, "accMax": 15, "postSwingValue": 28, "postSwingMax": 30},
                    "scoreType": 0, "hand": 1, "posX": 2, "posY": 1, "direction": 1},
@@ -190,6 +190,7 @@ class RequestRecordDeserializationTest {
                 """, PluginSubmitRequest.class);
 
         assertThat(body.getEndType()).isEqualTo(PlayEndType.restarted);
+        assertThat(body.getFinishedTime()).isEqualTo(44.5f);
         assertThat(body.getWallInfo()).containsExactly(new PluginWallHit(12.25f, 0, 2, 2));
         assertThat(body.getNoteInfo()).containsExactly(
                 new PluginNote(ScoreType.normal, Hand.right, 115, new CutInfo(68, 70, 12, 28, 30), 7.5f, 2, 1),

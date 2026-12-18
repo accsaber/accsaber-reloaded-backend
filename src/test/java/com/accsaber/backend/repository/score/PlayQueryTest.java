@@ -73,7 +73,7 @@ class PlayQueryTest extends PostgresQueryTest {
 
     private static Play.PlayBuilder play(UUID difficultyId, PlayEndType endType) {
         return Play.builder().userId(1L).endedAt(ENDED).mapDifficultyId(difficultyId).endType(endType)
-                .modifierIds(new UUID[0]).cuts(new byte[] { 1, 2 }).bombHits(new byte[] { 3 });
+                .finishedTime(44.5f).modifierIds(new UUID[0]).cuts(new byte[] { 1, 2 }).bombHits(new byte[] { 3 });
     }
 
     private MapDifficulty difficulty(String hash, MapDifficultyStatus status) {
