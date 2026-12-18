@@ -547,15 +547,15 @@ public class ComplexityComparisonService {
             if (aggregate != null) {
                 scores = aggregate.scores();
             }
-            if (estimate != null && scenario == ComplexityScenario.NEW_SCRIPT) {
-                info.put(scenario, EstimateInfo.builder()
-                        .version(estimate.getVersion())
-                        .updatedAt(estimate.getUpdatedAt())
-                        .inputs(objectMapper.convertValue(estimate.getInputs(),
-                                new TypeReference<Map<String, Object>>() {
-                                }))
-                        .build());
-            }
+        }
+        if (estimate != null) {
+            info.put(ComplexityScenario.NEW_SCRIPT, EstimateInfo.builder()
+                    .version(estimate.getVersion())
+                    .updatedAt(estimate.getUpdatedAt())
+                    .inputs(objectMapper.convertValue(estimate.getInputs(),
+                            new TypeReference<Map<String, Object>>() {
+                            }))
+                    .build());
         }
         return DifficultyRow.builder()
                 .map(MapDifficultyRef.of(d))

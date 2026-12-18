@@ -270,7 +270,9 @@ class ComplexityComparisonServiceTest {
                 .thenReturn(java.util.Optional.of(first));
         when(scenarioService.state(ComplexityScenario.CURRENT)).thenReturn(board(now));
         when(scenarioService.preview(any(), any())).thenReturn(board(preview));
-        when(estimateService.estimatesFor(List.of(first.getId()))).thenReturn(Map.of());
+        when(estimateService.estimatesFor(List.of(first.getId()))).thenReturn(Map.of(first.getId(),
+                com.accsaber.backend.model.entity.map.MapDifficultyComplexityEstimate.builder().complexity(9.0)
+                        .version("stored").build()));
         when(userRepository.findAllById(any())).thenReturn(List.of());
 
         var leaderboard = service.previewLeaderboard(new ComplexityRaterSpec(), first.getId(),
@@ -281,6 +283,8 @@ class ComplexityComparisonServiceTest {
         assertThat(leaderboard.getRows()).extracting(r -> r.getScenarios().get(ComplexityScenario.CURRENT).getAp())
                 .containsExactly(900.0, 850.0);
         assertThat(leaderboard.getRows().get(0).getScenarios()).doesNotContainKey(ComplexityScenario.NEW_SCRIPT);
+        assertThat(leaderboard.getDifficulty().getEstimates().get(ComplexityScenario.NEW_SCRIPT).getVersion())
+                .isEqualTo("stored");
         org.mockito.Mockito.verify(scenarioService, org.mockito.Mockito.never()).stored();
     }
 
