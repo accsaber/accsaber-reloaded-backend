@@ -9,7 +9,8 @@ public record PlayDetailResponse(PlayResponse play, List<Cell> cells, int[] left
             int post, Swing swing) {
     }
 
-    public record Swing(int offset, Integer angle, int timing, int speed) {
+    public record Swing(double offset, Double angle, double preSwingAngle, double postSwingAngle, int timing,
+            int speed) {
     }
 
     public record Timeline(List<Point> points, List<Double> misses, List<Double> badCuts, List<Double> bombHits,

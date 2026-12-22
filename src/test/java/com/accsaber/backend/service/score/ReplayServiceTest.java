@@ -85,7 +85,7 @@ class ReplayServiceTest {
     void onlyReplaysOfAFairSizeAreStored() {
         assertThatThrownBy(() -> store(Arrays.copyOf(REPLAY, ReplayService.MAX_BYTES + 1)))
                 .isInstanceOf(ValidationException.class);
-        assertThatThrownBy(() -> store(new byte[] { 'A', 'C', 'R', 1, 7, 8 })).isInstanceOf(ValidationException.class);
+        assertThatThrownBy(() -> store(new byte[] { 'R', 'A', 'C', 'C', 1, 7, 8 })).isInstanceOf(ValidationException.class);
         verify(replayStore, never()).write(any(), any());
     }
 

@@ -35,22 +35,23 @@ class PlayCutsTest {
     private static final PluginNote FOURTH = mistake(ScoreType.badCut, Hand.right, 3, 3, 2);
 
     private static PluginNote hit(Hand hand, int pre, int post, int acc, float beat, int posX, int posY) {
-        return new PluginNote(ScoreType.normal, hand, 115, new CutInfo(pre, 70, acc, post, 30, null, null, null, null),
+        return new PluginNote(ScoreType.normal, hand, 115, new CutInfo(pre, 70, acc, post, 30, null, null, null, null, null, null),
                 beat, posX, posY);
     }
 
-    private static PluginNote swing(Hand hand, float beat, int posX, int offset, int angle, int timing, int speed) {
+    private static PluginNote swing(Hand hand, float beat, int posX, Swing swing) {
         return new PluginNote(ScoreType.normal, hand, 115,
-                new CutInfo(70, 70, 15, 30, 30, offset, angle, timing, speed), beat, posX, 0);
+                new CutInfo(70, 70, 15, 30, 30, swing.offset(), swing.angle(), swing.preSwingAngle(),
+                        swing.postSwingAngle(), swing.timing(), swing.speed()), beat, posX, 0);
     }
 
     private static PluginNote bomb(ScoreType type, float beat, int posX, int posY) {
-        return new PluginNote(type, Hand.right, 0, new CutInfo(0, 0, 0, 0, 0, null, null, null, null), beat, posX,
+        return new PluginNote(type, Hand.right, 0, new CutInfo(0, 0, 0, 0, 0, null, null, null, null, null, null), beat, posX,
                 posY);
     }
 
     private static PluginNote mistake(ScoreType type, Hand hand, float beat, int posX, int posY) {
-        return new PluginNote(type, hand, 115, new CutInfo(0, 70, 0, 0, 30, null, null, null, null), beat, posX,
+        return new PluginNote(type, hand, 115, new CutInfo(0, 70, 0, 0, 30, null, null, null, null, null, null), beat, posX,
                 posY);
     }
 
@@ -155,32 +156,35 @@ class PlayCutsTest {
     @Test
     void chainHeadLosesNothingForThePostSwingItCannotHave() {
         PluginNote head = new PluginNote(ScoreType.normal, Hand.left, 85,
-                new CutInfo(70, 70, 15, 0, 0, null, null, null, null), 1f, 1, 0);
+                new CutInfo(70, 70, 15, 0, 0, null, null, null, null, null, null), 1f, 1, 0);
 
         assertThat(stored(List.of(head))).containsExactly(15, 0, 0);
     }
 
     @Test
     void swingsAreStoredInMapOrder() {
-        assertThat(swings(swing(Hand.right, 1, 2, 150, 12, -8, 1234), swing(Hand.left, 1, 1, -47, -6, 20, 900), THIRD))
-                .containsExactly(93, 44, 0, 1, 5, 12, 20, 7, 18, 25);
+        assertThat(swings(swing(Hand.right, 1, 2, new Swing(150.0004, 12.5, 100, 60, -8, 1234)),
+                swing(Hand.left, 1, 1, new Swing(-47.3182, -6.12, 99.98, 59.91, 20, 900)), THIRD))
+                .containsExactly(187, 200, 112, 198, 14, 45, 199, 196, 4, 9, 2, 0, 0, 0, 9, 0, 0, 0, 20, 7, 18, 25);
     }
 
     @Test
     void leftHandedSwingsAreMirroredBackWithTheMap() {
-        assertThat(swings(swing(Hand.right, 1, 2, 47, 6, 20, 900), swing(Hand.left, 1, 1, -150, -12, -8, 1234),
-                mistake(ScoreType.miss, Hand.right, 2, 3, 1))).containsExactly(93, 44, 0, 1, 5, 12, 20, 7, 18, 25);
+        assertThat(swings(swing(Hand.right, 1, 2, new Swing(47.3182, 6.12, 99.98, 59.91, 20, 900)),
+                swing(Hand.left, 1, 1, new Swing(-150.0004, -12.5, 100, 60, -8, 1234)),
+                mistake(ScoreType.miss, Hand.right, 2, 3, 1)))
+                .containsExactly(187, 200, 112, 198, 14, 45, 199, 196, 4, 9, 2, 0, 0, 0, 9, 0, 0, 0, 20, 7, 18, 25);
     }
 
     @Test
     void impossibleSwingsAreCapped() {
-        assertThat(swings(swing(Hand.left, 1, 1, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MAX_VALUE, -1)))
-                .containsExactly(207, 7, 253, 254, 0);
+        assertThat(swings(swing(Hand.left, 1, 1, new Swing(-1e9, -1e9, 1e9, 1e9, Integer.MAX_VALUE, -1))))
+                .containsExactly(255, 35, 244, 159, 140, 0, 0, 0, 0, 254, 0);
     }
 
     @Test
     void playWithAHitWithoutItsSwingKeepsItsCuts() {
-        Packed packed = PlayCuts.pack(play(List.of(swing(Hand.left, 1, 1, 5, 5, 5, 500), SECOND)), LAYOUT)
+        Packed packed = PlayCuts.pack(play(List.of(swing(Hand.left, 1, 1, new Swing(5, 5.0, 100, 60, 5, 500)), SECOND)), LAYOUT)
                 .orElseThrow();
 
         assertThat(packed.swings()).isNull();
@@ -189,11 +193,11 @@ class PlayCutsTest {
 
     @Test
     void storedSwingsReadBackToTheirStep() {
-        Packed packed = PlayCuts.pack(play(List.of(swing(Hand.left, 1, 1, -300, -6, 20, 900),
-                swing(Hand.right, 1, 2, 150, 12, -8, 1234), THIRD)), LAYOUT).orElseThrow();
+        Packed packed = PlayCuts.pack(play(List.of(swing(Hand.left, 1, 1, new Swing(-300.12344, -6.123, 99.98, 59.91, 20, 900)),
+                swing(Hand.right, 1, 2, new Swing(0.0003, 59.98, 100, 60, -8, 1234)), THIRD)), LAYOUT).orElseThrow();
 
         assertThat(PlayCuts.unpack(packed.cuts(), packed.swings())).extracting(NoteCut::swing).containsExactly(
-                new Swing(-300, -6, 20, 900), new Swing(150, 12, -8, 1250), null);
+                new Swing(-300.1234, -6.12, 99.98, 59.91, 20, 900), new Swing(0.0003, 59.98, 100, 60, -8, 1250), null);
     }
 
     @Test

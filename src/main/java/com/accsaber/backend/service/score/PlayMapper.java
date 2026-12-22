@@ -49,7 +49,7 @@ final class PlayMapper {
         private int misses;
         private int points;
         private int swings;
-        private int distance;
+        private double distance;
 
         private void add(NoteCut cut) {
             notes++;
@@ -82,8 +82,8 @@ final class PlayMapper {
             return average(distance, swings, 2);
         }
 
-        private static Double average(int sum, int count, int scale) {
-            return count == 0 ? null : Rounding.round((double) sum / count, scale);
+        private static Double average(double sum, int count, int scale) {
+            return count == 0 ? null : Rounding.round(sum / count, scale);
         }
     }
 
@@ -176,7 +176,7 @@ final class PlayMapper {
                 count(cuts, ScoreType.miss), count(cuts, ScoreType.badCut), sum(cuts, NoteCut::pre),
                 sum(cuts, NoteCut::center), sum(cuts, NoteCut::post),
                 cuts.stream().map(NoteCut::swing).filter(Objects::nonNull).reduce(PlayMapper::add)
-                        .map(swing -> place.direction() == DOT ? withoutAngle(swing) : swing).orElse(null));
+                        .map(sum -> rounded(sum, place.direction() != DOT)).orElse(null));
     }
 
     private static int count(List<NoteCut> cuts, ScoreType type) {
@@ -189,11 +189,14 @@ final class PlayMapper {
 
     private static Swing add(Swing total, Swing swing) {
         return new Swing(total.offset() + swing.offset(), total.angle() + swing.angle(),
+                total.preSwingAngle() + swing.preSwingAngle(), total.postSwingAngle() + swing.postSwingAngle(),
                 total.timing() + swing.timing(), total.speed() + swing.speed());
     }
 
-    private static Swing withoutAngle(Swing swing) {
-        return new Swing(swing.offset(), null, swing.timing(), swing.speed());
+    private static Swing rounded(Swing sum, boolean hasArrow) {
+        return new Swing(Rounding.round(sum.offset(), 4), hasArrow ? Rounding.round(sum.angle(), 2) : null,
+                Rounding.round(sum.preSwingAngle(), 2), Rounding.round(sum.postSwingAngle(), 2), sum.timing(),
+                sum.speed());
     }
 
     private static Timeline timeline(Unpacked play, Chart chart) {

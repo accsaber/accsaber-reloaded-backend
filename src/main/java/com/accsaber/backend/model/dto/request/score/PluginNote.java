@@ -29,8 +29,10 @@ public record PluginNote(
             Integer accValue,
             Integer postSwingValue,
             Integer postSwingMax,
-            Integer offset,
-            Integer angle,
+            Double offset,
+            Double angle,
+            Double preSwingAngle,
+            Double postSwingAngle,
             Integer timing,
             Integer speed) {
     }

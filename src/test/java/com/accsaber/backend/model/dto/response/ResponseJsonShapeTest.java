@@ -122,7 +122,7 @@ class ResponseJsonShapeTest {
                         .modifiers(List.of(ModifierResponse.builder().id(A).code("FS").build())).hasReplay(true)
                         .build(),
                 List.of(new PlayDetailResponse.Cell(0, 1, 2, 8, 3, 1, 0, 200, 40, 90,
-                        new PlayDetailResponse.Swing(-40, 6, 12, 3000))), new int[16], new int[16],
+                        new PlayDetailResponse.Swing(-40.0123, 6.0, 300, 179.91, 12, 3000))), new int[16], new int[16],
                 new PlayDetailResponse.Timeline(List.of(new PlayDetailResponse.Point(4, 0.98, 1.0, null)),
                         List.of(4.25), List.of(), List.of(), null,
                         List.of(new PlayDetailResponse.Pause(44.5, 3)))));
@@ -136,6 +136,8 @@ class ResponseJsonShapeTest {
         assertThat(detail.get("play").get("hasReplay").asBoolean()).isTrue();
         assertThat(detail.get("cells").get(0).propertyNames()).containsExactlyInAnyOrder("hand", "x", "y",
                 "direction", "hits", "misses", "badCuts", "pre", "center", "post", "swing");
+        assertThat(detail.get("cells").get(0).get("swing").toString()).isEqualTo("{\"offset\":-40.0123,\"angle\":6,"
+                + "\"preSwingAngle\":300,\"postSwingAngle\":179.91,\"timing\":12,\"speed\":3000}");
         assertThat(detail.get("play").has("leftOffset")).isFalse();
         assertThat(detail.get("leftCenters").size()).isEqualTo(16);
         assertThat(detail.get("timeline").get("points").toString())

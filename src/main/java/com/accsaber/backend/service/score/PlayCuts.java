@@ -7,6 +7,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.ToIntFunction;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -34,9 +35,13 @@ final class PlayCuts {
     static final int MAX_POINTS = MAX_PRE + MAX_ACC + MAX_POST;
     private static final int MISS = 241;
     private static final int BAD_CUT = 242;
-    private static final int SWING_COLUMNS = 5;
-    private static final int MAX_OFFSET = 1000;
-    private static final int ANGLE_STEP = 2;
+    private static final int SWING_BYTES = 11;
+    private static final double OFFSET_STEPS_PER_MM = 10_000;
+    private static final double ANGLE_STEPS_PER_DEGREE = 100;
+    private static final int MAX_OFFSET = 8_000_000;
+    private static final int MAX_ANGLE = 18_000;
+    private static final int FULL_PRE_SWING = 10_000;
+    private static final int FULL_POST_SWING = 6_000;
     private static final int TIMING_STEP = 2;
     private static final int SPEED_STEP = 50;
 
@@ -105,15 +110,24 @@ final class PlayCuts {
 
     private static List<Swing> unpackSwings(byte[] swings) {
         byte[] columns = Deflate.decompress(swings);
-        int hits = columns.length / SWING_COLUMNS;
+        int hits = columns.length / SWING_BYTES;
         return IntStream.range(0, hits)
                 .mapToObj(hit -> new Swing(
-                        unzigzag(Byte.toUnsignedInt(columns[hit])
-                                | Byte.toUnsignedInt(columns[hits + hit]) << Byte.SIZE),
-                        unzigzag(Byte.toUnsignedInt(columns[2 * hits + hit])) * ANGLE_STEP,
-                        unzigzag(Byte.toUnsignedInt(columns[3 * hits + hit])) * TIMING_STEP,
-                        Byte.toUnsignedInt(columns[4 * hits + hit]) * SPEED_STEP))
+                        unzigzag(read(columns, hit, hits, 3)) / OFFSET_STEPS_PER_MM,
+                        unzigzag(read(columns, 3 * hits + hit, hits, 2)) / ANGLE_STEPS_PER_DEGREE,
+                        (FULL_PRE_SWING - read(columns, 5 * hits + hit, hits, 2)) / ANGLE_STEPS_PER_DEGREE,
+                        (FULL_POST_SWING - read(columns, 7 * hits + hit, hits, 2)) / ANGLE_STEPS_PER_DEGREE,
+                        unzigzag(read(columns, 9 * hits + hit, hits, 1)) * TIMING_STEP,
+                        read(columns, 10 * hits + hit, hits, 1) * SPEED_STEP))
                 .toList();
+    }
+
+    private static int read(byte[] columns, int start, int hits, int bytes) {
+        int value = 0;
+        for (int i = 0; i < bytes; i++) {
+            value |= Byte.toUnsignedInt(columns[start + i * hits]) << i * Byte.SIZE;
+        }
+        return value;
     }
 
     private static Stream<PluginNote> noteInfo(PluginSubmitRequest body) {
@@ -221,16 +235,24 @@ final class PlayCuts {
             return null;
         }
         int side = mirrored ? -1 : 1;
-        List<Integer> offsets = hits.stream()
-                .map(cut -> zigzag(side * Math.clamp(cut.offset(), -MAX_OFFSET, MAX_OFFSET)))
-                .toList();
-        ByteArrayOutputStream columns = new ByteArrayOutputStream(SWING_COLUMNS * hits.size());
-        offsets.forEach(columns::write);
-        offsets.forEach(offset -> columns.write(offset >> Byte.SIZE));
-        hits.forEach(cut -> columns.write(zigzag(side * steps(cut.angle(), ANGLE_STEP))));
-        hits.forEach(cut -> columns.write(zigzag(steps(cut.timing(), TIMING_STEP))));
-        hits.forEach(cut -> columns.write(Math.clamp(Math.round((float) cut.speed() / SPEED_STEP), 0, 255)));
+        ByteArrayOutputStream columns = new ByteArrayOutputStream(SWING_BYTES * hits.size());
+        write(columns, hits, 3, cut -> zigzag(side * steps(cut.offset(), OFFSET_STEPS_PER_MM, MAX_OFFSET)));
+        write(columns, hits, 2, cut -> zigzag(side * steps(cut.angle(), ANGLE_STEPS_PER_DEGREE, MAX_ANGLE)));
+        write(columns, hits, 2,
+                cut -> FULL_PRE_SWING - steps(cut.preSwingAngle(), ANGLE_STEPS_PER_DEGREE, FULL_PRE_SWING));
+        write(columns, hits, 2,
+                cut -> FULL_POST_SWING - steps(cut.postSwingAngle(), ANGLE_STEPS_PER_DEGREE, FULL_POST_SWING));
+        write(columns, hits, 1, cut -> zigzag(steps(cut.timing(), 1.0 / TIMING_STEP, Byte.MAX_VALUE)));
+        write(columns, hits, 1, cut -> Math.clamp(Math.round((float) cut.speed() / SPEED_STEP), 0, 255));
         return Deflate.compress(columns.toByteArray());
+    }
+
+    private static void write(ByteArrayOutputStream columns, List<CutInfo> hits, int bytes,
+            ToIntFunction<CutInfo> value) {
+        for (int i = 0; i < bytes; i++) {
+            int shift = i * Byte.SIZE;
+            hits.forEach(cut -> columns.write(value.applyAsInt(cut) >> shift));
+        }
     }
 
     private static List<CutInfo> hits(List<PluginNote> notes) {
@@ -241,11 +263,12 @@ final class PlayCuts {
     }
 
     private static boolean hasSwing(CutInfo cut) {
-        return cut.offset() != null && cut.angle() != null && cut.timing() != null && cut.speed() != null;
+        return cut.offset() != null && cut.angle() != null && cut.preSwingAngle() != null
+                && cut.postSwingAngle() != null && cut.timing() != null && cut.speed() != null;
     }
 
-    private static int steps(int value, int step) {
-        return Math.clamp(Math.round((float) value / step), -Byte.MAX_VALUE, Byte.MAX_VALUE);
+    private static int steps(double value, double stepsPerUnit, int max) {
+        return Math.clamp(Math.round(value * stepsPerUnit), -max, max);
     }
 
     private static int zigzag(int value) {

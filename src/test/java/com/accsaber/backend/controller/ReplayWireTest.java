@@ -59,9 +59,9 @@ class ReplayWireTest {
         MockMvcBuilders.standaloneSetup(new ReplayController(service))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build()
                 .perform(put("/v1/users/me/plays/{endedAt}/replay", ENDED)
-                        .contentType(MediaType.APPLICATION_OCTET_STREAM).content(new byte[] { 'A', 'C', 'R', 1, -1 }))
+                        .contentType(MediaType.APPLICATION_OCTET_STREAM).content(new byte[] { 'R', 'A', 'C', 'C', 1, -1 }))
                 .andExpect(status().isNoContent());
 
-        assertThat(received.get()).containsExactly('A', 'C', 'R', 1, -1);
+        assertThat(received.get()).containsExactly('R', 'A', 'C', 'C', 1, -1);
     }
 }

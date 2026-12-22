@@ -47,11 +47,11 @@ class ReplayFormatTest {
     void otherFilesAreRefused() {
         byte[] replay = replay(60, 0, CHANNEL_BYTES);
         byte[] newerVersion = replay.clone();
-        newerVersion[3] = 2;
+        newerVersion[4] = 2;
 
         assertThat(ReplayFormat.isValid(newerVersion)).isFalse();
-        assertThat(ReplayFormat.isValid(new byte[] { 'A', 'C', 'R', 1 })).isFalse();
-        assertThat(ReplayFormat.isValid(new byte[] { 'A', 'C', 'R', 1, 'h', 'i' })).isFalse();
+        assertThat(ReplayFormat.isValid(new byte[] { 'R', 'A', 'C', 'C', 1 })).isFalse();
+        assertThat(ReplayFormat.isValid(new byte[] { 'R', 'A', 'C', 'C', 1, 'h', 'i' })).isFalse();
         assertThat(ReplayFormat.isValid(Arrays.copyOf(replay, replay.length - 1))).isFalse();
         assertThat(ReplayFormat.isValid(Arrays.copyOf(replay, replay.length + 1))).isFalse();
         assertThat(ReplayFormat.isValid(Arrays.copyOf(replay, replay.length + 5000))).isFalse();
@@ -83,6 +83,6 @@ class ReplayFormatTest {
 
     private static byte[] packed(byte[] motion) {
         byte[] deflated = Deflate.compress(motion);
-        return ByteBuffer.allocate(4 + deflated.length).put(new byte[] { 'A', 'C', 'R', 1 }).put(deflated).array();
+        return ByteBuffer.allocate(5 + deflated.length).put(new byte[] { 'R', 'A', 'C', 'C', 1 }).put(deflated).array();
     }
 }

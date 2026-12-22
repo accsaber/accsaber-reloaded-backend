@@ -101,7 +101,7 @@ class PluginSubmitServiceTest {
 
     private static PluginNote note(ScoreType type, int maxScore, float beat, int posX) {
         return new PluginNote(type, Hand.left, maxScore,
-                new CutInfo(70, 70, 15, 30, 30, null, null, null, null), beat, posX, 0);
+                new CutInfo(70, 70, 15, 30, 30, null, null, null, null, null, null), beat, posX, 0);
     }
 
     private SubmitScoreRequest submitted() {
@@ -197,7 +197,7 @@ class PluginSubmitServiceTest {
         PluginSubmitRequest request = withNotes(98, PlayEndType.completed);
         request.setNoteInfo(Stream.concat(request.getNoteInfo().stream(), Stream.of(null, new PluginNote(
                 ScoreType.normal, Hand.left, 115,
-                new CutInfo(null, null, null, null, null, null, null, null, null), 98f, 1, 0))).toList());
+                new CutInfo(null, null, null, null, null, null, null, null, null, null, null), 98f, 1, 0))).toList());
 
         assertThat(service.submit(request, principal).score()).isPresent();
         verify(playRepository, never()).record(any());

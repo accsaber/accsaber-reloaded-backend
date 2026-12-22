@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.time.Instant;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -38,6 +39,8 @@ public class ReplayController {
             @AuthenticationPrincipal PlayerUserDetails principal) {
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=\"" + userId + "-" + endedAt.getEpochSecond() + ".racc\"")
                 .body(replayService.read(userId, endedAt, PlayerUserDetails.idOrNull(principal)));
     }
 

@@ -28,7 +28,7 @@ class ReplayStoreTest {
         client.createBucket(request -> request.bucket("replays"));
         ReplayStore store = new ReplayStore(client, "replays");
         UUID id = UUID.randomUUID();
-        byte[] replay = { 'A', 'C', 'R', 1, -1, 0, 13, 10 };
+        byte[] replay = { 'R', 'A', 'C', 'C', 1, -1, 0, 13, 10 };
 
         store.write(id, replay);
         assertThat(store.read(id)).contains(replay);

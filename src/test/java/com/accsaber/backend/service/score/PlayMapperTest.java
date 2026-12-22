@@ -60,7 +60,7 @@ class PlayMapperTest {
         assertThat(play.finishedTime()).isEqualTo(4.12);
         assertThat(play.leftCut()).isEqualTo(112);
         assertThat(play.rightCut()).isEqualTo(105);
-        assertThat(play.leftOffset()).isEqualTo(25);
+        assertThat(play.leftOffset()).isEqualTo(25.15);
         assertThat(play.rightOffset()).isEqualTo(12);
         assertThat(play.accuracy()).isEqualTo(0.68199);
         assertThat(play.modifiers()).containsExactly(FASTER_SONG);
@@ -71,8 +71,8 @@ class PlayMapperTest {
         PlayDetailResponse detail = PlayMapper.toDetail(quit(MAX_SCORE), CHART, MODIFIERS);
 
         assertThat(detail.cells()).containsExactly(
-                new Cell(0, 1, 0, 1, 2, 0, 0, 136, 28, 60, new Swing(-10, 8, -6, 2000)),
-                new Cell(1, 2, 0, 1, 1, 0, 0, 65, 10, 30, new Swing(12, 4, 2, 1000)),
+                new Cell(0, 1, 0, 1, 2, 0, 0, 136, 28, 60, new Swing(-9.9, 8.25, 190.1, 119.91, -6, 2000)),
+                new Cell(1, 2, 0, 1, 1, 0, 0, 65, 10, 30, new Swing(12, 4.0, 100, 60, 2, 1000)),
                 new Cell(1, 3, 2, 8, 0, 1, 0, 0, 0, 0, null));
         assertThat(detail.leftCenters()).hasSize(16).satisfies(centers -> assertThat(centers[13]).isEqualTo(1));
         assertThat(detail.timeline().points()).containsExactly(
@@ -88,11 +88,11 @@ class PlayMapperTest {
     void dotsHaveNoArrowToBeOffFrom() {
         Chart dots = new Chart(List.of(new ChartNote(2, 1, 0, 0, 8), new ChartNote(3, 1, 0, 0, 8)), CHART.tempo());
         PluginSubmitRequest body = new PluginSubmitRequest();
-        body.setNoteInfo(List.of(hit(Hand.left, 70, 15, 2, 1, new Swing(4, 180, 6, 1000)),
-                hit(Hand.left, 70, 15, 3, 1, new Swing(-6, -178, 2, 1000))));
+        body.setNoteInfo(List.of(hit(Hand.left, 70, 15, 2, 1, new Swing(4, 180.0, 100, 60, 6, 1000)),
+                hit(Hand.left, 70, 15, 3, 1, new Swing(-6, -178.0, 100, 60, 2, 1000))));
 
         assertThat(PlayMapper.toDetail(played(body, dots, MAX_SCORE), dots, MODIFIERS).cells()).extracting(Cell::swing)
-                .containsExactly(new Swing(-2, null, 8, 2000));
+                .containsExactly(new Swing(-2, null, 200, 120, 8, 2000));
     }
 
     @Test
@@ -112,9 +112,9 @@ class PlayMapperTest {
 
     private static PlayView quit(int maxScore) {
         PluginSubmitRequest body = new PluginSubmitRequest();
-        body.setNoteInfo(List.of(hit(Hand.left, 66, 13, 2, 1, new Swing(-30, 2, -8, 900)),
-                hit(Hand.right, 65, 10, 2, 2, new Swing(12, 4, 2, 1000)),
-                hit(Hand.left, 70, 15, 3, 1, new Swing(20, 6, 2, 1100)),
+        body.setNoteInfo(List.of(hit(Hand.left, 66, 13, 2, 1, new Swing(-30.1, 2.1, 90.1, 60, -8, 900)),
+                hit(Hand.right, 65, 10, 2, 2, new Swing(12, 4.0, 100, 60, 2, 1000)),
+                hit(Hand.left, 70, 15, 3, 1, new Swing(20.2, 6.15, 100, 59.91, 2, 1100)),
                 new PluginNote(ScoreType.miss, Hand.right, 115, null, 8f, 3, 2)));
         body.setWallInfo(List.of(new PluginWallHit(6f, 0, 0, 1)));
         body.setPauseInfo(List.of(new PluginPause(2.5f, 10f)));
@@ -132,6 +132,6 @@ class PlayMapperTest {
 
     private static PluginNote hit(Hand hand, int pre, int center, float beat, int posX, Swing swing) {
         return new PluginNote(ScoreType.normal, hand, 115, new CutInfo(pre, 70, center, 30, 30, swing.offset(),
-                swing.angle(), swing.timing(), swing.speed()), beat, posX, 0);
+                swing.angle(), swing.preSwingAngle(), swing.postSwingAngle(), swing.timing(), swing.speed()), beat, posX, 0);
     }
 }

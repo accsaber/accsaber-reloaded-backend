@@ -9,7 +9,7 @@ import com.accsaber.backend.util.Deflate;
 
 final class ReplayFormat {
 
-    private static final byte[] HEADER = { 'A', 'C', 'R', 1 };
+    private static final byte[] HEADER = { 'R', 'A', 'C', 'C', 1 };
     private static final int MAX_UNPACKED_BYTES = 8 * 1024 * 1024;
     private static final int CHANNELS_START = 5;
     private static final int CHANNELS = 22;
