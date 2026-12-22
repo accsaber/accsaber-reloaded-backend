@@ -60,6 +60,9 @@ public class Play {
     @Column(name = "wall_hits")
     private byte[] wallHits;
 
+    @Column(name = "pause_info")
+    private Float[] pauseInfo;
+
     @Column(name = "replay_id")
     private UUID replayId;
 

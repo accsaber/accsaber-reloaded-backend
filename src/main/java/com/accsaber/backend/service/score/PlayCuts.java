@@ -15,10 +15,12 @@ import com.accsaber.backend.model.dto.request.score.PluginNote.CutInfo;
 import com.accsaber.backend.model.dto.request.score.PluginNote.Hand;
 import com.accsaber.backend.model.dto.request.score.PluginNote.ScoreType;
 import com.accsaber.backend.model.dto.request.score.PluginSubmitRequest;
+import com.accsaber.backend.model.dto.response.score.PlayDetailResponse.Pause;
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse.Swing;
 import com.accsaber.backend.util.ChartNote;
 import com.accsaber.backend.util.Deflate;
 import com.accsaber.backend.util.NoteLayouts;
+import com.accsaber.backend.util.Rounding;
 
 final class PlayCuts {
 
@@ -38,7 +40,7 @@ final class PlayCuts {
     private static final int TIMING_STEP = 2;
     private static final int SPEED_STEP = 50;
 
-    record Packed(byte[] cuts, byte[] swings, byte[] bombHits, byte[] wallHits) {
+    record Packed(byte[] cuts, byte[] swings, byte[] bombHits, byte[] wallHits, Float[] pauseInfo) {
     }
 
     private record Cut(PluginNote note, ChartNote position) {
@@ -65,7 +67,8 @@ final class PlayCuts {
                 .filter(alignment -> !alignment.notes().isEmpty())
                 .map(alignment -> new Packed(packCuts(alignment.notes()),
                         packSwings(alignment.notes(), alignment.mirrored()),
-                        packBombHits(body, alignment.mirrored()), packWallHits(body, alignment.mirrored())));
+                        packBombHits(body, alignment.mirrored()), packWallHits(body, alignment.mirrored()),
+                        packPauses(body)));
     }
 
     static List<NoteCut> unpack(byte[] cuts, byte[] swings) {
@@ -91,6 +94,13 @@ final class PlayCuts {
             }
         }
         return unpacked;
+    }
+
+    static List<Pause> unpackPauses(Float[] pauseInfo) {
+        return IntStream.range(0, pauseInfo.length / 2)
+                .mapToObj(pause -> new Pause(Rounding.round(pauseInfo[2 * pause], 2),
+                        Rounding.round(pauseInfo[2 * pause + 1], 2)))
+                .toList();
     }
 
     private static List<Swing> unpackSwings(byte[] swings) {
@@ -134,6 +144,21 @@ final class PlayCuts {
                 .limit(MAX_HITS)
                 .map(wall -> new ChartNote(wall.beat(), column(wall.posX(), wall.width(), mirrored), wall.posY(), 0, 0))
                 .toList());
+    }
+
+    private static Float[] packPauses(PluginSubmitRequest body) {
+        if (body.getPauseInfo() == null) {
+            return null;
+        }
+        return body.getPauseInfo().stream()
+                .filter(pause -> pause != null && isSeconds(pause.time()) && isSeconds(pause.duration()))
+                .limit(MAX_HITS)
+                .flatMap(pause -> Stream.of(pause.time(), pause.duration()))
+                .toArray(Float[]::new);
+    }
+
+    private static boolean isSeconds(Float value) {
+        return value != null && value >= 0 && Float.isFinite(value);
     }
 
     private static boolean isComplete(PluginNote note) {

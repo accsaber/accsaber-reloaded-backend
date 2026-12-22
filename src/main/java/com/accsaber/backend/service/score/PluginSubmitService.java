@@ -83,6 +83,7 @@ public class PluginSubmitService {
                 .swings(packed.swings())
                 .bombHits(packed.bombHits())
                 .wallHits(packed.wallHits())
+                .pauseInfo(packed.pauseInfo())
                 .build();
     }
 

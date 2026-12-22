@@ -90,10 +90,10 @@ public interface PlayRepository extends JpaRepository<Play, Play.Key> {
     @Transactional
     @Query(value = """
             INSERT INTO plays (user_id, ended_at, map_difficulty_id, end_type, pauses, finished_time, modifier_ids,
-                               cuts, swings, bomb_hits, wall_hits)
+                               cuts, swings, bomb_hits, wall_hits, pause_info)
             VALUES (:#{#play.userId}, :#{#play.endedAt}, :#{#play.mapDifficultyId}, :#{#play.endType?.name()},
                     :#{#play.pauses}, :#{#play.finishedTime}, :#{#play.modifierIds}, :#{#play.cuts}, :#{#play.swings},
-                    :#{#play.bombHits}, :#{#play.wallHits})
+                    :#{#play.bombHits}, :#{#play.wallHits}, :#{#play.pauseInfo})
             ON CONFLICT DO NOTHING
             """, nativeQuery = true)
     void record(@Param("play") Play play);

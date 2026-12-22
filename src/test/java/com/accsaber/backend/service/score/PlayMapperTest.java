@@ -13,10 +13,12 @@ import com.accsaber.backend.model.dto.request.score.PluginNote;
 import com.accsaber.backend.model.dto.request.score.PluginNote.CutInfo;
 import com.accsaber.backend.model.dto.request.score.PluginNote.Hand;
 import com.accsaber.backend.model.dto.request.score.PluginNote.ScoreType;
+import com.accsaber.backend.model.dto.request.score.PluginPause;
 import com.accsaber.backend.model.dto.request.score.PluginSubmitRequest;
 import com.accsaber.backend.model.dto.request.score.PluginWallHit;
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse;
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse.Cell;
+import com.accsaber.backend.model.dto.response.score.PlayDetailResponse.Pause;
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse.Point;
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse.Swing;
 import com.accsaber.backend.model.dto.response.score.PlayResponse;
@@ -73,6 +75,7 @@ class PlayMapperTest {
         assertThat(detail.timeline().misses()).containsExactly(4.0);
         assertThat(detail.timeline().wallHits()).containsExactly(3.0);
         assertThat(detail.timeline().bombHits()).isEmpty();
+        assertThat(detail.timeline().pauses()).containsExactly(new Pause(2.5, 10.0));
     }
 
     @Test
@@ -108,6 +111,7 @@ class PlayMapperTest {
                 hit(Hand.left, 70, 15, 3, 1, new Swing(20, 6, 2, 1100)),
                 new PluginNote(ScoreType.miss, Hand.right, 115, null, 8f, 3, 2)));
         body.setWallInfo(List.of(new PluginWallHit(6f, 0, 0, 1)));
+        body.setPauseInfo(List.of(new PluginPause(2.5f, 10f)));
         return played(body, CHART, maxScore);
     }
 
@@ -115,7 +119,8 @@ class PlayMapperTest {
         PlayCuts.Packed packed = PlayCuts.pack(body, chart.notes()).orElseThrow();
         return new View(Play.builder().userId(1L).endedAt(Instant.EPOCH).endType(PlayEndType.quit).finishedTime(4.123f)
                 .modifierIds(new UUID[0]).cuts(packed.cuts()).swings(packed.swings())
-                .bombHits(packed.bombHits()).wallHits(packed.wallHits()).build(),
+                .bombHits(packed.bombHits()).wallHits(packed.wallHits())
+                .pauseInfo(packed.pauseInfo()).build(),
                 MapDifficulty.builder().map(new Map()).maxScore(maxScore).build(), false);
     }
 

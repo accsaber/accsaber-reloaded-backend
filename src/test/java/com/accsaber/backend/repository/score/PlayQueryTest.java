@@ -51,12 +51,13 @@ class PlayQueryTest extends PostgresQueryTest {
         UUID[] modifiers = { UUID.randomUUID(), UUID.randomUUID() };
 
         playRepository.record(play(difficultyId, PlayEndType.restarted).swings(new byte[] { 5 })
-                .wallHits(new byte[] { 4 }).pauses(1).modifierIds(modifiers).build());
+                .wallHits(new byte[] { 4 }).pauseInfo(new Float[] { 44.5f, 3.2f }).pauses(1)
+                .modifierIds(modifiers).build());
         playRepository.record(play(difficultyId, PlayEndType.completed).build());
 
         assertThat(playRepository.findAll()).singleElement().usingRecursiveComparison().isEqualTo(
-                play(difficultyId, PlayEndType.restarted).swings(new byte[] { 5 }).wallHits(new byte[] { 4 }).pauses(1)
-                        .modifierIds(modifiers).build());
+                play(difficultyId, PlayEndType.restarted).swings(new byte[] { 5 }).wallHits(new byte[] { 4 })
+                        .pauseInfo(new Float[] { 44.5f, 3.2f }).pauses(1).modifierIds(modifiers).build());
     }
 
     @Test

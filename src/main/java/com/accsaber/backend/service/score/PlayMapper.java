@@ -15,6 +15,7 @@ import com.accsaber.backend.model.dto.request.score.PluginNote.ScoreType;
 import com.accsaber.backend.model.dto.response.common.MapDifficultyRef;
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse;
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse.Cell;
+import com.accsaber.backend.model.dto.response.score.PlayDetailResponse.Pause;
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse.Point;
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse.Swing;
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse.Timeline;
@@ -85,7 +86,7 @@ final class PlayMapper {
     }
 
     private record Unpacked(List<NoteCut> cuts, HandTotals left, HandTotals right, List<ChartNote> bombHits,
-            List<ChartNote> wallHits, double[] accuracies) {
+            List<ChartNote> wallHits, List<Pause> pauses, double[] accuracies) {
     }
 
     private PlayMapper() {
@@ -113,7 +114,8 @@ final class PlayMapper {
         List<ChartNote> wallHits = play.getWallHits() == null ? null : NoteLayouts.decode(play.getWallHits());
         int[] maxScores = RunningAccuracy.maxScores(chart.notes().size());
         boolean hasChains = !Objects.equals(view.getMapDifficulty().getMaxScore(), maxScores[maxScores.length - 1]);
-        return new Unpacked(cuts, left, right, bombHits, wallHits, hasChains ? null
+        return new Unpacked(cuts, left, right, bombHits, wallHits,
+                play.getPauseInfo() == null ? null : PlayCuts.unpackPauses(play.getPauseInfo()), hasChains ? null
                 : RunningAccuracy.afterEachNote(chart.notes(), cuts, comboBreaks(bombHits, wallHits), maxScores));
     }
 
@@ -195,7 +197,7 @@ final class PlayMapper {
                 secondsOf(notesWith(ScoreType.miss, play, chart), chart),
                 secondsOf(notesWith(ScoreType.badCut, play, chart), chart),
                 secondsOf(play.bombHits(), chart),
-                play.wallHits() == null ? null : secondsOf(play.wallHits(), chart));
+                play.wallHits() == null ? null : secondsOf(play.wallHits(), chart), play.pauses());
     }
 
     private static List<Point> points(Unpacked play, Chart chart) {

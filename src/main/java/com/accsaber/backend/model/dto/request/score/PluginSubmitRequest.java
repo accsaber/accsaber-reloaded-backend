@@ -46,4 +46,5 @@ public class PluginSubmitRequest {
     private Float finishedTime;
     private List<PluginNote> noteInfo;
     private List<PluginWallHit> wallInfo;
+    private List<PluginPause> pauseInfo;
 }

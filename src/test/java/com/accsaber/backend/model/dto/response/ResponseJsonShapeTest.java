@@ -122,7 +122,8 @@ class ResponseJsonShapeTest {
                 List.of(new PlayDetailResponse.Cell(0, 1, 2, 8, 3, 1, 0, 200, 40, 90,
                         new PlayDetailResponse.Swing(-40, 6, 12, 3000))), new int[16], new int[16],
                 new PlayDetailResponse.Timeline(List.of(new PlayDetailResponse.Point(4, 0.98, 1.0, null)),
-                        List.of(4.25), List.of(), List.of(), null)));
+                        List.of(4.25), List.of(), List.of(), null,
+                        List.of(new PlayDetailResponse.Pause(44.5, 3)))));
 
         assertThat(detail.get("play").get("map").get("songName").asString()).isEqualTo("Song");
         assertThat(detail.get("play").get("endType").asString()).isEqualTo("quit");
@@ -136,6 +137,7 @@ class ResponseJsonShapeTest {
         assertThat(detail.get("leftCenters").size()).isEqualTo(16);
         assertThat(detail.get("timeline").get("points").toString())
                 .isEqualTo("[{\"second\":4,\"accuracy\":0.98,\"left\":1}]");
+        assertThat(detail.get("timeline").get("pauses").toString()).isEqualTo("[{\"time\":44.5,\"duration\":3}]");
 
         JsonNode map = json(new MapPlaysResponse(5, 2, 1, 3, List.of(new MapPlaysResponse.Stop(44, null, 3))));
         assertThat(map.toString()).isEqualTo("{\"plays\":5,\"completed\":2,\"lastDay\":1,\"lastWeek\":3,"

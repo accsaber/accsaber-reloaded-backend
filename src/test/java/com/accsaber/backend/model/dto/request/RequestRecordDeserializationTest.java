@@ -61,6 +61,7 @@ import com.accsaber.backend.model.dto.request.score.PluginNote.CutInfo;
 import com.accsaber.backend.model.dto.request.score.PluginNote.Hand;
 import com.accsaber.backend.model.dto.request.score.PluginNote.ScoreType;
 import com.accsaber.backend.model.dto.request.score.PluginSubmitRequest;
+import com.accsaber.backend.model.dto.request.score.PluginPause;
 import com.accsaber.backend.model.dto.request.score.PluginWallHit;
 import com.accsaber.backend.model.dto.request.staff.ForceChangePasswordRequest;
 import com.accsaber.backend.model.dto.request.staff.LinkUserRequest;
@@ -187,12 +188,14 @@ class RequestRecordDeserializationTest {
                    "offset": -47, "angle": 12, "timing": -8, "speed": 1234},
                    "scoreType": 0, "hand": 1, "posX": 2, "posY": 1, "direction": 1},
                   {"scoreType": 1, "hand": 0}, {"scoreType": 2}, {"scoreType": 3}],
-                 "wallInfo": [{"beat": 12.25, "posX": 0, "posY": 2, "width": 2}]}
+                 "wallInfo": [{"beat": 12.25, "posX": 0, "posY": 2, "width": 2}],
+                 "pauseInfo": [{"time": 44.5, "duration": 3.25}]}
                 """, PluginSubmitRequest.class);
 
         assertThat(body.getEndType()).isEqualTo(PlayEndType.restarted);
         assertThat(body.getFinishedTime()).isEqualTo(44.5f);
         assertThat(body.getWallInfo()).containsExactly(new PluginWallHit(12.25f, 0, 2, 2));
+        assertThat(body.getPauseInfo()).containsExactly(new PluginPause(44.5f, 3.25f));
         assertThat(body.getNoteInfo()).containsExactly(
                 new PluginNote(ScoreType.normal, Hand.right, 115, new CutInfo(68, 70, 12, 28, 30, -47, 12, -8, 1234), 7.5f, 2, 1),
                 new PluginNote(ScoreType.miss, Hand.left, null, null, null, null, null),

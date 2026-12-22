@@ -8,11 +8,13 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import com.accsaber.backend.model.dto.request.score.PluginNote;
+import com.accsaber.backend.model.dto.request.score.PluginPause;
 import com.accsaber.backend.model.dto.request.score.PluginNote.CutInfo;
 import com.accsaber.backend.model.dto.request.score.PluginNote.Hand;
 import com.accsaber.backend.model.dto.request.score.PluginNote.ScoreType;
 import com.accsaber.backend.model.dto.request.score.PluginSubmitRequest;
 import com.accsaber.backend.model.dto.request.score.PluginWallHit;
+import com.accsaber.backend.model.dto.response.score.PlayDetailResponse.Pause;
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse.Swing;
 import com.accsaber.backend.service.score.PlayCuts.Packed;
 import com.accsaber.backend.util.ChartNote;
@@ -128,6 +130,18 @@ class PlayCutsTest {
 
         assertThat(NoteLayouts.decode(packed.bombHits())).isEmpty();
         assertThat(NoteLayouts.decode(packed.wallHits())).isEmpty();
+    }
+
+    @Test
+    void pauseThatNeverEndedIsDroppedLikeABrokenOne() {
+        PluginSubmitRequest body = play(List.of(FIRST, SECOND));
+        body.setPauseInfo(Arrays.asList(new PluginPause(44.5f, 3.256f), null, new PluginPause(null, 2f),
+                new PluginPause(-1f, 2f), new PluginPause(Float.NaN, 2f),
+                new PluginPause(50f, Float.POSITIVE_INFINITY), new PluginPause(60f, null)));
+
+        Packed packed = PlayCuts.pack(body, LAYOUT).orElseThrow();
+
+        assertThat(PlayCuts.unpackPauses(packed.pauseInfo())).containsExactly(new Pause(44.5, 3.26));
     }
 
     @Test

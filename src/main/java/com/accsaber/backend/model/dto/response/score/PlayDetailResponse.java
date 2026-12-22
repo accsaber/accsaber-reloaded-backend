@@ -13,7 +13,10 @@ public record PlayDetailResponse(PlayResponse play, List<Cell> cells, int[] left
     }
 
     public record Timeline(List<Point> points, List<Double> misses, List<Double> badCuts, List<Double> bombHits,
-            List<Double> wallHits) {
+            List<Double> wallHits, List<Pause> pauses) {
+    }
+
+    public record Pause(double time, double duration) {
     }
 
     public record Point(int second, Double accuracy, Double left, Double right) {
