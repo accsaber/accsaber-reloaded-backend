@@ -11,8 +11,8 @@ final class ReplayFormat {
 
     private static final byte[] HEADER = { 'R', 'A', 'C', 'C', 1 };
     private static final int MAX_UNPACKED_BYTES = 8 * 1024 * 1024;
-    private static final int CHANNELS_START = 5;
-    private static final int CHANNELS = 22;
+    private static final int CHANNELS_START = 150;
+    private static final int CHANNELS = 24;
     private static final byte OVERFLOWED = (byte) 255;
     private static final int OVERFLOW_BYTES = 3;
     private static final byte NO_HSV_CONFIG = 0;
@@ -42,7 +42,9 @@ final class ReplayFormat {
         ByteBuffer start = ByteBuffer.wrap(unpacked).order(ByteOrder.LITTLE_ENDIAN);
         int frames = start.getInt();
         byte leftHanded = start.get();
-        if (frames < 1 || frames > (unpacked.length - CHANNELS_START) / CHANNELS || leftHanded != 0 && leftHanded != 1) {
+        byte hasBoostColors = start.get();
+        if (frames < 1 || frames > (unpacked.length - CHANNELS_START) / CHANNELS || !isFlag(leftHanded)
+                || !isFlag(hasBoostColors)) {
             return false;
         }
         int channelsEnd = CHANNELS_START + CHANNELS * frames;
@@ -52,6 +54,10 @@ final class ReplayFormat {
         }
         int motionEnd = channelsEnd + OVERFLOW_BYTES * overflowed;
         return unpacked.length > motionEnd && isHsvConfig(unpacked[motionEnd], unpacked.length - motionEnd - 1);
+    }
+
+    private static boolean isFlag(byte value) {
+        return value == 0 || value == 1;
     }
 
     private static boolean isHsvConfig(byte platform, int bytes) {

@@ -12,14 +12,14 @@ import com.accsaber.backend.util.Deflate;
 
 class ReplayFormatTest {
 
-    private static final int CHANNEL_BYTES = 22 * 60;
+    private static final int CHANNEL_BYTES = 24 * 60;
 
     @Test
     void motionWithItsOverflowIsAReplay() {
         assertThat(ReplayFormat.isValid(replay(60, 0, CHANNEL_BYTES))).isTrue();
 
         byte[] unpacked = motion(60, 1, CHANNEL_BYTES + 3);
-        unpacked[20] = (byte) 255;
+        unpacked[200] = (byte) 255;
         assertThat(ReplayFormat.isValid(packed(unpacked))).isTrue();
         assertThat(ReplayFormat.isValid(packed(Arrays.copyOf(unpacked, unpacked.length - 1)))).isFalse();
     }
@@ -31,6 +31,10 @@ class ReplayFormatTest {
         assertThat(ReplayFormat.isValid(replay(0, 0, CHANNEL_BYTES))).isFalse();
         assertThat(ReplayFormat.isValid(replay(Integer.MAX_VALUE, 0, CHANNEL_BYTES))).isFalse();
         assertThat(ReplayFormat.isValid(replay(60, 2, CHANNEL_BYTES))).isFalse();
+
+        byte[] brokenBoostFlag = motion(60, 0, CHANNEL_BYTES);
+        brokenBoostFlag[5] = 2;
+        assertThat(ReplayFormat.isValid(packed(brokenBoostFlag))).isFalse();
     }
 
     @Test
@@ -60,7 +64,7 @@ class ReplayFormatTest {
     @Test
     void smallFileThatUnpacksToALotIsRefused() {
         int frames = 400_000;
-        byte[] bomb = replay(frames, 0, 22 * frames);
+        byte[] bomb = replay(frames, 0, 24 * frames);
 
         assertThat(bomb.length).isLessThan(ReplayService.MAX_BYTES);
         assertThat(ReplayFormat.isValid(bomb)).isFalse();
@@ -68,7 +72,7 @@ class ReplayFormatTest {
 
     private static byte[] withHsvConfig(int platform, int bytes) {
         byte[] motion = motion(60, 0, CHANNEL_BYTES + bytes);
-        motion[5 + CHANNEL_BYTES] = (byte) platform;
+        motion[150 + CHANNEL_BYTES] = (byte) platform;
         return packed(motion);
     }
 
@@ -77,7 +81,7 @@ class ReplayFormatTest {
     }
 
     private static byte[] motion(int frames, int leftHanded, int channelBytes) {
-        return ByteBuffer.allocate(5 + channelBytes + 1).order(ByteOrder.LITTLE_ENDIAN)
+        return ByteBuffer.allocate(150 + channelBytes + 1).order(ByteOrder.LITTLE_ENDIAN)
                 .putInt(frames).put((byte) leftHanded).array();
     }
 

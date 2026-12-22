@@ -34,7 +34,7 @@ class ReplayServiceTest {
 
     private static final long OWNER = 1;
     private static final Instant ENDED = Instant.parse("2026-12-17T15:40:02.120Z");
-    private static final byte[] REPLAY = ReplayFormatTest.replay(60, 0, 22 * 60);
+    private static final byte[] REPLAY = ReplayFormatTest.replay(60, 0, 24 * 60);
 
     private final PlayRepository playRepository = mock(PlayRepository.class);
     private final PlayQueryService playQueryService = mock(PlayQueryService.class);
