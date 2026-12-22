@@ -3,13 +3,12 @@ package com.accsaber.backend.service.score;
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.Instant;
-import java.util.Arrays;
 import java.util.UUID;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import com.accsaber.backend.exception.ResourceNotFoundException;
+import com.accsaber.backend.exception.TooManyRequestsException;
 import com.accsaber.backend.exception.ValidationException;
 import com.accsaber.backend.model.entity.score.Play;
 import com.accsaber.backend.repository.score.PlayRepository;
@@ -22,23 +21,22 @@ import lombok.RequiredArgsConstructor;
 public class ReplayService {
 
     static final int MAX_BYTES = 512 * 1024;
-    private static final byte[] HEADER = { 'A', 'C', 'R', 1 };
 
     private final PlayRepository playRepository;
     private final PlayQueryService playQueryService;
     private final ReplayStore replayStore;
-
-    @Value("${accsaber.replays.max-bytes-per-player}")
-    private final long maxBytesPerPlayer;
+    private final ReplayRateLimitService rateLimitService;
 
     public void store(PlayerUserDetails principal, Instant endedAt, InputStream body) throws IOException {
         Long userId = PlayerUserDetails.requireGameSession(principal).getUserId();
         Play play = playRepository.findById(new Play.Key(userId, endedAt))
                 .orElseThrow(() -> new ResourceNotFoundException("Play", endedAt));
         if (play.getReplayId() == null) {
-            attach(play, readReplay(body));
-            playRepository.detachReplaysOver(userId, maxBytesPerPlayer, ScoreService.PLAY_MATCH_WINDOW.toSeconds())
-                    .forEach(replayStore::delete);
+            byte[] replay = readReplay(body);
+            if (!rateLimitService.tryAcquire(userId, replay.length)) {
+                throw new TooManyRequestsException("Too many replays today; try again tomorrow");
+            }
+            attach(play, replay);
         }
     }
 
@@ -53,7 +51,7 @@ public class ReplayService {
         if (replay.length > MAX_BYTES) {
             throw new ValidationException("replay", "is over " + MAX_BYTES + " bytes");
         }
-        if (replay.length <= HEADER.length || !Arrays.equals(replay, 0, HEADER.length, HEADER, 0, HEADER.length)) {
+        if (!ReplayFormat.isValid(replay)) {
             throw new ValidationException("replay", "is not an AccSaber replay");
         }
         return replay;

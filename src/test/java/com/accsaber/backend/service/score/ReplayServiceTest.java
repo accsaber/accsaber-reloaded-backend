@@ -3,7 +3,6 @@ package com.accsaber.backend.service.score;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -14,7 +13,6 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.Arrays;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -24,6 +22,7 @@ import org.mockito.ArgumentCaptor;
 
 import com.accsaber.backend.exception.ForbiddenException;
 import com.accsaber.backend.exception.ResourceNotFoundException;
+import com.accsaber.backend.exception.TooManyRequestsException;
 import com.accsaber.backend.exception.ValidationException;
 import com.accsaber.backend.model.entity.score.Play;
 import com.accsaber.backend.model.entity.user.User;
@@ -35,18 +34,19 @@ class ReplayServiceTest {
 
     private static final long OWNER = 1;
     private static final Instant ENDED = Instant.parse("2026-12-17T15:40:02.120Z");
-    private static final byte[] REPLAY = { 'A', 'C', 'R', 1, 7, 8 };
+    private static final byte[] REPLAY = ReplayFormatTest.replay(60, 0, 0, 17 * 60);
 
     private final PlayRepository playRepository = mock(PlayRepository.class);
     private final PlayQueryService playQueryService = mock(PlayQueryService.class);
     private final ReplayStore replayStore = mock(ReplayStore.class);
+    private final ReplayRateLimitService rateLimitService = new ReplayRateLimitService();
     private final User player = User.builder().id(OWNER).build();
     private final PlayerUserDetails principal = new PlayerUserDetails(player);
     private ReplayService service;
 
     @BeforeEach
     void setUp() {
-        service = new ReplayService(playRepository, playQueryService, replayStore, 1000);
+        service = new ReplayService(playRepository, playQueryService, replayStore, rateLimitService);
         played(null);
         when(playRepository.attachReplay(eq(OWNER), eq(ENDED), any(), anyInt())).thenReturn(1);
     }
@@ -59,16 +59,6 @@ class ReplayServiceTest {
         verify(replayStore).write(id.capture(), eq(REPLAY));
         verify(playRepository).attachReplay(OWNER, ENDED, id.getValue(), REPLAY.length);
         verify(replayStore, never()).delete(any());
-    }
-
-    @Test
-    void replaysOverThePlayersLimitAreDeleted() throws IOException {
-        UUID oldest = UUID.randomUUID();
-        when(playRepository.detachReplaysOver(eq(OWNER), eq(1000L), anyLong())).thenReturn(List.of(oldest));
-
-        store(REPLAY);
-
-        verify(replayStore).delete(oldest);
     }
 
     @Test
@@ -92,15 +82,19 @@ class ReplayServiceTest {
     }
 
     @Test
-    void onlyReplaysUpToTheLimitAreStored() throws IOException {
+    void onlyReplaysOfAFairSizeAreStored() {
         assertThatThrownBy(() -> store(Arrays.copyOf(REPLAY, ReplayService.MAX_BYTES + 1)))
                 .isInstanceOf(ValidationException.class);
-        assertThatThrownBy(() -> store(new byte[] { 'A', 'C', 'R', 2, 7, 8 })).isInstanceOf(ValidationException.class);
-        assertThatThrownBy(() -> store(new byte[] { 'A', 'C', 'R' })).isInstanceOf(ValidationException.class);
+        assertThatThrownBy(() -> store(new byte[] { 'A', 'C', 'R', 1, 7, 8 })).isInstanceOf(ValidationException.class);
         verify(replayStore, never()).write(any(), any());
+    }
 
-        store(Arrays.copyOf(REPLAY, ReplayService.MAX_BYTES));
-        verify(replayStore).write(any(), any());
+    @Test
+    void replaysPastTheDailyLimitAreNotStored() {
+        rateLimitService.tryAcquire(OWNER, 50 * 1024 * 1024);
+
+        assertThatThrownBy(() -> store(REPLAY)).isInstanceOf(TooManyRequestsException.class);
+        verify(replayStore, never()).write(any(), any());
     }
 
     @Test

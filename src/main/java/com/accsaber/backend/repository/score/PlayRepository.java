@@ -106,27 +106,4 @@ public interface PlayRepository extends JpaRepository<Play, Play.Key> {
             """)
     int attachReplay(@Param("userId") Long userId, @Param("endedAt") Instant endedAt,
             @Param("replayId") UUID replayId, @Param("bytes") int bytes);
-
-    @Transactional
-    @Query(value = """
-            WITH spare AS (
-                SELECT p.user_id, p.ended_at, p.replay_id,
-                       SUM(p.replay_bytes) OVER (ORDER BY p.ended_at DESC) AS newest_bytes
-                FROM plays p
-                WHERE p.replay_id IS NOT NULL
-                  AND p.user_id = :userId
-                  AND NOT EXISTS (
-                      SELECT 1 FROM scores s
-                      WHERE s.user_id = p.user_id AND s.map_difficulty_id = p.map_difficulty_id AND s.active
-                        AND COALESCE(s.time_set, s.created_at)
-                            BETWEEN p.ended_at - make_interval(secs => :window)
-                                AND p.ended_at + make_interval(secs => :window)))
-            UPDATE plays p SET replay_id = NULL, replay_bytes = NULL
-            FROM spare
-            WHERE p.user_id = spare.user_id AND p.ended_at = spare.ended_at AND p.replay_id = spare.replay_id
-              AND spare.newest_bytes > :maxBytes
-            RETURNING spare.replay_id
-            """, nativeQuery = true)
-    List<UUID> detachReplaysOver(@Param("userId") Long userId, @Param("maxBytes") long maxBytes,
-            @Param("window") long window);
 }

@@ -72,7 +72,7 @@ class PluginSubmitServiceTest {
     @BeforeEach
     void setUp() {
         service = new PluginSubmitService(scoreService, noteLayoutService, playRepository, modifierCacheService,
-                new SubmitNonceService(), new SubmitRateLimitService());
+                new SubmitNonceService(), new SubmitRateLimitService(), new ShortPlayRateLimitService());
         lenient().when(scoreService.submitPlayer(any()))
                 .thenReturn(Optional.of(ScoreResponse.builder().build()));
         lenient().when(noteLayoutService.find(DIFFICULTY_ID)).thenReturn(Optional.of(
@@ -121,7 +121,7 @@ class PluginSubmitServiceTest {
         Submission submission = service.submit(withNotes(74, PlayEndType.restarted), principal);
 
         assertThat(submission.score()).isEmpty();
-        assertThat(submission.replayFor()).isEmpty();
+        assertThat(submission.replayFor()).contains(ENDED);
 
         assertThat(recorded().getEndType()).isEqualTo(PlayEndType.restarted);
         verify(scoreService, never()).submitPlayer(any());
@@ -168,6 +168,16 @@ class PluginSubmitServiceTest {
         service.submit(withNotes(10, PlayEndType.restarted), principal);
         service.submit(withNotes(20, PlayEndType.quit), principal);
 
+        assertThat(service.submit(withNotes(100, PlayEndType.completed), principal).score()).isPresent();
+    }
+
+    @Test
+    void shortPlaysPastTheLimitAreNotStored() {
+        IntStream.range(0, 60).forEach(i -> service.submit(withNotes(1, PlayEndType.restarted), principal));
+
+        assertThatThrownBy(() -> service.submit(withNotes(1, PlayEndType.restarted), principal))
+                .isInstanceOf(TooManyRequestsException.class);
+        verify(playRepository, times(60)).record(any());
         assertThat(service.submit(withNotes(100, PlayEndType.completed), principal).score()).isPresent();
     }
 

@@ -55,6 +55,7 @@ class FrozenApiContractTest {
             "DELETE /v1/users/me/relations/{relationId}",
             "GET /v1/users/me/settings/{group}",
             "GET /v1/users/me/missions",
+            "PUT /v1/users/me/plays/{endedAt}/replay",
             "GET /v1/campaigns",
             "GET /v1/campaigns/tags",
             "GET /v1/campaigns/me",

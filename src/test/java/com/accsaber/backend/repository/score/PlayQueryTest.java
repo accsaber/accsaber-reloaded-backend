@@ -143,38 +143,6 @@ class PlayQueryTest extends PostgresQueryTest {
                 .extracting(Play::getReplayId, Play::getReplayBytes).containsExactly(first, 10);
     }
 
-    @Test
-    void oldestReplaysOverTheLimitAreDetachedAndABestScoreKeepsItsOwn() {
-        User player = User.builder().id(1L).name("player").country("ES").build();
-        entityManager.persist(player);
-        entityManager.persist(User.builder().id(2L).name("other").country("ES").build());
-        MapDifficulty map = difficulty("a", MapDifficultyStatus.RANKED);
-        Score best = score(player, map, ENDED.minus(Duration.ofDays(90)).plusSeconds(3));
-        entityManager.persist(best);
-        entityManager.flush();
-        UUID bestReplay = replay(1L, map, Duration.ofDays(90), 1000);
-        UUID older = replay(1L, map, Duration.ofDays(2), 60);
-        UUID newest = replay(1L, map, Duration.ofDays(1), 60);
-        UUID someoneElses = replay(2L, map, Duration.ofDays(3), 1000);
-
-        assertThat(playRepository.detachReplaysOver(1L, 100, WINDOW)).containsExactly(older);
-        assertThat(playRepository.detachReplaysOver(1L, 100, WINDOW)).isEmpty();
-        assertThat(playRepository.findAll()).extracting(Play::getReplayId)
-                .containsExactlyInAnyOrder(bestReplay, newest, someoneElses, null);
-
-        best.setActive(false);
-        entityManager.flush();
-        assertThat(playRepository.detachReplaysOver(1L, 100, WINDOW)).containsExactly(bestReplay);
-    }
-
-    private UUID replay(Long userId, MapDifficulty map, Duration age, int bytes) {
-        UUID id = UUID.randomUUID();
-        Instant endedAt = ENDED.minus(age);
-        playRepository.record(play(map.getId(), PlayEndType.completed).userId(userId).endedAt(endedAt).build());
-        playRepository.attachReplay(userId, endedAt, id, bytes);
-        return id;
-    }
-
     private List<PlayEndType> endTypes(UUID difficultyId, boolean everyPlay) {
         Page<PlayView> plays = playRepository.findByUser(1L, difficultyId, everyPlay, WINDOW, PageRequest.of(0, 1));
         return IntStream.range(0, plays.getTotalPages())

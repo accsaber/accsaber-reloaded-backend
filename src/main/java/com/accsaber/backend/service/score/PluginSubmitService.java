@@ -35,6 +35,7 @@ public class PluginSubmitService {
     private final ModifierCacheService modifierCacheService;
     private final SubmitNonceService nonceService;
     private final SubmitRateLimitService rateLimitService;
+    private final ShortPlayRateLimitService shortPlayRateLimitService;
 
     public record Submission(Optional<ScoreResponse> score, Optional<Instant> replayFor) {
     }
@@ -48,11 +49,14 @@ public class PluginSubmitService {
         if (scored && !rateLimitService.tryAcquire(principal.getUserId())) {
             throw new TooManyRequestsException("Submitting too fast; wait 60s between scores");
         }
+        if (!scored && !shortPlayRateLimitService.tryAcquire(principal.getUserId())) {
+            throw new TooManyRequestsException("Too many short plays; try again in 10 minutes");
+        }
         SubmitScoreRequest request = toSubmitRequest(body, principal.getUserId());
         Optional<Play> play = PlayCuts.pack(body, layout).map(packed -> toPlay(request, body, packed));
         play.ifPresent(playRepository::record);
-        return scored ? new Submission(scoreService.submitPlayer(request), play.map(Play::getEndedAt))
-                : new Submission(Optional.empty(), Optional.empty());
+        return new Submission(scored ? scoreService.submitPlayer(request) : Optional.empty(),
+                play.map(Play::getEndedAt));
     }
 
     private void requireNewGameSubmission(PluginSubmitRequest body, PlayerUserDetails principal) {
