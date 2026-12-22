@@ -22,6 +22,7 @@ import com.accsaber.backend.model.entity.score.Play;
 import com.accsaber.backend.model.entity.user.UserSettingKey;
 import com.accsaber.backend.repository.score.PlayRepository;
 import com.accsaber.backend.repository.score.PlayRepository.PlayView;
+import com.accsaber.backend.service.infra.ModifierService;
 import com.accsaber.backend.service.map.NoteLayoutService;
 import com.accsaber.backend.service.player.DuplicateUserService;
 import com.accsaber.backend.service.player.UserRelationService;
@@ -44,7 +45,7 @@ class PlayQueryServiceTest {
     private final DuplicateUserService duplicateUserService = mock(DuplicateUserService.class);
     private final UserRelationService userRelationService = mock(UserRelationService.class);
     private final PlayQueryService service = new PlayQueryService(playRepository, noteLayoutService,
-            duplicateUserService, userRelationService);
+            duplicateUserService, userRelationService, mock(ModifierService.class));
 
     @BeforeEach
     void setUp() {

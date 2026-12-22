@@ -2,8 +2,8 @@ package com.accsaber.backend.model.dto.response.score;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
 
+import com.accsaber.backend.model.dto.response.ModifierResponse;
 import com.accsaber.backend.model.dto.response.common.MapDifficultyRef;
 import com.accsaber.backend.model.entity.score.PlayEndType;
 
@@ -28,6 +28,6 @@ public record PlayResponse(
         Double rightCut,
         Double leftOffset,
         Double rightOffset,
-        List<UUID> modifierIds,
+        List<ModifierResponse> modifiers,
         boolean hasReplay) {
 }

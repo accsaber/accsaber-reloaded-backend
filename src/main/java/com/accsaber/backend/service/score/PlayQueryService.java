@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.accsaber.backend.exception.ResourceNotFoundException;
+import com.accsaber.backend.model.dto.response.ModifierResponse;
 import com.accsaber.backend.model.dto.response.map.MapPlaysResponse;
 import com.accsaber.backend.model.dto.response.map.MapPlaysResponse.Stop;
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse;
@@ -25,6 +26,7 @@ import com.accsaber.backend.model.entity.user.UserSettingKey;
 import com.accsaber.backend.repository.score.PlayRepository;
 import com.accsaber.backend.repository.score.PlayRepository.PlayCount;
 import com.accsaber.backend.repository.score.PlayRepository.PlayView;
+import com.accsaber.backend.service.infra.ModifierService;
 import com.accsaber.backend.service.map.NoteLayoutService;
 import com.accsaber.backend.service.player.DuplicateUserService;
 import com.accsaber.backend.service.player.UserRelationService;
@@ -41,6 +43,7 @@ public class PlayQueryService {
     private final NoteLayoutService noteLayoutService;
     private final DuplicateUserService duplicateUserService;
     private final UserRelationService userRelationService;
+    private final ModifierService modifierService;
 
     public Page<PlayResponse> findByUser(Long userId, UUID mapDifficultyId, Long viewerUserId, Pageable pageable) {
         Long playerId = duplicateUserService.resolvePrimaryUserId(userId);
@@ -51,13 +54,16 @@ public class PlayQueryService {
                 .map(play -> play.getPlay().getMapDifficultyId())
                 .distinct()
                 .toList());
-        return plays.map(play -> PlayMapper.toResponse(play, charts.get(play.getPlay().getMapDifficultyId())));
+        List<ModifierResponse> modifiers = modifierService.findAllActive();
+        return plays.map(
+                play -> PlayMapper.toResponse(play, charts.get(play.getPlay().getMapDifficultyId()), modifiers));
     }
 
     public PlayDetailResponse findDetail(Long userId, Instant endedAt, Long viewerUserId) {
         PlayView play = requireVisible(userId, endedAt, viewerUserId);
         UUID mapDifficultyId = play.getPlay().getMapDifficultyId();
-        return PlayMapper.toDetail(play, noteLayoutService.findCharts(List.of(mapDifficultyId)).get(mapDifficultyId));
+        return PlayMapper.toDetail(play, noteLayoutService.findCharts(List.of(mapDifficultyId)).get(mapDifficultyId),
+                modifierService.findAllActive());
     }
 
     public Optional<UUID> findReplayId(Long userId, Instant endedAt, Long viewerUserId) {

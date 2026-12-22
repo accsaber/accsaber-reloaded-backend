@@ -16,6 +16,7 @@ import com.accsaber.backend.model.dto.request.score.PluginNote.ScoreType;
 import com.accsaber.backend.model.dto.request.score.PluginPause;
 import com.accsaber.backend.model.dto.request.score.PluginSubmitRequest;
 import com.accsaber.backend.model.dto.request.score.PluginWallHit;
+import com.accsaber.backend.model.dto.response.ModifierResponse;
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse;
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse.Cell;
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse.Pause;
@@ -41,12 +42,16 @@ class PlayMapperTest {
             new ChartNote(8, 3, 2, 1, 8),
             new ChartNote(20, 0, 0, 0, 0)), Tempo.of(120, Stream.empty()));
 
+    private static final ModifierResponse FASTER_SONG = ModifierResponse.builder().id(UUID.randomUUID()).code("FS").build();
+    private static final List<ModifierResponse> MODIFIERS = List.of(
+            ModifierResponse.builder().id(UUID.randomUUID()).code("NF").build(), FASTER_SONG);
+
     record View(Play getPlay, MapDifficulty getMapDifficulty, boolean getScored) implements PlayView {
     }
 
     @Test
     void quitIsRatedOnTheNotesItReached() {
-        PlayResponse play = PlayMapper.toResponse(quit(MAX_SCORE), CHART);
+        PlayResponse play = PlayMapper.toResponse(quit(MAX_SCORE), CHART, MODIFIERS);
 
         assertThat(play.notesPlayed()).isEqualTo(4);
         assertThat(play.mapNotes()).isEqualTo(5);
@@ -58,11 +63,12 @@ class PlayMapperTest {
         assertThat(play.leftOffset()).isEqualTo(25);
         assertThat(play.rightOffset()).isEqualTo(12);
         assertThat(play.accuracy()).isEqualTo(0.68199);
+        assertThat(play.modifiers()).containsExactly(FASTER_SONG);
     }
 
     @Test
     void detailSplitsTheSamePlayByPlaceAndTime() {
-        PlayDetailResponse detail = PlayMapper.toDetail(quit(MAX_SCORE), CHART);
+        PlayDetailResponse detail = PlayMapper.toDetail(quit(MAX_SCORE), CHART, MODIFIERS);
 
         assertThat(detail.cells()).containsExactly(
                 new Cell(0, 1, 0, 1, 2, 0, 0, 136, 28, 60, new Swing(-10, 8, -6, 2000)),
@@ -85,13 +91,13 @@ class PlayMapperTest {
         body.setNoteInfo(List.of(hit(Hand.left, 70, 15, 2, 1, new Swing(4, 180, 6, 1000)),
                 hit(Hand.left, 70, 15, 3, 1, new Swing(-6, -178, 2, 1000))));
 
-        assertThat(PlayMapper.toDetail(played(body, dots, MAX_SCORE), dots).cells()).extracting(Cell::swing)
+        assertThat(PlayMapper.toDetail(played(body, dots, MAX_SCORE), dots, MODIFIERS).cells()).extracting(Cell::swing)
                 .containsExactly(new Swing(-2, null, 8, 2000));
     }
 
     @Test
     void mapWithChainsKeepsItsCutsAndHasNoAccuracy() {
-        PlayDetailResponse detail = PlayMapper.toDetail(quit(MAX_SCORE + 20), CHART);
+        PlayDetailResponse detail = PlayMapper.toDetail(quit(MAX_SCORE + 20), CHART, MODIFIERS);
 
         assertThat(detail.play().accuracy()).isNull();
         assertThat(detail.play().leftCut()).isEqualTo(112);
@@ -100,8 +106,8 @@ class PlayMapperTest {
 
     @Test
     void mapWithoutATempoHasNoTimeline() {
-        assertThat(PlayMapper.toDetail(quit(MAX_SCORE), new Chart(CHART.notes(), new Tempo(List.of()))).timeline())
-                .isNull();
+        assertThat(PlayMapper.toDetail(quit(MAX_SCORE), new Chart(CHART.notes(), new Tempo(List.of())), MODIFIERS)
+                .timeline()).isNull();
     }
 
     private static PlayView quit(int maxScore) {
@@ -118,7 +124,7 @@ class PlayMapperTest {
     private static PlayView played(PluginSubmitRequest body, Chart chart, int maxScore) {
         PlayCuts.Packed packed = PlayCuts.pack(body, chart.notes()).orElseThrow();
         return new View(Play.builder().userId(1L).endedAt(Instant.EPOCH).endType(PlayEndType.quit).finishedTime(4.123f)
-                .modifierIds(new UUID[0]).cuts(packed.cuts()).swings(packed.swings())
+                .modifierIds(new UUID[] { FASTER_SONG.getId() }).cuts(packed.cuts()).swings(packed.swings())
                 .bombHits(packed.bombHits()).wallHits(packed.wallHits())
                 .pauseInfo(packed.pauseInfo()).build(),
                 MapDifficulty.builder().map(new Map()).maxScore(maxScore).build(), false);

@@ -15,6 +15,7 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.accsaber.backend.config.ComplexityRaterProperties;
 import com.accsaber.backend.model.dto.request.map.ComplexityRaterSpec;
+import com.accsaber.backend.model.dto.response.ModifierResponse;
 import com.accsaber.backend.model.dto.response.admin.ComplexityComparisonResponse;
 import com.accsaber.backend.config.PlainDoubleJackson2Module;
 import com.accsaber.backend.config.PlainDoubleJacksonConfig;
@@ -118,7 +119,8 @@ class ResponseJsonShapeTest {
     void playNestsItsMapAndLeavesOutWhatIsNotKnown() {
         JsonNode detail = json(new PlayDetailResponse(
                 PlayResponse.builder().endedAt(T1).map(MAP).endType(PlayEndType.quit).leftCut(112.0)
-                        .modifierIds(List.of(A)).hasReplay(true).build(),
+                        .modifiers(List.of(ModifierResponse.builder().id(A).code("FS").build())).hasReplay(true)
+                        .build(),
                 List.of(new PlayDetailResponse.Cell(0, 1, 2, 8, 3, 1, 0, 200, 40, 90,
                         new PlayDetailResponse.Swing(-40, 6, 12, 3000))), new int[16], new int[16],
                 new PlayDetailResponse.Timeline(List.of(new PlayDetailResponse.Point(4, 0.98, 1.0, null)),
@@ -130,6 +132,7 @@ class ResponseJsonShapeTest {
         assertThat(detail.get("play").get("leftCut").toString()).isEqualTo("112");
         assertThat(detail.get("play").has("accuracy")).isFalse();
         assertThat(detail.get("play").has("wallHits")).isFalse();
+        assertThat(detail.get("play").get("modifiers").get(0).get("code").asString()).isEqualTo("FS");
         assertThat(detail.get("play").get("hasReplay").asBoolean()).isTrue();
         assertThat(detail.get("cells").get(0).propertyNames()).containsExactlyInAnyOrder("hand", "x", "y",
                 "direction", "hits", "misses", "badCuts", "pre", "center", "post", "swing");

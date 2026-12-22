@@ -6,12 +6,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import com.accsaber.backend.model.dto.request.score.PluginNote.ScoreType;
+import com.accsaber.backend.model.dto.response.ModifierResponse;
 import com.accsaber.backend.model.dto.response.common.MapDifficultyRef;
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse;
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse.Cell;
@@ -92,14 +94,14 @@ final class PlayMapper {
     private PlayMapper() {
     }
 
-    static PlayResponse toResponse(PlayView view, Chart chart) {
-        return toResponse(view, chart, unpack(view, chart));
+    static PlayResponse toResponse(PlayView view, Chart chart, List<ModifierResponse> modifiers) {
+        return toResponse(view, chart, modifiers, unpack(view, chart));
     }
 
-    static PlayDetailResponse toDetail(PlayView view, Chart chart) {
+    static PlayDetailResponse toDetail(PlayView view, Chart chart, List<ModifierResponse> modifiers) {
         Unpacked play = unpack(view, chart);
-        return new PlayDetailResponse(toResponse(view, chart, play), cells(play.cuts(), chart), play.left().centers,
-                play.right().centers, chart.tempo().isKnown() ? timeline(play, chart) : null);
+        return new PlayDetailResponse(toResponse(view, chart, modifiers, play), cells(play.cuts(), chart),
+                play.left().centers, play.right().centers, chart.tempo().isKnown() ? timeline(play, chart) : null);
     }
 
     private static Unpacked unpack(PlayView view, Chart chart) {
@@ -127,8 +129,10 @@ final class PlayMapper {
                 .toList();
     }
 
-    private static PlayResponse toResponse(PlayView view, Chart chart, Unpacked unpacked) {
+    private static PlayResponse toResponse(PlayView view, Chart chart, List<ModifierResponse> modifiers,
+            Unpacked unpacked) {
         Play play = view.getPlay();
+        List<UUID> modifierIds = List.of(play.getModifierIds());
         HandTotals left = unpacked.left();
         HandTotals right = unpacked.right();
         return PlayResponse.builder()
@@ -149,7 +153,7 @@ final class PlayMapper {
                 .rightCut(right.cut())
                 .leftOffset(left.offset())
                 .rightOffset(right.offset())
-                .modifierIds(List.of(play.getModifierIds()))
+                .modifiers(modifiers.stream().filter(modifier -> modifierIds.contains(modifier.getId())).toList())
                 .hasReplay(play.getReplayId() != null)
                 .build();
     }
