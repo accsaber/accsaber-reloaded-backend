@@ -15,6 +15,10 @@ final class ReplayFormat {
     private static final int CHANNELS = 22;
     private static final byte OVERFLOWED = (byte) 255;
     private static final int OVERFLOW_BYTES = 3;
+    private static final byte NO_HSV_CONFIG = 0;
+    private static final byte PC_HSV_CONFIG = 1;
+    private static final byte QUEST_HSV_CONFIG = 2;
+    private static final int MAX_HSV_CONFIG_BYTES = 256 * 1024;
 
     private ReplayFormat() {
     }
@@ -24,14 +28,14 @@ final class ReplayFormat {
             return false;
         }
         try {
-            return isMotion(Deflate.decompress(Arrays.copyOfRange(replay, HEADER.length, replay.length),
+            return isComplete(Deflate.decompress(Arrays.copyOfRange(replay, HEADER.length, replay.length),
                     MAX_UNPACKED_BYTES));
         } catch (UncheckedIOException e) {
             return false;
         }
     }
 
-    private static boolean isMotion(byte[] unpacked) {
+    private static boolean isComplete(byte[] unpacked) {
         if (unpacked.length < CHANNELS_START + CHANNELS) {
             return false;
         }
@@ -46,6 +50,15 @@ final class ReplayFormat {
         for (int i = CHANNELS_START; i < channelsEnd; i++) {
             overflowed += unpacked[i] == OVERFLOWED ? 1 : 0;
         }
-        return unpacked.length == channelsEnd + OVERFLOW_BYTES * overflowed;
+        int motionEnd = channelsEnd + OVERFLOW_BYTES * overflowed;
+        return unpacked.length > motionEnd && isHsvConfig(unpacked[motionEnd], unpacked.length - motionEnd - 1);
+    }
+
+    private static boolean isHsvConfig(byte platform, int bytes) {
+        return switch (platform) {
+            case NO_HSV_CONFIG -> bytes == 0;
+            case PC_HSV_CONFIG, QUEST_HSV_CONFIG -> bytes > 0 && bytes <= MAX_HSV_CONFIG_BYTES;
+            default -> false;
+        };
     }
 }

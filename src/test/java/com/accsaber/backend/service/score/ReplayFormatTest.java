@@ -34,6 +34,16 @@ class ReplayFormatTest {
     }
 
     @Test
+    void hsvConfigComesAfterTheMotion() {
+        assertThat(ReplayFormat.isValid(withHsvConfig(1, 256 * 1024))).isTrue();
+        assertThat(ReplayFormat.isValid(withHsvConfig(2, 1))).isTrue();
+        assertThat(ReplayFormat.isValid(withHsvConfig(1, 256 * 1024 + 1))).isFalse();
+        assertThat(ReplayFormat.isValid(withHsvConfig(1, 0))).isFalse();
+        assertThat(ReplayFormat.isValid(withHsvConfig(0, 1))).isFalse();
+        assertThat(ReplayFormat.isValid(withHsvConfig(3, 1))).isFalse();
+    }
+
+    @Test
     void otherFilesAreRefused() {
         byte[] replay = replay(60, 0, CHANNEL_BYTES);
         byte[] newerVersion = replay.clone();
@@ -56,12 +66,18 @@ class ReplayFormatTest {
         assertThat(ReplayFormat.isValid(bomb)).isFalse();
     }
 
+    private static byte[] withHsvConfig(int platform, int bytes) {
+        byte[] motion = motion(60, 0, CHANNEL_BYTES + bytes);
+        motion[5 + CHANNEL_BYTES] = (byte) platform;
+        return packed(motion);
+    }
+
     static byte[] replay(int frames, int leftHanded, int channelBytes) {
         return packed(motion(frames, leftHanded, channelBytes));
     }
 
     private static byte[] motion(int frames, int leftHanded, int channelBytes) {
-        return ByteBuffer.allocate(5 + channelBytes).order(ByteOrder.LITTLE_ENDIAN)
+        return ByteBuffer.allocate(5 + channelBytes + 1).order(ByteOrder.LITTLE_ENDIAN)
                 .putInt(frames).put((byte) leftHanded).array();
     }
 
