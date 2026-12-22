@@ -40,7 +40,7 @@ public class ClanMissionController {
             @RequestParam(defaultValue = "true") boolean current,
             @PageableDefault(size = 20) Pageable pageable) {
         return ResponseEntity.ok(missionService.list(clanId, current,
-                principal != null ? principal.getUserId() : null, pageable));
+                PlayerUserDetails.idOrNull(principal), pageable));
     }
 
     @Operation(summary = "Mission contributors",

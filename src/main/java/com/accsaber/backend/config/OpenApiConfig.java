@@ -81,7 +81,6 @@ public class OpenApiConfig {
                 return List.of(
                                 tag("Auth", "Player sign in through Steam, Discord, BeatLeader or the plugin."),
                                 tag("Players", "Profiles, statistics, skills, relations, notifications and settings."),
-                                tag("Scores", "Practice scores."),
                                 tag("Maps", "Ranked maps, difficulties, their leaderboards and release batches."),
                                 tag("Leaderboards", "Category and XP rankings. Cached for up to 10 minutes."),
                                 tag("Campaigns", "Player built map progressions. Curated ones award XP and items."),

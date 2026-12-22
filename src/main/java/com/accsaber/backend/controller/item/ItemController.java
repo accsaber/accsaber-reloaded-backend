@@ -129,7 +129,7 @@ public class ItemController {
             @AuthenticationPrincipal PlayerUserDetails principal,
             @PageableDefault(size = 20) Pageable pageable) {
         itemService.findById(id);
-        Long viewerId = principal != null ? principal.getUserId() : null;
+        Long viewerId = PlayerUserDetails.idOrNull(principal);
         return ResponseEntity.ok(itemStatisticsService.getItemHolders(id, modifier, search, sort, viewerId, pageable));
     }
 

@@ -71,7 +71,7 @@ public class OauthController {
             @CookieValue(name = BINDING_COOKIE, required = false) String binding,
             @AuthenticationPrincipal PlayerUserDetails principal) {
 
-        Long linkUserId = principal != null ? principal.getUserId() : null;
+        Long linkUserId = PlayerUserDetails.idOrNull(principal);
         String browserBinding = binding != null ? binding : stateService.newBrowserBinding();
 
         String state = stateService.createState(

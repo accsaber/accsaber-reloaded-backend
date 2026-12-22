@@ -222,6 +222,12 @@ accsaber:
     signing-key: ${ITEM_FILES_SIGNING_KEY:}
   maps:
     zip-cache-path: ${MAP_ZIP_CACHE_PATH:./data/map-zips}
+  replays:
+    endpoint: ${REPLAY_S3_ENDPOINT:https://nbg1.your-objectstorage.com}
+    bucket: ${REPLAY_S3_BUCKET:}
+    access-key: ${REPLAY_S3_ACCESS_KEY:}
+    secret-key: ${REPLAY_S3_SECRET_KEY:}
+    max-bytes-per-player: 1073741824
   kofi:
     verification-token: ${KOFI_VERIFICATION_TOKEN:}
   songsuggest:

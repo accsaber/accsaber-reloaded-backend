@@ -11,6 +11,7 @@ public enum UserSettingKey {
 
     PRIVACY_FOLLOWING_VISIBILITY("privacy.followingVisibility", Visibility.class, Visibility.PUBLIC, true),
     PRIVACY_RIVALS_VISIBILITY("privacy.rivalsVisibility", Visibility.class, Visibility.PUBLIC, true),
+    PRIVACY_PLAYS_VISIBILITY("privacy.playsVisibility", Visibility.class, Visibility.PRIVATE, true),
     PRIVACY_SHOW_ONLINE_STATUS("privacy.showOnlineStatus", Boolean.class, true, false),
 
     APPEARANCE_THEME("appearance.theme", String.class, "system", false),

@@ -4,7 +4,6 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -13,7 +12,9 @@ import java.util.stream.StreamSupport;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
+import com.accsaber.backend.util.Chart;
 import com.accsaber.backend.util.ChartNote;
+import com.accsaber.backend.util.Tempo;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -21,17 +22,23 @@ import tools.jackson.databind.ObjectMapper;
 final class ChartReader {
 
     private static final ObjectMapper JSON = new ObjectMapper();
+    private static final int BPM_EVENT = 100;
 
     private ChartReader() {
     }
 
-    static Optional<List<ChartNote>> read(byte[] zip, String characteristic, String difficulty) throws IOException {
+    static Optional<Chart> read(byte[] zip, String characteristic, String difficulty) throws IOException {
         Map<String, byte[]> files = dataFiles(zip);
-        return Optional.ofNullable(files.get("info.dat"))
-                .flatMap(info -> chartFile(JSON.readTree(info), characteristic, difficulty))
-                .map(name -> files.get(name.toLowerCase(Locale.ROOT)))
-                .map(chart -> notes(JSON.readTree(chart)).sorted(ChartNote.ORDER).toList())
-                .filter(notes -> !notes.isEmpty());
+        Optional<JsonNode> info = json(files, "info.dat");
+        return info.flatMap(song -> chartFile(song, characteristic, difficulty))
+                .flatMap(name -> json(files, name))
+                .map(chart -> new Chart(notes(chart).sorted(ChartNote.ORDER).toList(),
+                        tempo(info.get(), chart, files)))
+                .filter(chart -> !chart.notes().isEmpty());
+    }
+
+    private static Optional<JsonNode> json(Map<String, byte[]> files, String name) {
+        return Optional.ofNullable(files.get(name.toLowerCase(Locale.ROOT))).map(JSON::readTree);
     }
 
     private static Map<String, byte[]> dataFiles(byte[] bytes) throws IOException {
@@ -78,6 +85,37 @@ final class ChartReader {
                 .map(note -> new ChartNote((float) note.path("_time").asDouble(0), note.path("_lineIndex").asInt(0),
                         note.path("_lineLayer").asInt(0), note.path("_type").asInt(0),
                         note.path("_cutDirection").asInt(0)));
+    }
+
+    private static Tempo tempo(JsonNode info, JsonNode chart, Map<String, byte[]> files) {
+        JsonNode audio = info.path("audio");
+        float songBpm = (float) info.path("_beatsPerMinute").asDouble(audio.path("bpm").asDouble(0));
+        return Tempo.of(songBpm, json(files, audio.path("audioDataFilename").asString(""))
+                .map(ChartReader::audioTempo)
+                .orElseGet(() -> chartTempo(chart)));
+    }
+
+    private static Stream<Tempo.Change> audioTempo(JsonNode audio) {
+        double frequency = audio.path("songFrequency").asDouble(0);
+        return elements(audio.path("bpmData")).map(region -> {
+            double startBeat = region.path("sb").asDouble(0);
+            double seconds = (region.path("ei").asDouble(0) - region.path("si").asDouble(0)) / frequency;
+            return new Tempo.Change((float) startBeat,
+                    (float) ((region.path("eb").asDouble(0) - startBeat) * 60 / seconds));
+        });
+    }
+
+    private static Stream<Tempo.Change> chartTempo(JsonNode chart) {
+        return Stream.concat(
+                elements(chart.path("bpmEvents"))
+                        .map(event -> tempoChange(event.path("b"), event.path("m"))),
+                elements(chart.path("_events"))
+                        .filter(event -> event.path("_type").asInt(0) == BPM_EVENT)
+                        .map(event -> tempoChange(event.path("_time"), event.path("_floatValue"))));
+    }
+
+    private static Tempo.Change tempoChange(JsonNode beat, JsonNode bpm) {
+        return new Tempo.Change((float) beat.asDouble(0), (float) bpm.asDouble(0));
     }
 
     private static ChartNote colorNote(JsonNode note, JsonNode shape) {

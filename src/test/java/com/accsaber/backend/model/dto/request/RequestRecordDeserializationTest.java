@@ -183,7 +183,8 @@ class RequestRecordDeserializationTest {
         PluginSubmitRequest body = mapper.readValue("""
                 {"endType": 1, "finishedTime": 44.5, "totalNotes": 400, "noteInfo": [
                   {"score": 108, "maxScore": 115, "beat": 7.5, "cutInfo": {"preSwingValue": 68, "preSwingMax": 70,
-                   "accValue": 12, "accMax": 15, "postSwingValue": 28, "postSwingMax": 30},
+                   "accValue": 12, "accMax": 15, "postSwingValue": 28, "postSwingMax": 30,
+                   "offset": -47, "angle": 12, "timing": -8, "speed": 1234},
                    "scoreType": 0, "hand": 1, "posX": 2, "posY": 1, "direction": 1},
                   {"scoreType": 1, "hand": 0}, {"scoreType": 2}, {"scoreType": 3}],
                  "wallInfo": [{"beat": 12.25, "posX": 0, "posY": 2, "width": 2}]}
@@ -193,7 +194,7 @@ class RequestRecordDeserializationTest {
         assertThat(body.getFinishedTime()).isEqualTo(44.5f);
         assertThat(body.getWallInfo()).containsExactly(new PluginWallHit(12.25f, 0, 2, 2));
         assertThat(body.getNoteInfo()).containsExactly(
-                new PluginNote(ScoreType.normal, Hand.right, 115, new CutInfo(68, 70, 12, 28, 30), 7.5f, 2, 1),
+                new PluginNote(ScoreType.normal, Hand.right, 115, new CutInfo(68, 70, 12, 28, 30, -47, 12, -8, 1234), 7.5f, 2, 1),
                 new PluginNote(ScoreType.miss, Hand.left, null, null, null, null, null),
                 new PluginNote(ScoreType.badCut, null, null, null, null, null, null),
                 new PluginNote(ScoreType.bomb, null, null, null, null, null, null));
@@ -207,7 +208,7 @@ class RequestRecordDeserializationTest {
 
         assertThat(body.getEndType()).isNull();
         assertThat(body.getNoteInfo()).containsExactly(
-                new PluginNote(null, null, null, new CutInfo(null, null, null, null, null), null, null, null), null);
+                new PluginNote(null, null, null, new CutInfo(null, null, null, null, null, null, null, null, null), null, null, null), null);
     }
 
     @Test

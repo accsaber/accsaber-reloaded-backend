@@ -159,6 +159,27 @@ class UserRelationServiceTest {
         }
     }
 
+    @Test
+    void privateSetting_isOnlyForTheOwner() {
+        when(userSettingsService.get(SONIQUE, UserSettingKey.PRIVACY_PLAYS_VISIBILITY, Visibility.class))
+                .thenReturn(Visibility.PRIVATE);
+
+        assertThat(service.canView(SONIQUE, SONIQUE, UserSettingKey.PRIVACY_PLAYS_VISIBILITY)).isTrue();
+        assertThat(service.canView(VIEWER, SONIQUE, UserSettingKey.PRIVACY_PLAYS_VISIBILITY)).isFalse();
+        assertThat(service.canView(null, SONIQUE, UserSettingKey.PRIVACY_PLAYS_VISIBILITY)).isFalse();
+    }
+
+    @Test
+    void followersOnlySetting_needsAFollow() {
+        when(userSettingsService.get(SONIQUE, UserSettingKey.PRIVACY_PLAYS_VISIBILITY, Visibility.class))
+                .thenReturn(Visibility.FOLLOWERS_ONLY);
+        when(relationRepository.existsByUser_IdAndTargetUser_IdAndTypeAndActiveTrue(VIEWER, SONIQUE,
+                UserRelationType.follower)).thenReturn(true);
+
+        assertThat(service.canView(VIEWER, SONIQUE, UserSettingKey.PRIVACY_PLAYS_VISIBILITY)).isTrue();
+        assertThat(service.canView(OLLIE, SONIQUE, UserSettingKey.PRIVACY_PLAYS_VISIBILITY)).isFalse();
+    }
+
     @Nested
     class Counts {
 

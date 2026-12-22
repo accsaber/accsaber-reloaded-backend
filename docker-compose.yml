@@ -39,6 +39,10 @@ services:
       OAUTH_ALLOWED_RETURN_ORIGINS: ${OAUTH_ALLOWED_RETURN_ORIGINS}
       ITEM_FILES_STORAGE_PATH: /app/data/item-files
       MAP_ZIP_CACHE_PATH: /app/data/map-zips
+      REPLAY_S3_ENDPOINT: ${REPLAY_S3_ENDPOINT:-https://nbg1.your-objectstorage.com}
+      REPLAY_S3_BUCKET: ${REPLAY_S3_BUCKET:-}
+      REPLAY_S3_ACCESS_KEY: ${REPLAY_S3_ACCESS_KEY:-}
+      REPLAY_S3_SECRET_KEY: ${REPLAY_S3_SECRET_KEY:-}
       ITEM_FILES_SIGNING_KEY: ${ITEM_FILES_SIGNING_KEY}
     volumes:
       - ./data/item-files:/app/data/item-files:ro

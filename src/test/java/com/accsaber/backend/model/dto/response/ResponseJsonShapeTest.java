@@ -51,11 +51,14 @@ import com.accsaber.backend.model.dto.response.item.TradeResponse;
 import com.accsaber.backend.model.dto.response.chat.ChatMessageResponse;
 import com.accsaber.backend.model.dto.response.map.BatchResponse;
 import com.accsaber.backend.model.dto.response.map.MapHubResponse;
+import com.accsaber.backend.model.dto.response.map.MapPlaysResponse;
 import com.accsaber.backend.model.dto.response.map.PublicMapDifficultyResponse;
 import com.accsaber.backend.model.dto.response.milestone.MilestoneCompletedResponse;
 import com.accsaber.backend.model.dto.response.milestone.MilestoneCompletionResponse;
 import com.accsaber.backend.model.dto.response.milestone.MilestoneHolderResponse;
 import com.accsaber.backend.model.dto.response.player.UserRelationResponse;
+import com.accsaber.backend.model.dto.response.score.PlayDetailResponse;
+import com.accsaber.backend.model.dto.response.score.PlayResponse;
 import com.accsaber.backend.model.dto.response.staff.PublicStaffUserResponse;
 import com.accsaber.backend.model.dto.response.statistics.EventMissionLeaderboardResponse;
 import com.accsaber.backend.model.dto.response.statistics.MapAvgApResponse;
@@ -70,6 +73,7 @@ import com.accsaber.backend.model.entity.clan.war.ClanWarStatus;
 import com.accsaber.backend.model.entity.clan.war.ClanWarTeam;
 import com.accsaber.backend.model.entity.map.BatchStatus;
 import com.accsaber.backend.model.entity.map.Difficulty;
+import com.accsaber.backend.model.entity.score.PlayEndType;
 import com.accsaber.backend.model.entity.staff.StaffRole;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -108,6 +112,34 @@ class ResponseJsonShapeTest {
                 .withPropertyValues("spring.jackson.default-property-inclusion=non_null")
                 .run(ctx -> ref.set(ctx.getBean(JsonMapper.class)));
         mapper = ref.get();
+    }
+
+    @Test
+    void playNestsItsMapAndLeavesOutWhatIsNotKnown() {
+        JsonNode detail = json(new PlayDetailResponse(
+                PlayResponse.builder().endedAt(T1).map(MAP).endType(PlayEndType.quit).leftCut(112.0)
+                        .modifierIds(List.of(A)).hasReplay(true).build(),
+                List.of(new PlayDetailResponse.Cell(0, 1, 2, 8, 3, 1, 0, 200, 40, 90,
+                        new PlayDetailResponse.Swing(-40, 6, 12, 3000))), new int[16], new int[16],
+                new PlayDetailResponse.Timeline(List.of(new PlayDetailResponse.Point(4, 0.98, 1.0, null)),
+                        List.of(4.25), List.of(), List.of(), null)));
+
+        assertThat(detail.get("play").get("map").get("songName").asString()).isEqualTo("Song");
+        assertThat(detail.get("play").get("endType").asString()).isEqualTo("quit");
+        assertThat(detail.get("play").get("leftCut").toString()).isEqualTo("112");
+        assertThat(detail.get("play").has("accuracy")).isFalse();
+        assertThat(detail.get("play").has("wallHits")).isFalse();
+        assertThat(detail.get("play").get("hasReplay").asBoolean()).isTrue();
+        assertThat(detail.get("cells").get(0).propertyNames()).containsExactlyInAnyOrder("hand", "x", "y",
+                "direction", "hits", "misses", "badCuts", "pre", "center", "post", "swing");
+        assertThat(detail.get("play").has("leftOffset")).isFalse();
+        assertThat(detail.get("leftCenters").size()).isEqualTo(16);
+        assertThat(detail.get("timeline").get("points").toString())
+                .isEqualTo("[{\"second\":4,\"accuracy\":0.98,\"left\":1}]");
+
+        JsonNode map = json(new MapPlaysResponse(5, 2, 1, 3, List.of(new MapPlaysResponse.Stop(44, null, 3))));
+        assertThat(map.toString()).isEqualTo("{\"plays\":5,\"completed\":2,\"lastDay\":1,\"lastWeek\":3,"
+                + "\"stops\":[{\"position\":44,\"plays\":3}]}");
     }
 
     @Test

@@ -113,7 +113,7 @@ public class ClanWarController {
             @RequestParam(required = false) Long as,
             @RequestParam(required = false) Long focus) {
         return ResponseEntity.ok(warService.get(warId,
-                new ClanWarView(principal != null ? principal.getUserId() : null, as, focus)));
+                new ClanWarView(PlayerUserDetails.idOrNull(principal), as, focus)));
     }
 
     @Operation(summary = "Submit defense picks",
@@ -272,6 +272,6 @@ public class ClanWarController {
             @RequestParam(required = false) Long as,
             @PageableDefault(size = 50) Pageable pageable) {
         return ResponseEntity.ok(rosterService.participants(warId,
-                new ClanWarView(principal != null ? principal.getUserId() : null, as, null), mapDifficultyId, pageable));
+                new ClanWarView(PlayerUserDetails.idOrNull(principal), as, null), mapDifficultyId, pageable));
     }
 }

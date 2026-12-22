@@ -78,7 +78,6 @@ public class SecurityConfig {
             "/v1/og",
             "/v1/cdn",
             "/v1/supporters",
-            "/v1/practice-scores",
             "/cdn");
 
     @Bean
@@ -184,8 +183,6 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/v1/webhooks/kofi").permitAll()
                 .requestMatchers(HttpMethod.GET, "/v1/supporters/credits").permitAll()
                 .requestMatchers(HttpMethod.GET, "/v1/supporters/tiers").permitAll()
-                .requestMatchers(HttpMethod.GET, "/v1/practice-scores").permitAll()
-                .requestMatchers(HttpMethod.POST, "/v1/practice-scores").permitAll()
                 .requestMatchers("/v1/admin/**").hasAnyRole(ADMIN_PATH_ROLES)
                 .requestMatchers("/v1/ranking/**").authenticated()
                 .anyRequest().authenticated()

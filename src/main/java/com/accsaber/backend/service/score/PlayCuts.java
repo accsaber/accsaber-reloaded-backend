@@ -1,10 +1,13 @@
 package com.accsaber.backend.service.score;
 
 import java.io.ByteArrayOutputStream;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import com.accsaber.backend.model.dto.request.score.PluginNote;
@@ -12,6 +15,7 @@ import com.accsaber.backend.model.dto.request.score.PluginNote.CutInfo;
 import com.accsaber.backend.model.dto.request.score.PluginNote.Hand;
 import com.accsaber.backend.model.dto.request.score.PluginNote.ScoreType;
 import com.accsaber.backend.model.dto.request.score.PluginSubmitRequest;
+import com.accsaber.backend.model.dto.response.score.PlayDetailResponse.Swing;
 import com.accsaber.backend.util.ChartNote;
 import com.accsaber.backend.util.Deflate;
 import com.accsaber.backend.util.NoteLayouts;
@@ -24,11 +28,17 @@ final class PlayCuts {
     private static final int COLUMNS = 4;
     private static final int MAX_PRE = 70;
     private static final int MAX_POST = 30;
-    private static final int MAX_ACC = 15;
+    static final int MAX_ACC = 15;
+    static final int MAX_POINTS = MAX_PRE + MAX_ACC + MAX_POST;
     private static final int MISS = 241;
     private static final int BAD_CUT = 242;
+    private static final int SWING_COLUMNS = 5;
+    private static final int MAX_OFFSET = 1000;
+    private static final int ANGLE_STEP = 2;
+    private static final int TIMING_STEP = 2;
+    private static final int SPEED_STEP = 50;
 
-    record Packed(byte[] cuts, byte[] bombHits, byte[] wallHits) {
+    record Packed(byte[] cuts, byte[] swings, byte[] bombHits, byte[] wallHits) {
     }
 
     private record Cut(PluginNote note, ChartNote position) {
@@ -53,8 +63,47 @@ final class PlayCuts {
                 .map(mirrored -> new Alignment(align(notes, layout, mirrored), mirrored))
                 .max(Comparator.comparingInt(alignment -> alignment.notes().size()))
                 .filter(alignment -> !alignment.notes().isEmpty())
-                .map(alignment -> new Packed(packCuts(alignment.notes()), packBombHits(body, alignment.mirrored()),
-                        packWallHits(body, alignment.mirrored())));
+                .map(alignment -> new Packed(packCuts(alignment.notes()),
+                        packSwings(alignment.notes(), alignment.mirrored()),
+                        packBombHits(body, alignment.mirrored()), packWallHits(body, alignment.mirrored())));
+    }
+
+    static List<NoteCut> unpack(byte[] cuts, byte[] swings) {
+        byte[] columns = Deflate.decompress(cuts);
+        int notes = 0;
+        int hits = 0;
+        while (notes + 2 * hits < columns.length) {
+            if (Byte.toUnsignedInt(columns[notes++]) <= MAX_ACC) {
+                hits++;
+            }
+        }
+        List<Swing> played = swings == null ? Collections.nCopies(hits, null) : unpackSwings(swings);
+        List<NoteCut> unpacked = new ArrayList<>(notes);
+        int hit = 0;
+        for (int i = 0; i < notes; i++) {
+            int center = Byte.toUnsignedInt(columns[i]);
+            if (center <= MAX_ACC) {
+                unpacked.add(new NoteCut(ScoreType.normal, MAX_PRE - columns[notes + hit], center,
+                        MAX_POST - columns[notes + hits + hit], played.get(hit)));
+                hit++;
+            } else {
+                unpacked.add(new NoteCut(center == MISS ? ScoreType.miss : ScoreType.badCut, 0, 0, 0, null));
+            }
+        }
+        return unpacked;
+    }
+
+    private static List<Swing> unpackSwings(byte[] swings) {
+        byte[] columns = Deflate.decompress(swings);
+        int hits = columns.length / SWING_COLUMNS;
+        return IntStream.range(0, hits)
+                .mapToObj(hit -> new Swing(
+                        unzigzag(Byte.toUnsignedInt(columns[hit])
+                                | Byte.toUnsignedInt(columns[hits + hit]) << Byte.SIZE),
+                        unzigzag(Byte.toUnsignedInt(columns[2 * hits + hit])) * ANGLE_STEP,
+                        unzigzag(Byte.toUnsignedInt(columns[3 * hits + hit])) * TIMING_STEP,
+                        Byte.toUnsignedInt(columns[4 * hits + hit]) * SPEED_STEP))
+                .toList();
     }
 
     private static Stream<PluginNote> noteInfo(PluginSubmitRequest body) {
@@ -129,10 +178,7 @@ final class PlayCuts {
     }
 
     private static byte[] packCuts(List<PluginNote> notes) {
-        List<CutInfo> hits = notes.stream()
-                .filter(note -> note.scoreType() == ScoreType.normal)
-                .map(PluginNote::cutInfo)
-                .toList();
+        List<CutInfo> hits = hits(notes);
         ByteArrayOutputStream columns = new ByteArrayOutputStream(notes.size() + 2 * hits.size());
         notes.forEach(note -> columns.write(switch (note.scoreType()) {
             case normal -> note.cutInfo().accValue();
@@ -142,5 +188,46 @@ final class PlayCuts {
         hits.forEach(cut -> columns.write(cut.preSwingMax() - cut.preSwingValue()));
         hits.forEach(cut -> columns.write(cut.postSwingMax() - cut.postSwingValue()));
         return Deflate.compress(columns.toByteArray());
+    }
+
+    private static byte[] packSwings(List<PluginNote> notes, boolean mirrored) {
+        List<CutInfo> hits = hits(notes);
+        if (hits.isEmpty() || !hits.stream().allMatch(PlayCuts::hasSwing)) {
+            return null;
+        }
+        int side = mirrored ? -1 : 1;
+        List<Integer> offsets = hits.stream()
+                .map(cut -> zigzag(side * Math.clamp(cut.offset(), -MAX_OFFSET, MAX_OFFSET)))
+                .toList();
+        ByteArrayOutputStream columns = new ByteArrayOutputStream(SWING_COLUMNS * hits.size());
+        offsets.forEach(columns::write);
+        offsets.forEach(offset -> columns.write(offset >> Byte.SIZE));
+        hits.forEach(cut -> columns.write(zigzag(side * steps(cut.angle(), ANGLE_STEP))));
+        hits.forEach(cut -> columns.write(zigzag(steps(cut.timing(), TIMING_STEP))));
+        hits.forEach(cut -> columns.write(Math.clamp(Math.round((float) cut.speed() / SPEED_STEP), 0, 255)));
+        return Deflate.compress(columns.toByteArray());
+    }
+
+    private static List<CutInfo> hits(List<PluginNote> notes) {
+        return notes.stream()
+                .filter(note -> note.scoreType() == ScoreType.normal)
+                .map(PluginNote::cutInfo)
+                .toList();
+    }
+
+    private static boolean hasSwing(CutInfo cut) {
+        return cut.offset() != null && cut.angle() != null && cut.timing() != null && cut.speed() != null;
+    }
+
+    private static int steps(int value, int step) {
+        return Math.clamp(Math.round((float) value / step), -Byte.MAX_VALUE, Byte.MAX_VALUE);
+    }
+
+    private static int zigzag(int value) {
+        return value << 1 ^ value >> 31;
+    }
+
+    private static int unzigzag(int value) {
+        return value >>> 1 ^ -(value & 1);
     }
 }

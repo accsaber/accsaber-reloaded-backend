@@ -1,0 +1,21 @@
+package com.accsaber.backend.model.dto.response.score;
+
+import java.util.List;
+
+public record PlayDetailResponse(PlayResponse play, List<Cell> cells, int[] leftCenters, int[] rightCenters,
+        Timeline timeline) {
+
+    public record Cell(int hand, int x, int y, int direction, int hits, int misses, int badCuts, int pre, int center,
+            int post, Swing swing) {
+    }
+
+    public record Swing(int offset, Integer angle, int timing, int speed) {
+    }
+
+    public record Timeline(List<Point> points, List<Double> misses, List<Double> badCuts, List<Double> bombHits,
+            List<Double> wallHits) {
+    }
+
+    public record Point(int second, Double accuracy, Double left, Double right) {
+    }
+}

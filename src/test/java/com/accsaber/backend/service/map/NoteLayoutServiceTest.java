@@ -28,7 +28,7 @@ class NoteLayoutServiceTest {
     void unreadableZipIsTriedOnceAndAMissingOneAgain() {
         MapDifficulty unreadable = difficulty("unreadable");
         MapDifficulty missing = difficulty("missing");
-        when(layoutRepository.findSomeWithoutLayout()).thenReturn(List.of(unreadable, missing));
+        when(layoutRepository.findSomeWithIncompleteLayout()).thenReturn(List.of(unreadable, missing));
         when(zipCache.getWithoutStoring("unreadable")).thenReturn(Optional.of(new byte[] { 1 }));
         when(zipCache.getWithoutStoring("missing")).thenReturn(Optional.empty());
 

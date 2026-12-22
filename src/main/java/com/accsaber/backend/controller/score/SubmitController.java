@@ -1,5 +1,6 @@
 package com.accsaber.backend.controller.score;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -28,8 +29,10 @@ public class SubmitController {
     public ResponseEntity<ScoreResponse> submit(
             @Valid @RequestBody PluginSubmitRequest body,
             @AuthenticationPrincipal PlayerUserDetails principal) {
-        return pluginSubmitService.submit(body, principal)
-                .map(ResponseEntity::ok)
-                .orElseGet(() -> ResponseEntity.noContent().build());
+        PluginSubmitService.Submission submission = pluginSubmitService.submit(body, principal);
+        return ResponseEntity.status(submission.score().isPresent() ? HttpStatus.OK : HttpStatus.NO_CONTENT)
+                .headers(headers -> submission.replayFor()
+                        .ifPresent(endedAt -> headers.set("X-AccSaber-Replay-For", endedAt.toString())))
+                .body(submission.score().orElse(null));
     }
 }

@@ -39,7 +39,7 @@ public class CommunityMissionController {
             @AuthenticationPrincipal PlayerUserDetails principal,
             @RequestParam(required = false) UUID eventId,
             @RequestParam(defaultValue = "true") boolean active) {
-        return ResponseEntity.ok(sharedMissionService.list(eventId, active, viewerId(principal)));
+        return ResponseEntity.ok(sharedMissionService.list(eventId, active, PlayerUserDetails.idOrNull(principal)));
     }
 
     @Operation(summary = "Get a community mission",
@@ -48,7 +48,7 @@ public class CommunityMissionController {
     public ResponseEntity<MissionResponse> get(
             @AuthenticationPrincipal PlayerUserDetails principal,
             @PathVariable UUID id) {
-        return ResponseEntity.ok(sharedMissionService.get(id, viewerId(principal)));
+        return ResponseEntity.ok(sharedMissionService.get(id, PlayerUserDetails.idOrNull(principal)));
     }
 
     @Operation(summary = "Mission contributors",
@@ -57,9 +57,5 @@ public class CommunityMissionController {
     public ResponseEntity<Page<MissionContributorResponse>> contributors(@PathVariable UUID id,
             @PageableDefault(size = 20) Pageable pageable) {
         return ResponseEntity.ok(sharedMissionService.leaderboard(id, pageable));
-    }
-
-    private Long viewerId(PlayerUserDetails principal) {
-        return principal != null ? principal.getUserId() : null;
     }
 }

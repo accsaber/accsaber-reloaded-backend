@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.accsaber.backend.model.dto.response.map.MapComplexityHistoryResponse;
 import com.accsaber.backend.model.dto.response.map.MapDifficultyStatisticsResponse;
+import com.accsaber.backend.model.dto.response.map.MapPlaysResponse;
 import com.accsaber.backend.model.dto.response.map.PublicMapDifficultyResponse;
 import com.accsaber.backend.model.dto.response.map.PublicMapResponse;
 import com.accsaber.backend.model.dto.response.map.RankedDifficultyResponse;
@@ -30,6 +31,7 @@ import com.accsaber.backend.service.infra.CategoryService;
 import com.accsaber.backend.service.map.MapDifficultyStatisticsService;
 import com.accsaber.backend.service.map.MapService;
 import com.accsaber.backend.service.player.UserRelationService;
+import com.accsaber.backend.service.score.PlayQueryService;
 import com.accsaber.backend.service.score.ScoreQueryService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -45,6 +47,7 @@ public class MapController {
 
     private final MapService mapService;
     private final ScoreQueryService scoreQueryService;
+    private final PlayQueryService playQueryService;
     private final MapDifficultyStatisticsService statisticsService;
     private final UserRelationService userRelationService;
     private final CategoryService categoryService;
@@ -186,6 +189,13 @@ public class MapController {
             @RequestParam(defaultValue = "7") int amount,
             @RequestParam(defaultValue = "d") String unit) {
         return ResponseEntity.ok(statisticsService.findHistoric(difficultyId, amount, unit));
+    }
+
+    @Operation(summary = "Attempts on a difficulty", description = "Everyone's plays from the plugin. Stops are the "
+            + "ones that didn't finish, position is 0 to 99 of the song.")
+    @GetMapping("/difficulties/{difficultyId}/plays")
+    public ResponseEntity<MapPlaysResponse> getDifficultyPlays(@PathVariable UUID difficultyId) {
+        return ResponseEntity.ok(playQueryService.findByMap(difficultyId));
     }
 
     @Operation(summary = "Map complexity history")

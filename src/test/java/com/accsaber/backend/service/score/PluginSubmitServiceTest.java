@@ -45,6 +45,7 @@ import com.accsaber.backend.repository.score.PlayRepository;
 import com.accsaber.backend.security.PlayerUserDetails;
 import com.accsaber.backend.service.infra.ModifierCacheService;
 import com.accsaber.backend.service.map.NoteLayoutService;
+import com.accsaber.backend.service.score.PluginSubmitService.Submission;
 import com.accsaber.backend.service.staff.JwtService;
 import com.accsaber.backend.util.ChartNote;
 
@@ -99,7 +100,8 @@ class PluginSubmitServiceTest {
     }
 
     private static PluginNote note(ScoreType type, int maxScore, float beat, int posX) {
-        return new PluginNote(type, Hand.left, maxScore, new CutInfo(70, 70, 15, 30, 30), beat, posX, 0);
+        return new PluginNote(type, Hand.left, maxScore,
+                new CutInfo(70, 70, 15, 30, 30, null, null, null, null), beat, posX, 0);
     }
 
     private SubmitScoreRequest submitted() {
@@ -116,7 +118,10 @@ class PluginSubmitServiceTest {
 
     @Test
     void playUnder75PercentIsRecordedAndNeverScored() {
-        assertThat(service.submit(withNotes(74, PlayEndType.restarted), principal)).isEmpty();
+        Submission submission = service.submit(withNotes(74, PlayEndType.restarted), principal);
+
+        assertThat(submission.score()).isEmpty();
+        assertThat(submission.replayFor()).isEmpty();
 
         assertThat(recorded().getEndType()).isEqualTo(PlayEndType.restarted);
         verify(scoreService, never()).submitPlayer(any());
@@ -140,7 +145,10 @@ class PluginSubmitServiceTest {
 
     @Test
     void playAt75PercentIsRecordedAndScored() {
-        assertThat(service.submit(withNotes(75, PlayEndType.quit), principal)).isPresent();
+        Submission submission = service.submit(withNotes(75, PlayEndType.quit), principal);
+
+        assertThat(submission.score()).isPresent();
+        assertThat(submission.replayFor()).contains(ENDED);
 
         assertThat(recorded().getEndType()).isEqualTo(PlayEndType.quit);
         verify(scoreService).submitPlayer(any());
@@ -160,7 +168,7 @@ class PluginSubmitServiceTest {
         service.submit(withNotes(10, PlayEndType.restarted), principal);
         service.submit(withNotes(20, PlayEndType.quit), principal);
 
-        assertThat(service.submit(withNotes(100, PlayEndType.completed), principal)).isPresent();
+        assertThat(service.submit(withNotes(100, PlayEndType.completed), principal).score()).isPresent();
     }
 
     @Test
@@ -170,7 +178,7 @@ class PluginSubmitServiceTest {
                 Stream.of(note(ScoreType.normal, 20, 3, 1), note(ScoreType.bomb, 0, 4, 2),
                         note(ScoreType.miss, 0, 5, 2))).toList());
 
-        assertThat(service.submit(request, principal)).isEmpty();
+        assertThat(service.submit(request, principal).score()).isEmpty();
         assertThat(recorded().getEndType()).isEqualTo(PlayEndType.quit);
     }
 
@@ -178,9 +186,10 @@ class PluginSubmitServiceTest {
     void brokenNotesAreDroppedAndTheScoreIsKept() {
         PluginSubmitRequest request = withNotes(98, PlayEndType.completed);
         request.setNoteInfo(Stream.concat(request.getNoteInfo().stream(), Stream.of(null, new PluginNote(
-                ScoreType.normal, Hand.left, 115, new CutInfo(null, null, null, null, null), 98f, 1, 0))).toList());
+                ScoreType.normal, Hand.left, 115,
+                new CutInfo(null, null, null, null, null, null, null, null, null), 98f, 1, 0))).toList());
 
-        assertThat(service.submit(request, principal)).isPresent();
+        assertThat(service.submit(request, principal).score()).isPresent();
         verify(playRepository, never()).record(any());
     }
 
@@ -190,7 +199,10 @@ class PluginSubmitServiceTest {
         request.setNoteInfo(IntStream.range(0, 100)
                 .mapToObj(beat -> note(ScoreType.normal, 115, beat, 3)).toList());
 
-        assertThat(service.submit(request, principal)).isPresent();
+        Submission submission = service.submit(request, principal);
+
+        assertThat(submission.score()).isPresent();
+        assertThat(submission.replayFor()).isEmpty();
         verify(playRepository, never()).record(any());
     }
 
@@ -213,7 +225,7 @@ class PluginSubmitServiceTest {
         request.setNoteInfo(List.of());
         request.setTotalNotes(NOTES_IN_MAP);
 
-        assertThat(service.submit(request, principal)).isPresent();
+        assertThat(service.submit(request, principal).score()).isPresent();
         assertThat(submitted().getUserId()).isEqualTo(player.getId());
     }
 
@@ -264,13 +276,14 @@ class PluginSubmitServiceTest {
     }
 
     @Test
-    void futureTimeSetIsClampedToNow() {
-        PluginSubmitRequest request = withoutNotes();
+    void futureTimeSetIsClampedToNowAndTheReplayIsAskedForThatTime() {
+        PluginSubmitRequest request = withNotes(100, PlayEndType.completed);
         request.setTimeSet(Instant.now().plusSeconds(86_400));
 
-        service.submit(request, principal);
+        Submission submission = service.submit(request, principal);
 
         assertThat(submitted().getTimeSet()).isBeforeOrEqualTo(Instant.now());
+        assertThat(submission.replayFor()).contains(recorded().getEndedAt());
     }
 
     @Test

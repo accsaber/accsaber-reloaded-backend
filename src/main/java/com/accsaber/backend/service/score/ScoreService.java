@@ -49,7 +49,7 @@ import lombok.RequiredArgsConstructor;
 @Transactional(readOnly = true)
 public class ScoreService {
 
-    private static final Duration PLAY_MATCH_WINDOW = Duration.ofSeconds(10);
+    static final Duration PLAY_MATCH_WINDOW = Duration.ofSeconds(10);
 
     private final ScoreRepository scoreRepository;
     private final ScoreModifierLinkRepository modifierLinkRepository;

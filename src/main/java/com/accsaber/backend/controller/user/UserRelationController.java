@@ -99,7 +99,7 @@ public class UserRelationController {
     public ResponseEntity<UserRelationCounts> getRelationCounts(
             @PathVariable Long userId,
             @AuthenticationPrincipal PlayerUserDetails principal) {
-        return ResponseEntity.ok(relationService.countsFor(userId, principal != null ? principal.getUserId() : null));
+        return ResponseEntity.ok(relationService.countsFor(userId, PlayerUserDetails.idOrNull(principal)));
     }
 
     @Operation(summary = "Someone else's relations", description = "Outgoing by default, incoming is who "
@@ -112,7 +112,7 @@ public class UserRelationController {
             @RequestParam(defaultValue = "outgoing") String direction,
             @AuthenticationPrincipal PlayerUserDetails principal,
             @PageableDefault(size = 20) Pageable pageable) {
-        Long viewerId = principal != null ? principal.getUserId() : null;
+        Long viewerId = PlayerUserDetails.idOrNull(principal);
         if ("incoming".equalsIgnoreCase(direction)) {
             return ResponseEntity.ok(relationService.findByTarget(userId, type, viewerId, pageable));
         }

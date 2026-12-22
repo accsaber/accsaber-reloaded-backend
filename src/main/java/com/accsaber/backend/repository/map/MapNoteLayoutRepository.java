@@ -17,9 +17,9 @@ public interface MapNoteLayoutRepository extends JpaRepository<MapNoteLayout, UU
             WHERE d.active = true
               AND d.status IN (com.accsaber.backend.model.entity.map.MapDifficultyStatus.RANKED,
                                com.accsaber.backend.model.entity.map.MapDifficultyStatus.CAMPAIGN)
-              AND NOT EXISTS (SELECT 1 FROM MapNoteLayout l WHERE l.mapDifficultyId = d.id)
+              AND NOT EXISTS (SELECT 1 FROM MapNoteLayout l WHERE l.mapDifficultyId = d.id AND l.tempo IS NOT NULL)
             ORDER BY random()
             LIMIT 50
             """)
-    List<MapDifficulty> findSomeWithoutLayout();
+    List<MapDifficulty> findSomeWithIncompleteLayout();
 }

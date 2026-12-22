@@ -10,7 +10,6 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 
 import com.accsaber.backend.exception.ConflictException;
-import com.accsaber.backend.exception.ForbiddenException;
 import com.accsaber.backend.exception.TooManyRequestsException;
 import com.accsaber.backend.model.dto.request.score.PluginSubmitRequest;
 import com.accsaber.backend.model.dto.request.score.SubmitScoreRequest;
@@ -20,7 +19,6 @@ import com.accsaber.backend.repository.score.PlayRepository;
 import com.accsaber.backend.security.PlayerUserDetails;
 import com.accsaber.backend.service.infra.ModifierCacheService;
 import com.accsaber.backend.service.map.NoteLayoutService;
-import com.accsaber.backend.service.staff.JwtService;
 import com.accsaber.backend.util.ChartNote;
 
 import lombok.RequiredArgsConstructor;
@@ -38,7 +36,10 @@ public class PluginSubmitService {
     private final SubmitNonceService nonceService;
     private final SubmitRateLimitService rateLimitService;
 
-    public Optional<ScoreResponse> submit(PluginSubmitRequest body, PlayerUserDetails principal) {
+    public record Submission(Optional<ScoreResponse> score, Optional<Instant> replayFor) {
+    }
+
+    public Submission submit(PluginSubmitRequest body, PlayerUserDetails principal) {
         requireNewGameSubmission(body, principal);
         int played = PlayCuts.counted(body).size();
         List<ChartNote> layout = played == 0 ? List.of()
@@ -48,17 +49,14 @@ public class PluginSubmitService {
             throw new TooManyRequestsException("Submitting too fast; wait 60s between scores");
         }
         SubmitScoreRequest request = toSubmitRequest(body, principal.getUserId());
-        PlayCuts.pack(body, layout)
-                .ifPresent(packed -> playRepository.record(toPlay(request, body, packed)));
-        return scored ? scoreService.submitPlayer(request) : Optional.empty();
+        Optional<Play> play = PlayCuts.pack(body, layout).map(packed -> toPlay(request, body, packed));
+        play.ifPresent(playRepository::record);
+        return scored ? new Submission(scoreService.submitPlayer(request), play.map(Play::getEndedAt))
+                : new Submission(Optional.empty(), Optional.empty());
     }
 
     private void requireNewGameSubmission(PluginSubmitRequest body, PlayerUserDetails principal) {
-        PlayerUserDetails.require(principal);
-        if (JwtService.SCOPE_WEB.equals(principal.getTokenScope())) {
-            throw new ForbiddenException(
-                    "Score submission requires a game session; website tokens cannot submit scores");
-        }
+        PlayerUserDetails.requireGameSession(principal);
         if (!nonceService.tryConsume(principal.getUserId(), body.getNonce())) {
             throw new ConflictException("Duplicate submission: nonce already used");
         }
@@ -78,6 +76,7 @@ public class PluginSubmitService {
                 .finishedTime(body.getFinishedTime())
                 .modifierIds(request.getModifierIds().toArray(UUID[]::new))
                 .cuts(packed.cuts())
+                .swings(packed.swings())
                 .bombHits(packed.bombHits())
                 .wallHits(packed.wallHits())
                 .build();

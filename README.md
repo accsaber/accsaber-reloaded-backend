@@ -98,6 +98,10 @@ src/main/resources/
 | `COMPOSE_PROFILES`        | No       | Set to `criteria` to include the local criteria checker sidecar |
 | `CRITERIA_CHECKER_URL`    | No       | Override for the criteria checker sidecar URL |
 | `MAP_ZIP_CACHE_PATH`      | No       | Folder where downloaded BeatSaver map zips are kept, so the complexity script and the criteria check never fetch the same map twice. Defaults to `./data/map-zips` |
+| `REPLAY_S3_ENDPOINT`      | No       | S3 endpoint replays are kept on, with the location of the bucket in it. Defaults to `https://nbg1.your-objectstorage.com` |
+| `REPLAY_S3_BUCKET`        | Replays  | Name of the replay bucket. Keep it private |
+| `REPLAY_S3_ACCESS_KEY`    | Replays  | Access key of the S3 credentials |
+| `REPLAY_S3_SECRET_KEY`    | Replays  | Secret key of the S3 credentials |
 | `COMPLEXITY_MODEL_URL`    | No       | Override for the complexity model sidecar URL, the service that turns a map file into per-note accuracies for the complexity script |
 | `DISCORD_OAUTH_CLIENT_ID` | OAuth    | Discord application client ID              |
 | `DISCORD_OAUTH_CLIENT_SECRET` | OAuth | Discord application client secret         |

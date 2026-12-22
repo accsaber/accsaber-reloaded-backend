@@ -52,11 +52,19 @@ public class Play {
     @Column(nullable = false)
     private byte[] cuts;
 
+    private byte[] swings;
+
     @Column(name = "bomb_hits", nullable = false)
     private byte[] bombHits;
 
     @Column(name = "wall_hits")
     private byte[] wallHits;
+
+    @Column(name = "replay_id")
+    private UUID replayId;
+
+    @Column(name = "replay_bytes")
+    private Integer replayBytes;
 
     @NoArgsConstructor
     @AllArgsConstructor

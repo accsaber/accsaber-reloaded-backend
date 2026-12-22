@@ -23,4 +23,6 @@ public class MapNoteLayout {
 
     @Column(nullable = false)
     private byte[] notes;
+
+    private byte[] tempo;
 }

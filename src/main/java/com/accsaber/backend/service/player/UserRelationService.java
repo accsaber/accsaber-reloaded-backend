@@ -144,17 +144,19 @@ public class UserRelationService {
         if (type == UserRelationType.blocked && !includeBlocked) {
             throw new ForbiddenException("Cannot view another user's blocked list");
         }
-        boolean isSelf = viewerUserId != null && viewerUserId.equals(userId);
-        if (!isSelf && type != null && type != UserRelationType.blocked) {
-            Visibility visibility = userSettingsService.get(userId, visibilityKey(type), Visibility.class);
-            if (!canView(visibility, () -> isFollowerOf(viewerUserId, userId))) {
-                throw new ForbiddenException("This list is not visible");
-            }
+        if (type != null && type != UserRelationType.blocked && !canView(viewerUserId, userId, visibilityKey(type))) {
+            throw new ForbiddenException("This list is not visible");
         }
         Page<UserRelation> page = type != null
                 ? relationRepository.findByUser_IdAndTypeAndActiveTrue(userId, type, pageable)
                 : relationRepository.findByUser_IdAndActiveTrue(userId, pageable);
         return page.map(this::toResponse);
+    }
+
+    public boolean canView(Long viewerUserId, Long ownerUserId, UserSettingKey visibilityKey) {
+        return ownerUserId.equals(viewerUserId)
+                || canView(userSettingsService.get(ownerUserId, visibilityKey, Visibility.class),
+                        () -> isFollowerOf(viewerUserId, ownerUserId));
     }
 
     private boolean canView(Visibility visibility, BooleanSupplier viewerFollowsOwner) {

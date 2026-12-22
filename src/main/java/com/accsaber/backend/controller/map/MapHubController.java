@@ -92,7 +92,7 @@ public class MapHubController {
             @AuthenticationPrincipal PlayerUserDetails principal,
             @PageableDefault(size = 50, sort = "createdAt", direction = Sort.Direction.DESC) Pageable comments) {
         return ResponseEntity.ok(mapHubService.detail(difficultyId,
-                principal == null ? null : principal.getUserId(), comments));
+                PlayerUserDetails.idOrNull(principal), comments));
     }
 
     @Operation(summary = "Hub page of a difficulty by BeatSaver code", description = "Picks the suggested, queued "
@@ -106,7 +106,7 @@ public class MapHubController {
             @PageableDefault(size = 50, sort = "createdAt", direction = Sort.Direction.DESC) Pageable comments) {
         return ResponseEntity.ok(mapHubService.detailByCode(
                 new MapHubLookup(beatsaverCode, difficulty, characteristic),
-                principal == null ? null : principal.getUserId(), comments));
+                PlayerUserDetails.idOrNull(principal), comments));
     }
 
     @Operation(summary = "Rank votes on a difficulty", description = "No voter names and no complexity, "

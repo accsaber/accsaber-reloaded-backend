@@ -9,9 +9,11 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
+import com.accsaber.backend.exception.ForbiddenException;
 import com.accsaber.backend.exception.UnauthorizedException;
 import com.accsaber.backend.model.entity.staff.StaffRole;
 import com.accsaber.backend.model.entity.user.User;
+import com.accsaber.backend.service.staff.JwtService;
 
 import lombok.Getter;
 
@@ -60,6 +62,17 @@ public class PlayerUserDetails implements UserDetails {
             throw new UnauthorizedException("Player authentication required");
         }
         return principal;
+    }
+
+    public static PlayerUserDetails requireGameSession(PlayerUserDetails principal) {
+        if (JwtService.SCOPE_WEB.equals(require(principal).tokenScope)) {
+            throw new ForbiddenException("This needs a game session; website tokens are refused");
+        }
+        return principal;
+    }
+
+    public static Long idOrNull(PlayerUserDetails principal) {
+        return principal == null ? null : principal.getUserId();
     }
 
     public Long getUserId() {
