@@ -20,7 +20,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class ReplayService {
 
-    static final int MAX_BYTES = 512 * 1024;
+    static final int MAX_BYTES = 4 * 1024 * 1024;
 
     private final PlayRepository playRepository;
     private final PlayQueryService playQueryService;

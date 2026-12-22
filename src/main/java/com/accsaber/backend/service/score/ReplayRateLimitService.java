@@ -10,6 +10,6 @@ import com.accsaber.backend.service.infra.UserRateLimiter;
 public class ReplayRateLimitService extends UserRateLimiter {
 
     public ReplayRateLimitService() {
-        super(50 * 1024 * 1024, Duration.ofDays(1));
+        super(200 * 1024 * 1024, Duration.ofDays(1));
     }
 }

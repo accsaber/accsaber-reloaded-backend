@@ -12,13 +12,13 @@ import com.accsaber.backend.util.Deflate;
 
 class ReplayFormatTest {
 
-    private static final int CHANNEL_BYTES = 17 * 60;
+    private static final int CHANNEL_BYTES = 22 * 60;
 
     @Test
     void motionWithItsOverflowIsAReplay() {
-        assertThat(ReplayFormat.isValid(replay(60, 1.5f, 0, CHANNEL_BYTES))).isTrue();
+        assertThat(ReplayFormat.isValid(replay(60, 0, CHANNEL_BYTES))).isTrue();
 
-        byte[] unpacked = motion(60, 1.5f, 1, CHANNEL_BYTES + 3);
+        byte[] unpacked = motion(60, 1, CHANNEL_BYTES + 3);
         unpacked[20] = (byte) 255;
         assertThat(ReplayFormat.isValid(packed(unpacked))).isTrue();
         assertThat(ReplayFormat.isValid(packed(Arrays.copyOf(unpacked, unpacked.length - 1)))).isFalse();
@@ -26,17 +26,16 @@ class ReplayFormatTest {
 
     @Test
     void motionThatDoesNotAddUpIsRefused() {
-        assertThat(ReplayFormat.isValid(replay(60, 1.5f, 0, CHANNEL_BYTES + 1))).isFalse();
-        assertThat(ReplayFormat.isValid(replay(61, 1.5f, 0, CHANNEL_BYTES))).isFalse();
-        assertThat(ReplayFormat.isValid(replay(0, 1.5f, 0, CHANNEL_BYTES))).isFalse();
-        assertThat(ReplayFormat.isValid(replay(Integer.MAX_VALUE, 1.5f, 0, CHANNEL_BYTES))).isFalse();
-        assertThat(ReplayFormat.isValid(replay(60, Float.NaN, 0, CHANNEL_BYTES))).isFalse();
-        assertThat(ReplayFormat.isValid(replay(60, 1.5f, 2, CHANNEL_BYTES))).isFalse();
+        assertThat(ReplayFormat.isValid(replay(60, 0, CHANNEL_BYTES + 1))).isFalse();
+        assertThat(ReplayFormat.isValid(replay(61, 0, CHANNEL_BYTES))).isFalse();
+        assertThat(ReplayFormat.isValid(replay(0, 0, CHANNEL_BYTES))).isFalse();
+        assertThat(ReplayFormat.isValid(replay(Integer.MAX_VALUE, 0, CHANNEL_BYTES))).isFalse();
+        assertThat(ReplayFormat.isValid(replay(60, 2, CHANNEL_BYTES))).isFalse();
     }
 
     @Test
     void otherFilesAreRefused() {
-        byte[] replay = replay(60, 1.5f, 0, CHANNEL_BYTES);
+        byte[] replay = replay(60, 0, CHANNEL_BYTES);
         byte[] newerVersion = replay.clone();
         newerVersion[3] = 2;
 
@@ -50,20 +49,20 @@ class ReplayFormatTest {
 
     @Test
     void smallFileThatUnpacksToALotIsRefused() {
-        int frames = 300_000;
-        byte[] bomb = replay(frames, 0, 0, 17 * frames);
+        int frames = 400_000;
+        byte[] bomb = replay(frames, 0, 22 * frames);
 
         assertThat(bomb.length).isLessThan(ReplayService.MAX_BYTES);
         assertThat(ReplayFormat.isValid(bomb)).isFalse();
     }
 
-    static byte[] replay(int frames, float startTime, int leftHanded, int channelBytes) {
-        return packed(motion(frames, startTime, leftHanded, channelBytes));
+    static byte[] replay(int frames, int leftHanded, int channelBytes) {
+        return packed(motion(frames, leftHanded, channelBytes));
     }
 
-    private static byte[] motion(int frames, float startTime, int leftHanded, int channelBytes) {
-        return ByteBuffer.allocate(9 + channelBytes).order(ByteOrder.LITTLE_ENDIAN)
-                .putInt(frames).putFloat(startTime).put((byte) leftHanded).array();
+    private static byte[] motion(int frames, int leftHanded, int channelBytes) {
+        return ByteBuffer.allocate(5 + channelBytes).order(ByteOrder.LITTLE_ENDIAN)
+                .putInt(frames).put((byte) leftHanded).array();
     }
 
     private static byte[] packed(byte[] motion) {

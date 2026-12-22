@@ -10,9 +10,9 @@ import com.accsaber.backend.util.Deflate;
 final class ReplayFormat {
 
     private static final byte[] HEADER = { 'A', 'C', 'R', 1 };
-    private static final int MAX_UNPACKED_BYTES = 4 * 1024 * 1024;
-    private static final int CHANNELS_START = 9;
-    private static final int CHANNELS = 17;
+    private static final int MAX_UNPACKED_BYTES = 8 * 1024 * 1024;
+    private static final int CHANNELS_START = 5;
+    private static final int CHANNELS = 22;
     private static final byte OVERFLOWED = (byte) 255;
     private static final int OVERFLOW_BYTES = 3;
 
@@ -37,10 +37,8 @@ final class ReplayFormat {
         }
         ByteBuffer start = ByteBuffer.wrap(unpacked).order(ByteOrder.LITTLE_ENDIAN);
         int frames = start.getInt();
-        float startTime = start.getFloat();
         byte leftHanded = start.get();
-        if (frames < 1 || frames > (unpacked.length - CHANNELS_START) / CHANNELS || !Float.isFinite(startTime)
-                || leftHanded != 0 && leftHanded != 1) {
+        if (frames < 1 || frames > (unpacked.length - CHANNELS_START) / CHANNELS || leftHanded != 0 && leftHanded != 1) {
             return false;
         }
         int channelsEnd = CHANNELS_START + CHANNELS * frames;

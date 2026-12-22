@@ -34,7 +34,7 @@ class ReplayServiceTest {
 
     private static final long OWNER = 1;
     private static final Instant ENDED = Instant.parse("2026-12-17T15:40:02.120Z");
-    private static final byte[] REPLAY = ReplayFormatTest.replay(60, 0, 0, 17 * 60);
+    private static final byte[] REPLAY = ReplayFormatTest.replay(60, 0, 22 * 60);
 
     private final PlayRepository playRepository = mock(PlayRepository.class);
     private final PlayQueryService playQueryService = mock(PlayQueryService.class);
@@ -91,7 +91,7 @@ class ReplayServiceTest {
 
     @Test
     void replaysPastTheDailyLimitAreNotStored() {
-        rateLimitService.tryAcquire(OWNER, 50 * 1024 * 1024);
+        rateLimitService.tryAcquire(OWNER, 200 * 1024 * 1024);
 
         assertThatThrownBy(() -> store(REPLAY)).isInstanceOf(TooManyRequestsException.class);
         verify(replayStore, never()).write(any(), any());
