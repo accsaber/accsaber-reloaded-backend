@@ -19,6 +19,7 @@ import com.accsaber.backend.model.dto.request.score.PluginWallHit;
 import com.accsaber.backend.model.dto.response.ModifierResponse;
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse;
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse.Cell;
+import com.accsaber.backend.model.dto.response.score.PlayDetailResponse.CutCount;
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse.Pause;
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse.Point;
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse.Swing;
@@ -78,7 +79,8 @@ class PlayMapperTest {
                 new Cell(0, 1, 0, 1, 2, 0, 0, 136, 28, 60, new Swing(-9.9, 8.25, 190.1, 119.91, -6, 2000)),
                 new Cell(1, 2, 0, 1, 1, 0, 0, 65, 10, 30, new Swing(12, 4.0, 100, 60, 2, 1000)),
                 new Cell(1, 3, 2, 8, 0, 1, 0, 0, 0, 0, null));
-        assertThat(detail.leftCenters()).hasSize(16).satisfies(centers -> assertThat(centers[13]).isEqualTo(1));
+        assertThat(detail.cuts()).hasSize(16).startsWith(new CutCount(115, 1, 0, 1), new CutCount(114, 0, 0, 0))
+                .contains(new CutCount(109, 1, 0, 1), new CutCount(105, 0, 1, 1));
         assertThat(detail.timeline().points()).containsExactly(
                 new Point(1, 0.95478, 0.97391, 0.91304),
                 new Point(4, 0.68199, 0.97391, 0.45652));
@@ -117,6 +119,7 @@ class PlayMapperTest {
         assertThat(detail.play().scoreNoMods()).isNull();
         assertThat(detail.play().maxCombo()).isNull();
         assertThat(detail.play().streak115()).isNull();
+        assertThat(detail.cuts()).startsWith(new CutCount(115, 1, 0, null));
         assertThat(detail.play().leftCut()).isEqualTo(112);
         assertThat(detail.timeline().points()).extracting(Point::left).containsExactly(0.97391, 0.97391);
     }

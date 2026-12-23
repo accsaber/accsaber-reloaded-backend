@@ -125,7 +125,8 @@ class ResponseJsonShapeTest {
                         .modifiers(List.of(ModifierResponse.builder().id(A).code("FS").build())).hasReplay(true)
                         .build(),
                 List.of(new PlayDetailResponse.Cell(0, 1, 2, 8, 3, 1, 0, 200, 40, 90,
-                        new PlayDetailResponse.Swing(-40.0123, 6.0, 300, 179.91, 12, 3000))), new int[16], new int[16],
+                        new PlayDetailResponse.Swing(-40.0123, 6.0, 300, 179.91, 12, 3000))),
+                List.of(new PlayDetailResponse.CutCount(115, 3, 2, 4), new PlayDetailResponse.CutCount(114, 1, 0, null)),
                 new PlayDetailResponse.Timeline(List.of(new PlayDetailResponse.Point(4, 0.98, 1.0, null)),
                         List.of(4.25), List.of(), List.of(), null,
                         List.of(new PlayDetailResponse.Pause(44.5, 3)))));
@@ -144,7 +145,8 @@ class ResponseJsonShapeTest {
         assertThat(detail.get("cells").get(0).get("swing").toString()).isEqualTo("{\"offset\":-40.0123,\"angle\":6,"
                 + "\"preSwingAngle\":300,\"postSwingAngle\":179.91,\"timing\":12,\"speed\":3000}");
         assertThat(detail.get("play").has("leftOffset")).isFalse();
-        assertThat(detail.get("leftCenters").size()).isEqualTo(16);
+        assertThat(detail.get("cuts").toString()).isEqualTo("[{\"points\":115,\"left\":3,\"right\":2,\"streak\":4},"
+                + "{\"points\":114,\"left\":1,\"right\":0}]");
         assertThat(detail.get("timeline").get("points").toString())
                 .isEqualTo("[{\"second\":4,\"accuracy\":0.98,\"left\":1}]");
         assertThat(detail.get("timeline").get("pauses").toString()).isEqualTo("[{\"time\":44.5,\"duration\":3}]");

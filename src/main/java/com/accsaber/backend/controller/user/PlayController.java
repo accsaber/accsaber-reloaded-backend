@@ -46,7 +46,8 @@ public class PlayController {
     }
 
     @Operation(summary = "One play in detail", description = "endedAt is the play's own or a score's timeSet. "
-            + "Cells add up the points by hand, position and direction.")
+            + "Cells add up the points by hand, position and direction. Cuts go from 115 to 100, with how many "
+            + "each hand got and the most in a row.")
     @GetMapping("/{endedAt}")
     public ResponseEntity<PlayDetailResponse> getPlay(
             @PathVariable Long userId,

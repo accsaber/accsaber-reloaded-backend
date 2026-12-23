@@ -45,12 +45,14 @@ class RunningAccuracyTest {
     @Test
     void streakEndsOnAWorseCutAndTheComboOnlyOnAMistake() {
         List<NoteCut> cuts = new ArrayList<>(Collections.nCopies(20, PERFECT));
-        cuts.set(3, new NoteCut(ScoreType.normal, 70, 14, 30, null));
+        cuts.set(2, new NoteCut(ScoreType.normal, 70, 14, 30, null));
+        cuts.set(3, new NoteCut(ScoreType.normal, 69, 15, 30, null));
         cuts.set(12, MISS);
 
         RunningAccuracy play = running(cuts, List.of());
         assertThat(play.maxCombo()).isEqualTo(12);
         assertThat(play.streak115()).isEqualTo(8);
+        assertThat(play.streaks()[114]).isEqualTo(2);
 
         RunningAccuracy bombed = running(cuts, List.of(new ChartNote(9.5f, 0, 0, 0, 0)));
         assertThat(bombed.maxCombo()).isEqualTo(10);

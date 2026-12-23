@@ -17,6 +17,7 @@ import com.accsaber.backend.model.dto.response.ModifierResponse;
 import com.accsaber.backend.model.dto.response.common.MapDifficultyRef;
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse;
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse.Cell;
+import com.accsaber.backend.model.dto.response.score.PlayDetailResponse.CutCount;
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse.Pause;
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse.Point;
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse.Swing;
@@ -44,7 +45,7 @@ final class PlayMapper {
 
     private static final class HandTotals {
 
-        private final int[] centers = new int[PlayCuts.MAX_ACC + 1];
+        private final int[] cuts = new int[PlayCuts.MAX_POINTS + 1];
         private int notes;
         private int hits;
         private int misses;
@@ -60,7 +61,7 @@ final class PlayMapper {
             }
             hits++;
             points += cut.points();
-            centers[cut.center()]++;
+            cuts[cut.points()]++;
             if (cut.swing() != null) {
                 swings++;
                 distance += Math.abs(cut.swing().offset());
@@ -102,7 +103,7 @@ final class PlayMapper {
     static PlayDetailResponse toDetail(PlayView view, Chart chart, List<ModifierResponse> modifiers) {
         Unpacked play = unpack(view, chart);
         return new PlayDetailResponse(toResponse(view, chart, modifiers, play), cells(play.cuts(), chart),
-                play.left().centers, play.right().centers, chart.tempo().isKnown() ? timeline(play, chart) : null);
+                cutCounts(play), chart.tempo().isKnown() ? timeline(play, chart) : null);
     }
 
     static List<PlayNoteResponse> toNotes(Play play, Chart chart) {
@@ -181,6 +182,14 @@ final class PlayMapper {
 
     private static Double accuracyAt(Unpacked play, int note) {
         return play.running() == null ? null : Rounding.round(play.running().accuracies()[note], 5);
+    }
+
+    private static List<CutCount> cutCounts(Unpacked play) {
+        return IntStream.rangeClosed(0, PlayCuts.MAX_ACC)
+                .map(lost -> PlayCuts.MAX_POINTS - lost)
+                .mapToObj(points -> new CutCount(points, play.left().cuts[points], play.right().cuts[points],
+                        play.running() == null ? null : play.running().streaks()[points]))
+                .toList();
     }
 
     private static List<Cell> cells(List<NoteCut> cuts, Chart chart) {
