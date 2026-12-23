@@ -44,7 +44,6 @@ final class ScoreSaberHsv {
 
     private static boolean fits(JsonNode profile) {
         return !profile.path("judgments").isEmpty()
-                && profile.valueStream().filter(JsonNode::isArray).allMatch(list -> list.size() <= MAX_ENTRIES)
                 && profile.findValues("text").stream().allMatch(text -> bytesOf(text).length <= MAX_TEXT_BYTES);
     }
 
@@ -75,7 +74,7 @@ final class ScoreSaberHsv {
         putSegments(packed, profile.path("beforeCutAngleJudgments"));
         putSegments(packed, profile.path("accuracyJudgments"));
         putSegments(packed, profile.path("afterCutAngleJudgments"));
-        putSorted(packed, timeSetting(profile, "Judgments", quest), segment -> {
+        putList(packed, sorted(timeSetting(profile, "Judgments", quest)), segment -> {
             packed.putFloats((float) segment.path("threshold").asDouble(0));
             putText(packed, segment);
         });
@@ -104,7 +103,10 @@ final class ScoreSaberHsv {
     }
 
     private static void putJudgments(LittleEndianWriter packed, JsonNode judgments) {
-        putSorted(packed, judgments, judgment -> {
+        List<JsonNode> sorted = sorted(judgments).toList();
+        Stream<JsonNode> highest = sorted.stream().limit(MAX_ENTRIES - 1);
+        Stream<JsonNode> lowest = sorted.stream().skip(Math.max(MAX_ENTRIES, sorted.size()) - 1);
+        putList(packed, Stream.concat(highest, lowest), judgment -> {
             putThreshold(packed, judgment);
             putColoredText(packed, judgment);
             packed.putFlag(judgment.path("fade").asBoolean(false));
@@ -112,20 +114,19 @@ final class ScoreSaberHsv {
     }
 
     private static void putSegments(LittleEndianWriter packed, JsonNode segments) {
-        putSorted(packed, segments, segment -> {
+        putList(packed, sorted(segments), segment -> {
             putThreshold(packed, segment);
             putText(packed, segment);
         });
     }
 
-    private static void putSorted(LittleEndianWriter packed, JsonNode entries, Consumer<JsonNode> put) {
-        putList(packed, entries.valueStream()
-                .sorted(Comparator.comparingDouble((JsonNode entry) -> entry.path("threshold").asDouble(0)).reversed()),
-                put);
+    private static Stream<JsonNode> sorted(JsonNode entries) {
+        return entries.valueStream()
+                .sorted(Comparator.comparingDouble((JsonNode entry) -> entry.path("threshold").asDouble(0)).reversed());
     }
 
     private static void putList(LittleEndianWriter packed, Stream<JsonNode> entries, Consumer<JsonNode> put) {
-        List<JsonNode> list = entries.toList();
+        List<JsonNode> list = entries.limit(MAX_ENTRIES).toList();
         packed.putByte(list.size());
         list.forEach(put);
     }
