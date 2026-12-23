@@ -3,16 +3,20 @@ package com.accsaber.backend.service.score;
 import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
+import com.accsaber.backend.service.score.ReplayMotion.HsvConfig;
 import com.accsaber.backend.util.Deflate;
 
 final class ReplayFormat {
 
     private static final byte[] HEADER = { 'R', 'A', 'C', 'C', 1 };
     private static final int MAX_UNPACKED_BYTES = 8 * 1024 * 1024;
+    private static final int COLORS = 9;
     private static final int CHANNELS_START = 150;
     private static final int CHANNELS = 24;
+    private static final double STEPS_PER_UNIT = 10_000;
     private static final byte OVERFLOWED = (byte) 255;
     private static final int OVERFLOW_BYTES = 3;
     private static final byte NO_HSV_CONFIG = 0;
@@ -28,11 +32,57 @@ final class ReplayFormat {
             return false;
         }
         try {
-            return isComplete(Deflate.decompress(Arrays.copyOfRange(replay, HEADER.length, replay.length),
-                    MAX_UNPACKED_BYTES));
+            return isComplete(unpack(replay));
         } catch (UncheckedIOException e) {
             return false;
         }
+    }
+
+    static ReplayMotion read(byte[] replay) {
+        ByteBuffer motion = ByteBuffer.wrap(unpack(replay)).order(ByteOrder.LITTLE_ENDIAN);
+        int frames = motion.getInt();
+        boolean leftHanded = motion.get() == 1;
+        boolean boostColors = motion.get() == 1;
+        float[][] colors = new float[COLORS][4];
+        for (float[] color : colors) {
+            for (int i = 0; i < color.length; i++) {
+                color[i] = motion.getFloat();
+            }
+        }
+        ByteBuffer overflow = motion.duplicate().position(CHANNELS_START + CHANNELS * frames);
+        float[][] channels = new float[CHANNELS][frames];
+        for (float[] channel : channels) {
+            readChannel(channel, motion, overflow);
+        }
+        return new ReplayMotion(leftHanded, colors, boostColors, channels, readHsvConfig(overflow));
+    }
+
+    private static HsvConfig readHsvConfig(ByteBuffer end) {
+        byte platform = end.get();
+        return platform == NO_HSV_CONFIG ? null
+                : new HsvConfig(platform == QUEST_HSV_CONFIG, StandardCharsets.UTF_8.decode(end).toString());
+    }
+
+    private static void readChannel(float[] channel, ByteBuffer motion, ByteBuffer overflow) {
+        int previous = 0;
+        int beforePrevious = 0;
+        for (int i = 0; i < channel.length; i++) {
+            byte small = motion.get();
+            int residual = PlayCuts.unzigzag(small == OVERFLOWED ? readOverflow(overflow) : Byte.toUnsignedInt(small));
+            int value = residual + (i < 2 ? previous : 2 * previous - beforePrevious);
+            channel[i] = (float) (value / STEPS_PER_UNIT);
+            beforePrevious = previous;
+            previous = value;
+        }
+    }
+
+    private static int readOverflow(ByteBuffer overflow) {
+        return Byte.toUnsignedInt(overflow.get()) | Byte.toUnsignedInt(overflow.get()) << 8
+                | Byte.toUnsignedInt(overflow.get()) << 16;
+    }
+
+    private static byte[] unpack(byte[] replay) {
+        return Deflate.decompress(Arrays.copyOfRange(replay, HEADER.length, replay.length), MAX_UNPACKED_BYTES);
     }
 
     private static boolean isComplete(byte[] unpacked) {

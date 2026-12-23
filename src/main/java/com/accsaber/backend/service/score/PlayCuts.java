@@ -29,8 +29,8 @@ final class PlayCuts {
     private static final int CHAIN_LINK_MAX_SCORE = 20;
     private static final int MAX_HITS = 1000;
     private static final int COLUMNS = 4;
-    private static final int MAX_PRE = 70;
-    private static final int MAX_POST = 30;
+    static final int MAX_PRE = 70;
+    static final int MAX_POST = 30;
     static final int MAX_ACC = 15;
     static final int MAX_POINTS = MAX_PRE + MAX_ACC + MAX_POST;
     private static final int MISS = 241;
@@ -275,7 +275,7 @@ final class PlayCuts {
         return value << 1 ^ value >> 31;
     }
 
-    private static int unzigzag(int value) {
+    static int unzigzag(int value) {
         return value >>> 1 ^ -(value & 1);
     }
 }

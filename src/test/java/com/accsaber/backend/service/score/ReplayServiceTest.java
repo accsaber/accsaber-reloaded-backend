@@ -27,6 +27,7 @@ import com.accsaber.backend.exception.ValidationException;
 import com.accsaber.backend.model.entity.score.Play;
 import com.accsaber.backend.model.entity.user.User;
 import com.accsaber.backend.repository.score.PlayRepository;
+import com.accsaber.backend.repository.user.UserRepository;
 import com.accsaber.backend.security.PlayerUserDetails;
 import com.accsaber.backend.service.staff.JwtService;
 
@@ -46,7 +47,8 @@ class ReplayServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new ReplayService(playRepository, playQueryService, replayStore, rateLimitService);
+        service = new ReplayService(playRepository, playQueryService, replayStore, rateLimitService,
+                mock(UserRepository.class));
         played(null);
         when(playRepository.attachReplay(eq(OWNER), eq(ENDED), any(), anyInt())).thenReturn(1);
     }

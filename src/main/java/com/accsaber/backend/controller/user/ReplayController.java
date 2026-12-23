@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.accsaber.backend.security.PlayerUserDetails;
+import com.accsaber.backend.service.score.ReplayFile;
 import com.accsaber.backend.service.score.ReplayService;
 
 import io.swagger.v3.oas.annotations.Hidden;
@@ -37,11 +38,20 @@ public class ReplayController {
             @PathVariable Long userId,
             @PathVariable Instant endedAt,
             @AuthenticationPrincipal PlayerUserDetails principal) {
-        return ResponseEntity.ok()
-                .contentType(MediaType.APPLICATION_OCTET_STREAM)
-                .header(HttpHeaders.CONTENT_DISPOSITION,
-                        "attachment; filename=\"" + userId + "-" + endedAt.getEpochSecond() + ".racc\"")
-                .body(replayService.read(userId, endedAt, PlayerUserDetails.idOrNull(principal)));
+        return download(userId + "-" + endedAt.getEpochSecond() + ".racc",
+                replayService.read(userId, endedAt, PlayerUserDetails.idOrNull(principal)));
+    }
+
+    @Operation(summary = "Replay for a viewer", description = "Use dat for ChroViewer and tarf for BL Replayer. "
+            + "bsor works on both, you just lose the colors and HSV.")
+    @GetMapping("/{userId}/plays/{endedAt}/replay.{file}")
+    public ResponseEntity<byte[]> getViewerReplay(
+            @PathVariable Long userId,
+            @PathVariable Instant endedAt,
+            @PathVariable ReplayFile file,
+            @AuthenticationPrincipal PlayerUserDetails principal) {
+        return download(userId + "-" + endedAt.getEpochSecond() + "." + file,
+                replayService.readAs(file, userId, endedAt, PlayerUserDetails.idOrNull(principal)));
     }
 
     @Hidden
@@ -52,5 +62,12 @@ public class ReplayController {
             @AuthenticationPrincipal PlayerUserDetails principal) throws IOException {
         replayService.store(principal, endedAt, body);
         return ResponseEntity.noContent().build();
+    }
+
+    private static ResponseEntity<byte[]> download(String fileName, byte[] file) {
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + fileName + "\"")
+                .body(file);
     }
 }

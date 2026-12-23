@@ -3,6 +3,7 @@ package com.accsaber.backend.service.score;
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -12,7 +13,9 @@ import com.accsaber.backend.exception.TooManyRequestsException;
 import com.accsaber.backend.exception.ValidationException;
 import com.accsaber.backend.model.entity.score.Play;
 import com.accsaber.backend.repository.score.PlayRepository;
+import com.accsaber.backend.repository.user.UserRepository;
 import com.accsaber.backend.security.PlayerUserDetails;
+import com.accsaber.backend.service.score.PlayQueryService.PlayedChart;
 
 import lombok.RequiredArgsConstructor;
 
@@ -26,6 +29,7 @@ public class ReplayService {
     private final PlayQueryService playQueryService;
     private final ReplayStore replayStore;
     private final ReplayRateLimitService rateLimitService;
+    private final UserRepository userRepository;
 
     public void store(PlayerUserDetails principal, Instant endedAt, InputStream body) throws IOException {
         Long userId = PlayerUserDetails.requireGameSession(principal).getUserId();
@@ -41,8 +45,19 @@ public class ReplayService {
     }
 
     public byte[] read(Long userId, Instant endedAt, Long viewerUserId) {
-        return playQueryService.findReplayId(userId, endedAt, viewerUserId)
-                .flatMap(replayStore::read)
+        return load(playQueryService.findReplayId(userId, endedAt, viewerUserId), endedAt);
+    }
+
+    public byte[] readAs(ReplayFile file, Long userId, Instant endedAt, Long viewerUserId) {
+        PlayedChart played = playQueryService.findPlayed(userId, endedAt, viewerUserId);
+        Play play = played.view().getPlay();
+        ReplayMotion motion = ReplayFormat.read(load(Optional.ofNullable(play.getReplayId()), endedAt));
+        String playerName = userRepository.requireActive(play.getUserId()).getName();
+        return file.write(PlayRecording.of(played, playerName, motion));
+    }
+
+    private byte[] load(Optional<UUID> replayId, Instant endedAt) {
+        return replayId.flatMap(replayStore::read)
                 .orElseThrow(() -> new ResourceNotFoundException("Replay", endedAt));
     }
 

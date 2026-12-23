@@ -40,6 +40,9 @@ import lombok.RequiredArgsConstructor;
 @Transactional(readOnly = true)
 public class PlayQueryService {
 
+    record PlayedChart(PlayView view, PlayResponse summary, Chart chart) {
+    }
+
     private final PlayRepository playRepository;
     private final NoteLayoutService noteLayoutService;
     private final DuplicateUserService duplicateUserService;
@@ -68,6 +71,12 @@ public class PlayQueryService {
     public List<PlayNoteResponse> findNotes(Long userId, Instant endedAt, Long viewerUserId) {
         PlayView play = requireVisible(userId, endedAt, viewerUserId);
         return PlayMapper.toNotes(play.getPlay(), chartOf(play));
+    }
+
+    public PlayedChart findPlayed(Long userId, Instant endedAt, Long viewerUserId) {
+        PlayView play = requireVisible(userId, endedAt, viewerUserId);
+        Chart chart = chartOf(play);
+        return new PlayedChart(play, PlayMapper.toResponse(play, chart, modifierService.findAllActive()), chart);
     }
 
     public Optional<UUID> findReplayId(Long userId, Instant endedAt, Long viewerUserId) {

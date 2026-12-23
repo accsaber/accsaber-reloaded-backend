@@ -64,6 +64,8 @@ class PlayQueryServiceTest {
                 .isInstanceOf(ResourceNotFoundException.class);
         assertThatThrownBy(() -> service.findReplayId(OWNER, ENDED, VIEWER))
                 .isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.findPlayed(OWNER, ENDED, VIEWER))
+                .isInstanceOf(ResourceNotFoundException.class);
 
         when(userRelationService.canView(VIEWER, OWNER, UserSettingKey.PRIVACY_PLAYS_VISIBILITY)).thenReturn(true);
         assertThat(service.findDetail(OWNER, ENDED, VIEWER).play().endedAt()).isEqualTo(ENDED);

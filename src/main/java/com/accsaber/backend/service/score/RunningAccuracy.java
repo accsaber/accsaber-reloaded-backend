@@ -6,29 +6,8 @@ import com.accsaber.backend.util.ChartNote;
 
 record RunningAccuracy(double[] accuracies, int score, int maxCombo, int streak115) {
 
-    private static final int[] NOTES_TO_DOUBLE = { 2, 4, 8 };
-
-    private static final class Multiplier {
-
-        private int level;
-        private int progress;
-
-        private int next() {
-            if (level < NOTES_TO_DOUBLE.length && ++progress == NOTES_TO_DOUBLE[level]) {
-                level++;
-                progress = 0;
-            }
-            return 1 << level;
-        }
-
-        private void drop() {
-            level = Math.max(0, level - 1);
-            progress = 0;
-        }
-    }
-
     static int[] maxScores(int notes) {
-        Multiplier multiplier = new Multiplier();
+        ScoreMultiplier multiplier = new ScoreMultiplier();
         int[] maxScores = new int[notes];
         int score = 0;
         for (int i = 0; i < notes; i++) {
@@ -40,7 +19,7 @@ record RunningAccuracy(double[] accuracies, int score, int maxCombo, int streak1
 
     static RunningAccuracy of(List<ChartNote> notes, List<NoteCut> cuts, List<ChartNote> comboBreaks,
             int[] maxScores) {
-        Multiplier multiplier = new Multiplier();
+        ScoreMultiplier multiplier = new ScoreMultiplier();
         double[] accuracies = new double[cuts.size()];
         int score = 0;
         int broken = 0;

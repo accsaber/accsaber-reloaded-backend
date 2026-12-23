@@ -8,6 +8,7 @@ import java.util.Arrays;
 
 import org.junit.jupiter.api.Test;
 
+import com.accsaber.backend.service.score.ReplayMotion.HsvConfig;
 import com.accsaber.backend.util.Deflate;
 
 class ReplayFormatTest {
@@ -45,6 +46,27 @@ class ReplayFormatTest {
         assertThat(ReplayFormat.isValid(withHsvConfig(1, 0))).isFalse();
         assertThat(ReplayFormat.isValid(withHsvConfig(0, 1))).isFalse();
         assertThat(ReplayFormat.isValid(withHsvConfig(3, 1))).isFalse();
+    }
+
+    @Test
+    void motionReadsBackAsTheValuesItWasMadeFrom() {
+        byte[] unpacked = motion(4, 1, 24 * 4 + 4);
+        unpacked[150] = 20;
+        unpacked[151] = 3;
+        unpacked[152] = 1;
+        unpacked[150 + 4] = (byte) 255;
+        unpacked[150 + 24 * 4] = (byte) 0xa0;
+        unpacked[150 + 24 * 4 + 1] = (byte) 0x86;
+        unpacked[150 + 24 * 4 + 2] = 1;
+        unpacked[150 + 24 * 4 + 3] = 2;
+        unpacked[150 + 24 * 4 + 4] = '7';
+
+        ReplayMotion motion = ReplayFormat.read(packed(unpacked));
+
+        assertThat(motion.leftHanded()).isTrue();
+        assertThat(motion.times()).containsExactly(0.001f, 0.0008f, 0.0005f, 0.0002f);
+        assertThat(motion.channels()[1]).containsExactly(5f, 5f, 5f, 5f);
+        assertThat(motion.hsv()).isEqualTo(new HsvConfig(true, "7"));
     }
 
     @Test
