@@ -15,6 +15,7 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.accsaber.backend.config.ComplexityRaterProperties;
 import com.accsaber.backend.model.dto.request.map.ComplexityRaterSpec;
+import com.accsaber.backend.model.dto.request.score.PluginNote.ScoreType;
 import com.accsaber.backend.model.dto.response.ModifierResponse;
 import com.accsaber.backend.model.dto.response.admin.ComplexityComparisonResponse;
 import com.accsaber.backend.config.PlainDoubleJackson2Module;
@@ -59,6 +60,7 @@ import com.accsaber.backend.model.dto.response.milestone.MilestoneCompletionResp
 import com.accsaber.backend.model.dto.response.milestone.MilestoneHolderResponse;
 import com.accsaber.backend.model.dto.response.player.UserRelationResponse;
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse;
+import com.accsaber.backend.model.dto.response.score.PlayNoteResponse;
 import com.accsaber.backend.model.dto.response.score.PlayResponse;
 import com.accsaber.backend.model.dto.response.staff.PublicStaffUserResponse;
 import com.accsaber.backend.model.dto.response.statistics.EventMissionLeaderboardResponse;
@@ -143,6 +145,9 @@ class ResponseJsonShapeTest {
         assertThat(detail.get("timeline").get("points").toString())
                 .isEqualTo("[{\"second\":4,\"accuracy\":0.98,\"left\":1}]");
         assertThat(detail.get("timeline").get("pauses").toString()).isEqualTo("[{\"time\":44.5,\"duration\":3}]");
+
+        assertThat(json(new PlayNoteResponse(8, 4.0, 1, 3, 2, 8, ScoreType.miss, null, null, null, null)).toString())
+                .isEqualTo("{\"beat\":8,\"time\":4,\"hand\":1,\"x\":3,\"y\":2,\"direction\":8,\"type\":\"miss\"}");
 
         JsonNode map = json(new MapPlaysResponse(5, 2, 1, 3, List.of(new MapPlaysResponse.Stop(44, null, 3))));
         assertThat(map.toString()).isEqualTo("{\"plays\":5,\"completed\":2,\"lastDay\":1,\"lastWeek\":3,"

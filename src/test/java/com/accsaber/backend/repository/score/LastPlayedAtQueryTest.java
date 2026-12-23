@@ -20,15 +20,15 @@ import com.accsaber.backend.model.entity.map.Difficulty;
 import com.accsaber.backend.model.entity.map.Map;
 import com.accsaber.backend.model.entity.map.MapDifficulty;
 import com.accsaber.backend.model.entity.map.MapDifficultyStatus;
+import com.accsaber.backend.model.entity.score.Play;
+import com.accsaber.backend.model.entity.score.PlayEndType;
 import com.accsaber.backend.model.entity.score.Score;
 import com.accsaber.backend.model.entity.user.User;
+import com.accsaber.backend.service.score.ScoreQueryService;
 
 import jakarta.persistence.EntityManager;
 
 class LastPlayedAtQueryTest extends PostgresQueryTest {
-
-    private static final String SORT_EXPRESSION = "(SELECT MAX(COALESCE(s2.timeSet, s2.createdAt)) "
-            + "FROM Score s2 WHERE s2.user = s.user AND s2.mapDifficulty = s.mapDifficulty)";
 
     private static final Long PLAYER_ID = 76561190000000021L;
 
@@ -78,11 +78,33 @@ class LastPlayedAtQueryTest extends PostgresQueryTest {
     @DisplayName("the aggregate reports the newest attempt per difficulty")
     void aggregateReportsTheNewestAttempt() {
         List<Object[]> rows = scoreRepository.findAttemptAggregatesByUsersAndDifficulties(
-                List.of(PLAYER_ID), List.of(retriedRecently, untouchedSince));
+                List.of(PLAYER_ID), List.of(retriedRecently, untouchedSince), false);
 
         assertThat(rows).hasSize(2);
         assertThat(lastPlayedAt(rows, retriedRecently)).isEqualTo(Instant.parse("2026-08-01T00:00:00Z"));
         assertThat(lastPlayedAt(rows, untouchedSince)).isEqualTo(Instant.parse("2025-06-01T00:00:00Z"));
+    }
+
+    @Test
+    @DisplayName("a quit counts as playing the map only when every play is asked for")
+    void quitMovesTheMapUpOnlyWithEveryPlay() {
+        Instant quit = Instant.parse("2026-09-01T00:00:00Z");
+        entityManager.persist(Play.builder().userId(PLAYER_ID).endedAt(quit).mapDifficultyId(untouchedSince)
+                .endType(PlayEndType.quit).modifierIds(new UUID[0]).cuts(new byte[0]).bombHits(new byte[0]).build());
+        entityManager.flush();
+
+        List<UUID> difficulties = List.of(retriedRecently, untouchedSince);
+        List<Object[]> everyPlay = scoreRepository.findAttemptAggregatesByUsersAndDifficulties(
+                List.of(PLAYER_ID), difficulties, true);
+        assertThat(lastPlayedAt(everyPlay, untouchedSince)).isEqualTo(quit);
+        assertThat(lastPlayedAt(everyPlay, retriedRecently)).isEqualTo(Instant.parse("2026-08-01T00:00:00Z"));
+        assertThat(lastPlayedAt(scoreRepository.findAttemptAggregatesByUsersAndDifficulties(
+                List.of(PLAYER_ID), difficulties, false), untouchedSince))
+                .isEqualTo(Instant.parse("2025-06-01T00:00:00Z"));
+        assertThat(orderedBy(JpaSort.unsafe(Sort.Direction.DESC,
+                ScoreQueryService.LAST_PLAYED_AT_WITH_PLAYS_SORT_EXPRESSION)))
+                .containsExactly(untouchedSince, retriedRecently);
+        assertThat(orderedBy(Sort.Direction.DESC)).containsExactly(retriedRecently, untouchedSince);
     }
 
     @Test
@@ -105,7 +127,7 @@ class LastPlayedAtQueryTest extends PostgresQueryTest {
     }
 
     private List<UUID> orderedBy(Sort.Direction direction) {
-        return orderedBy(JpaSort.unsafe(direction, SORT_EXPRESSION));
+        return orderedBy(JpaSort.unsafe(direction, ScoreQueryService.LAST_PLAYED_AT_SORT_EXPRESSION));
     }
 
     private List<UUID> orderedBy(Sort sort) {

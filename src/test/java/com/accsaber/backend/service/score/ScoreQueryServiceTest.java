@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -40,11 +41,13 @@ import com.accsaber.backend.model.entity.map.MapDifficulty;
 import com.accsaber.backend.model.entity.map.MapDifficultyStatus;
 import com.accsaber.backend.model.entity.score.Score;
 import com.accsaber.backend.model.entity.user.User;
+import com.accsaber.backend.model.entity.user.UserSettingKey;
 import com.accsaber.backend.repository.map.MapDifficultyRepository;
 import com.accsaber.backend.repository.score.ScoreModifierLinkRepository;
 import com.accsaber.backend.repository.score.ScoreRepository;
 import com.accsaber.backend.service.map.MapDifficultyComplexityService;
 import com.accsaber.backend.service.player.DuplicateUserService;
+import com.accsaber.backend.service.player.UserRelationService;
 
 @ExtendWith(MockitoExtension.class)
 class ScoreQueryServiceTest {
@@ -61,6 +64,8 @@ class ScoreQueryServiceTest {
     private XPCalculationService xpCalculationService;
     @Mock
     private DuplicateUserService duplicateUserService;
+    @Mock
+    private UserRelationService userRelationService;
 
     @InjectMocks
     private ScoreQueryService scoreQueryService;
@@ -128,13 +133,13 @@ class ScoreQueryServiceTest {
                     any(Pageable.class)))
                     .thenReturn(new PageImpl<>(List.of(active)));
             when(scoreRepository.findAttemptAggregatesByUsersAndDifficulties(
-                    List.of(activeUser.getId()), List.of(rankedDifficulty.getId())))
+                    List.of(activeUser.getId()), List.of(rankedDifficulty.getId()), false))
                     .thenReturn(List.<Object[]>of(new Object[] {
                             activeUser.getId(), rankedDifficulty.getId(), 5, 9,
                             LAST_ATTEMPT }));
 
             Page<ScoreResponse> result = scoreQueryService.findByUser(
-                    activeUser.getId(), null, null, PageRequest.of(0, 20));
+                    activeUser.getId(), null, null, null, PageRequest.of(0, 20));
 
             assertThat(result.getContent()).hasSize(1);
             ScoreResponse row = result.getContent().get(0);
@@ -152,12 +157,12 @@ class ScoreQueryServiceTest {
                     any(Pageable.class)))
                     .thenReturn(new PageImpl<>(List.of(active)));
             when(scoreRepository.findAttemptAggregatesByUsersAndDifficulties(
-                    List.of(activeUser.getId()), List.of(rankedDifficulty.getId())))
+                    List.of(activeUser.getId()), List.of(rankedDifficulty.getId()), false))
                     .thenReturn(List.<Object[]>of(new Object[] {
                             activeUser.getId(), rankedDifficulty.getId(), 5, null, null }));
 
             Page<ScoreResponse> result = scoreQueryService.findByUser(
-                    activeUser.getId(), null, null, PageRequest.of(0, 20));
+                    activeUser.getId(), null, null, null, PageRequest.of(0, 20));
 
             assertThat(result.getContent().get(0).getPlayCount()).isEqualTo(2);
         }
@@ -169,11 +174,11 @@ class ScoreQueryServiceTest {
                     any(Pageable.class)))
                     .thenReturn(new PageImpl<>(List.of(active)));
             when(scoreRepository.findAttemptAggregatesByUsersAndDifficulties(
-                    List.of(activeUser.getId()), List.of(rankedDifficulty.getId())))
+                    List.of(activeUser.getId()), List.of(rankedDifficulty.getId()), false))
                     .thenReturn(Collections.emptyList());
 
             Page<ScoreResponse> result = scoreQueryService.findByUser(
-                    activeUser.getId(), null, null, PageRequest.of(0, 20));
+                    activeUser.getId(), null, null, null, PageRequest.of(0, 20));
 
             assertThat(result.getContent().get(0).getMaxStreak115()).isNull();
         }
@@ -197,7 +202,7 @@ class ScoreQueryServiceTest {
                     any(Pageable.class)))
                     .thenReturn(new PageImpl<>(List.of()));
 
-            scoreQueryService.findByUser(activeUser.getId(), null, null,
+            scoreQueryService.findByUser(activeUser.getId(), null, null, null,
                     PageRequest.of(0, 20, Sort.by(direction, key)));
 
             ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
@@ -207,6 +212,32 @@ class ScoreQueryServiceTest {
             assertThat(sort).contains(fragments);
             assertThat(sort).contains("s2.user = s.user");
             assertThat(sort).contains("s2.mapDifficulty = s.mapDifficulty");
+        }
+    }
+
+    @Nested
+    class LastPlayedWithPlays {
+
+        @Test
+        void quitsOnlyCountForSomeoneWhoCanSeeThem() {
+            Long friend = 2L;
+            Pageable byLastPlayed = PageRequest.of(0, 20, Sort.by(Sort.Direction.DESC, "lastPlayedAt"));
+            Score active = Score.builder().id(UUID.randomUUID()).user(activeUser).mapDifficulty(rankedDifficulty)
+                    .score(950_000).build();
+            when(userRelationService.canView(friend, activeUser.getId(), UserSettingKey.PRIVACY_PLAYS_VISIBILITY))
+                    .thenReturn(true);
+            when(scoreRepository.findActiveByUsers(any(), isNull(), isNull(), any(Pageable.class)))
+                    .thenReturn(new PageImpl<>(List.of(active)));
+
+            scoreQueryService.findByUser(activeUser.getId(), null, null, friend, byLastPlayed);
+            scoreQueryService.findByUser(activeUser.getId(), null, null, null, byLastPlayed);
+
+            ArgumentCaptor<Pageable> sorts = ArgumentCaptor.forClass(Pageable.class);
+            verify(scoreRepository, times(2)).findActiveByUsers(any(), isNull(), isNull(), sorts.capture());
+            assertThat(sorts.getAllValues()).extracting(page -> page.getSort().toString().contains("FROM Play p"))
+                    .containsExactly(true, false);
+            verify(scoreRepository).findAttemptAggregatesByUsersAndDifficulties(any(), any(), eq(true));
+            verify(scoreRepository).findAttemptAggregatesByUsersAndDifficulties(any(), any(), eq(false));
         }
     }
 

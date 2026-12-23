@@ -20,6 +20,7 @@ import com.accsaber.backend.model.dto.response.ModifierResponse;
 import com.accsaber.backend.model.dto.response.map.MapPlaysResponse;
 import com.accsaber.backend.model.dto.response.map.MapPlaysResponse.Stop;
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse;
+import com.accsaber.backend.model.dto.response.score.PlayNoteResponse;
 import com.accsaber.backend.model.dto.response.score.PlayResponse;
 import com.accsaber.backend.model.entity.score.PlayEndType;
 import com.accsaber.backend.model.entity.user.UserSettingKey;
@@ -61,13 +62,21 @@ public class PlayQueryService {
 
     public PlayDetailResponse findDetail(Long userId, Instant endedAt, Long viewerUserId) {
         PlayView play = requireVisible(userId, endedAt, viewerUserId);
-        UUID mapDifficultyId = play.getPlay().getMapDifficultyId();
-        return PlayMapper.toDetail(play, noteLayoutService.findCharts(List.of(mapDifficultyId)).get(mapDifficultyId),
-                modifierService.findAllActive());
+        return PlayMapper.toDetail(play, chartOf(play), modifierService.findAllActive());
+    }
+
+    public List<PlayNoteResponse> findNotes(Long userId, Instant endedAt, Long viewerUserId) {
+        PlayView play = requireVisible(userId, endedAt, viewerUserId);
+        return PlayMapper.toNotes(play.getPlay(), chartOf(play));
     }
 
     public Optional<UUID> findReplayId(Long userId, Instant endedAt, Long viewerUserId) {
         return Optional.ofNullable(requireVisible(userId, endedAt, viewerUserId).getPlay().getReplayId());
+    }
+
+    private Chart chartOf(PlayView play) {
+        UUID mapDifficultyId = play.getPlay().getMapDifficultyId();
+        return noteLayoutService.findCharts(List.of(mapDifficultyId)).get(mapDifficultyId);
     }
 
     private PlayView requireVisible(Long userId, Instant endedAt, Long viewerUserId) {

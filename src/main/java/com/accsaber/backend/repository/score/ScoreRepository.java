@@ -429,7 +429,11 @@ public interface ScoreRepository extends JpaRepository<Score, UUID> {
                                MAX(CASE WHEN s.supersedesReason IS NULL OR s.supersedesReason <> 'Campaign attempt'
                                         THEN s.streak115 END),
                                MAX(s.playCount),
-                               MAX(COALESCE(s.timeSet, s.createdAt))
+                               GREATEST(MAX(COALESCE(s.timeSet, s.createdAt)),
+                                        (SELECT MAX(p.endedAt) FROM Play p
+                                         WHERE :everyPlay = true
+                                           AND p.userId = s.user.id
+                                           AND p.mapDifficultyId = s.mapDifficulty.id))
                         FROM Score s
                         WHERE s.user.id IN :userIds
                           AND s.mapDifficulty.id IN :mapDifficultyIds
@@ -437,7 +441,8 @@ public interface ScoreRepository extends JpaRepository<Score, UUID> {
                         """)
         List<Object[]> findAttemptAggregatesByUsersAndDifficulties(
                         @Param("userIds") Collection<Long> userIds,
-                        @Param("mapDifficultyIds") Collection<UUID> mapDifficultyIds);
+                        @Param("mapDifficultyIds") Collection<UUID> mapDifficultyIds,
+                        @Param("everyPlay") boolean everyPlay);
 
         @Query("SELECT COALESCE(SUM(s.xpGained), 0) FROM Score s WHERE s.user.id = :userId")
         double sumXpGainedByUserId(@Param("userId") Long userId);

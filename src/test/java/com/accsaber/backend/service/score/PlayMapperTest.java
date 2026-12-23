@@ -22,6 +22,7 @@ import com.accsaber.backend.model.dto.response.score.PlayDetailResponse.Cell;
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse.Pause;
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse.Point;
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse.Swing;
+import com.accsaber.backend.model.dto.response.score.PlayNoteResponse;
 import com.accsaber.backend.model.dto.response.score.PlayResponse;
 import com.accsaber.backend.model.entity.map.Map;
 import com.accsaber.backend.model.entity.map.MapDifficulty;
@@ -82,6 +83,16 @@ class PlayMapperTest {
         assertThat(detail.timeline().wallHits()).containsExactly(3.0);
         assertThat(detail.timeline().bombHits()).isEmpty();
         assertThat(detail.timeline().pauses()).containsExactly(new Pause(2.5, 10.0));
+    }
+
+    @Test
+    void notesKeepTheirExactSwingAndAMissHasNone() {
+        List<PlayNoteResponse> notes = PlayMapper.toNotes(quit(MAX_SCORE).getPlay(), CHART);
+
+        assertThat(notes).hasSize(4).startsWith(new PlayNoteResponse(2, 1.0, 0, 1, 0, 1, ScoreType.normal, 66, 13, 30,
+                new Swing(-30.1, 2.1, 90.1, 60, -8, 900)));
+        assertThat(notes).last().isEqualTo(
+                new PlayNoteResponse(8, 4.0, 1, 3, 2, 8, ScoreType.miss, null, null, null, null));
     }
 
     @Test

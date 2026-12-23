@@ -37,6 +37,7 @@ import com.accsaber.backend.model.entity.map.MapDifficulty;
 import com.accsaber.backend.model.entity.score.Score;
 import com.accsaber.backend.model.entity.user.User;
 import com.accsaber.backend.model.entity.user.UserRelationType;
+import com.accsaber.backend.model.entity.user.UserSettingKey;
 import com.accsaber.backend.repository.SortAliases;
 import com.accsaber.backend.repository.map.MapDifficultyRepository;
 import com.accsaber.backend.repository.score.ScoreModifierLinkRepository;
@@ -73,8 +74,12 @@ public class ScoreQueryService {
     private static final String PLAY_COUNT_SORT_EXPRESSION = "(SELECT MAX(s2.playCount) FROM Score s2 "
             + "WHERE s2.user = s.user AND s2.mapDifficulty = s.mapDifficulty)";
 
-    private static final String LAST_PLAYED_AT_SORT_EXPRESSION = "(SELECT MAX(COALESCE(s2.timeSet, s2.createdAt)) "
+    public static final String LAST_PLAYED_AT_SORT_EXPRESSION = "(SELECT MAX(COALESCE(s2.timeSet, s2.createdAt)) "
             + "FROM Score s2 WHERE s2.user = s.user AND s2.mapDifficulty = s.mapDifficulty)";
+
+    public static final String LAST_PLAYED_AT_WITH_PLAYS_SORT_EXPRESSION = "GREATEST(" + LAST_PLAYED_AT_SORT_EXPRESSION
+            + ", (SELECT MAX(p.endedAt) FROM Play p "
+            + "WHERE p.userId = s.user.id AND p.mapDifficultyId = s.mapDifficulty.id))";
 
     private static final Map<String, String> NULLS_LAST_SORT_EXPRESSIONS = Map.of(
             "accuracy", ACCURACY_SORT_EXPRESSION,
@@ -116,14 +121,17 @@ public class ScoreQueryService {
         return List.copyOf(curves.values());
     }
 
-    public Page<ScoreResponse> findByUser(Long userId, UUID categoryId, String search, Pageable pageable) {
+    public Page<ScoreResponse> findByUser(Long userId, UUID categoryId, String search, Long viewerUserId,
+            Pageable pageable) {
         Long resolvedUserId = duplicateUserService.resolvePrimaryUserId(userId);
+        boolean everyPlay = userRelationService.canView(viewerUserId, resolvedUserId,
+                UserSettingKey.PRIVACY_PLAYS_VISIBILITY);
         Page<Score> scores = queryActiveByUser(resolvedUserId, categoryId, search,
-                resolveSort(pageable, Sort.by(Sort.Direction.DESC, "ap")));
+                resolveSort(pageable, Sort.by(Sort.Direction.DESC, "ap"), everyPlay));
 
         Map<UUID, ScoreResponse> responses = mapToResponsesByScoreId(scores.getContent());
         Map<AttemptKey, AttemptAggregate> aggregates = loadAttemptAggregatesBatch(
-                scores.getContent());
+                scores.getContent(), everyPlay);
         return scores.map(s -> responses.get(s.getId())
                 .toBuilder()
                 .maxStreak115(maxStreakFor(aggregates, s))
@@ -136,7 +144,7 @@ public class ScoreQueryService {
             Pageable pageable) {
         Long resolvedUserId = duplicateUserService.resolvePrimaryUserId(userId);
         List<UUID> orderedIds = queryActiveByUser(resolvedUserId, categoryId, search,
-                resolveSort(pageable, Sort.by(Sort.Direction.DESC, "ap")))
+                resolveSort(pageable, Sort.by(Sort.Direction.DESC, "ap"), false))
                 .getContent().stream()
                 .map(s -> s.getMapDifficulty().getId())
                 .distinct()
@@ -187,7 +195,7 @@ public class ScoreQueryService {
 
     public Page<ScoreResponse> findByUserRelations(Long viewerUserId, UserRelationType type, UUID categoryId,
             String search, boolean includePrincipal, Pageable pageable) {
-        Pageable effective = resolveSort(pageable, Sort.by(Sort.Direction.DESC, "ap"));
+        Pageable effective = resolveSort(pageable, Sort.by(Sort.Direction.DESC, "ap"), false);
         List<UserRelationType> types = type != null
                 ? List.of(type)
                 : List.of(UserRelationType.follower, UserRelationType.rival);
@@ -250,7 +258,7 @@ public class ScoreQueryService {
         if (difficulty.getMaxScore() == null || difficulty.getMaxScore() <= 0) {
             throw new ValidationException("Map difficulty has no valid max score configured");
         }
-        Pageable effective = resolveSort(pageable, Sort.by(Sort.Direction.ASC, "rank"));
+        Pageable effective = resolveSort(pageable, Sort.by(Sort.Direction.ASC, "rank"), false);
         if (userIdFilter != null && userIdFilter.isEmpty()) {
             return Page.empty(effective);
         }
@@ -270,7 +278,7 @@ public class ScoreQueryService {
         Map<UUID, List<UUID>> modifierIds = loadModifierIdsBatch(
                 scores.getContent().stream().map(Score::getId).toList());
         Map<AttemptKey, AttemptAggregate> aggregates = loadAttemptAggregatesBatch(
-                scores.getContent());
+                scores.getContent(), false);
         return scores.map(s -> toResponse(s,
                 computeAccuracy(s.getScore(), difficulty.getMaxScore()),
                 modifierIds.getOrDefault(s.getId(), List.of()))
@@ -321,7 +329,7 @@ public class ScoreQueryService {
         Integer maxScore = difficulty.getMaxScore();
         Map<UUID, List<UUID>> modifierIds = loadModifierIdsBatch(
                 scores.stream().map(Score::getId).toList());
-        Map<AttemptKey, AttemptAggregate> aggregates = loadAttemptAggregatesBatch(scores);
+        Map<AttemptKey, AttemptAggregate> aggregates = loadAttemptAggregatesBatch(scores, false);
         List<ScoreResponse> aboveScores = scores.subList(0, playerIndex).stream()
                 .map(s -> toResponse(s, computeAccuracy(s.getScore(), maxScore),
                         modifierIds.getOrDefault(s.getId(), List.of()))
@@ -427,7 +435,8 @@ public class ScoreQueryService {
     private record AttemptAggregate(Integer maxStreak115, Integer playCount, Instant lastPlayedAt) {
     }
 
-    private Map<AttemptKey, AttemptAggregate> loadAttemptAggregatesBatch(Collection<Score> scores) {
+    private Map<AttemptKey, AttemptAggregate> loadAttemptAggregatesBatch(Collection<Score> scores,
+            boolean everyPlay) {
         if (scores.isEmpty()) {
             return Map.of();
         }
@@ -435,7 +444,7 @@ public class ScoreQueryService {
         List<UUID> difficultyIds = scores.stream().map(s -> s.getMapDifficulty().getId()).distinct().toList();
         Map<AttemptKey, AttemptAggregate> byKey = new HashMap<>();
         for (Object[] row : scoreRepository.findAttemptAggregatesByUsersAndDifficulties(userIds,
-                difficultyIds)) {
+                difficultyIds, everyPlay)) {
             byKey.put(new AttemptKey((Long) row[0], (UUID) row[1]),
                     new AttemptAggregate((Integer) row[2], (Integer) row[3],
                             (Instant) row[4]));
@@ -464,28 +473,29 @@ public class ScoreQueryService {
         return aggregate == null ? null : aggregate.lastPlayedAt();
     }
 
-    private Pageable resolveSort(Pageable pageable, Sort defaultSort) {
+    private Pageable resolveSort(Pageable pageable, Sort defaultSort, boolean everyPlay) {
         Sort resolved;
         if (!pageable.getSort().isSorted()) {
             resolved = defaultSort;
         } else {
             resolved = Sort.unsorted();
             for (Sort.Order order : pageable.getSort()) {
-                resolved = resolved.and(resolveOrder(order));
+                resolved = resolved.and(resolveOrder(order, everyPlay));
             }
         }
         resolved = resolved.and(Sort.by(Sort.Direction.ASC, "rank"));
         return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), resolved);
     }
 
-    private static Sort resolveOrder(Sort.Order order) {
+    private static Sort resolveOrder(Sort.Order order, boolean everyPlay) {
         String property = order.getProperty().toLowerCase(Locale.ROOT);
         String expression = NULLS_LAST_SORT_EXPRESSIONS.get(property);
         if (expression != null) {
             return SortAliases.nullsLastUnsafe(order.getDirection(), "(" + expression + ")", expression);
         }
         if ("lastplayedat".equals(property)) {
-            return JpaSort.unsafe(order.getDirection(), LAST_PLAYED_AT_SORT_EXPRESSION);
+            return JpaSort.unsafe(order.getDirection(),
+                    everyPlay ? LAST_PLAYED_AT_WITH_PLAYS_SORT_EXPRESSION : LAST_PLAYED_AT_SORT_EXPRESSION);
         }
         return Sort.by(new Sort.Order(order.getDirection(), order.getProperty(), Sort.NullHandling.NULLS_LAST));
     }

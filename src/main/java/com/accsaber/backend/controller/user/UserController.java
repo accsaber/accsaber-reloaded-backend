@@ -11,6 +11,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.accsaber.backend.security.PlayerUserDetails;
 import com.accsaber.backend.security.StaffPrincipals;
 
 import com.accsaber.backend.model.dto.request.campaign.CampaignFilter;
@@ -175,15 +177,17 @@ public class UserController {
     }
 
     @Operation(summary = "Player scores", description = "Current scores, best AP first. Filter by category "
-            + "UUID or code, or song name. maxStreak115, playCount and lastPlayedAt count every attempt.")
+            + "UUID or code, or song name. maxStreak115 and playCount count every score. lastPlayedAt counts quits and "
+            + "restarts too if you're allowed to see them.")
     @GetMapping("/{userId}/scores")
     public ResponseEntity<Page<ScoreResponse>> getUserScores(
             @PathVariable Long userId,
             @RequestParam(required = false) String categoryId,
             @RequestParam(required = false) String search,
+            @AuthenticationPrincipal PlayerUserDetails principal,
             @PageableDefault(size = 20, sort = "ap", direction = Sort.Direction.DESC) Pageable pageable) {
-        return ResponseEntity
-                .ok(scoreQueryService.findByUser(userId, categoryService.resolveId(categoryId), search, pageable));
+        return ResponseEntity.ok(scoreQueryService.findByUser(userId, categoryService.resolveId(categoryId), search,
+                PlayerUserDetails.idOrNull(principal), pageable));
     }
 
     @Operation(summary = "AP curves", description = "Top AP values per category, best first, up to 100 each. Used by "

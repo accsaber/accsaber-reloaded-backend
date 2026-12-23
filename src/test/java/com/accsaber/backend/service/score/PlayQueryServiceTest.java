@@ -60,11 +60,14 @@ class PlayQueryServiceTest {
 
         assertThatThrownBy(() -> service.findDetail(OWNER, ENDED, VIEWER))
                 .isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.findNotes(OWNER, ENDED, VIEWER))
+                .isInstanceOf(ResourceNotFoundException.class);
         assertThatThrownBy(() -> service.findReplayId(OWNER, ENDED, VIEWER))
                 .isInstanceOf(ResourceNotFoundException.class);
 
         when(userRelationService.canView(VIEWER, OWNER, UserSettingKey.PRIVACY_PLAYS_VISIBILITY)).thenReturn(true);
         assertThat(service.findDetail(OWNER, ENDED, VIEWER).play().endedAt()).isEqualTo(ENDED);
+        assertThat(service.findNotes(OWNER, ENDED, VIEWER)).hasSize(1);
         assertThat(service.findReplayId(OWNER, ENDED, VIEWER)).contains(REPLAY_ID);
     }
 

@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonValue;
 
 public enum ReplayProvider {
     BEATLEADER,
+    BEATLEADER_REPLAYER,
     CHROVIEWER,
     ARCVIEWER;
 

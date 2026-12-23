@@ -1,6 +1,7 @@
 package com.accsaber.backend.controller.user;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.data.domain.Page;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse;
+import com.accsaber.backend.model.dto.response.score.PlayNoteResponse;
 import com.accsaber.backend.model.dto.response.score.PlayResponse;
 import com.accsaber.backend.security.PlayerUserDetails;
 import com.accsaber.backend.service.score.PlayQueryService;
@@ -51,5 +53,15 @@ public class PlayController {
             @PathVariable Instant endedAt,
             @AuthenticationPrincipal PlayerUserDetails principal) {
         return ResponseEntity.ok(playQueryService.findDetail(userId, endedAt, PlayerUserDetails.idOrNull(principal)));
+    }
+
+    @Operation(summary = "Every note of a play", description = "The points and swing of each note, in map order. "
+            + "Bombs and chain links aren't in it, and if they quit you only get the notes they got to.")
+    @GetMapping("/{endedAt}/notes")
+    public ResponseEntity<List<PlayNoteResponse>> getPlayNotes(
+            @PathVariable Long userId,
+            @PathVariable Instant endedAt,
+            @AuthenticationPrincipal PlayerUserDetails principal) {
+        return ResponseEntity.ok(playQueryService.findNotes(userId, endedAt, PlayerUserDetails.idOrNull(principal)));
     }
 }

@@ -21,6 +21,7 @@ import com.accsaber.backend.model.dto.response.score.PlayDetailResponse.Pause;
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse.Point;
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse.Swing;
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse.Timeline;
+import com.accsaber.backend.model.dto.response.score.PlayNoteResponse;
 import com.accsaber.backend.model.dto.response.score.PlayResponse;
 import com.accsaber.backend.model.entity.score.Play;
 import com.accsaber.backend.repository.score.PlayRepository.PlayView;
@@ -102,6 +103,22 @@ final class PlayMapper {
         Unpacked play = unpack(view, chart);
         return new PlayDetailResponse(toResponse(view, chart, modifiers, play), cells(play.cuts(), chart),
                 play.left().centers, play.right().centers, chart.tempo().isKnown() ? timeline(play, chart) : null);
+    }
+
+    static List<PlayNoteResponse> toNotes(Play play, Chart chart) {
+        List<NoteCut> cuts = PlayCuts.unpack(play.getCuts(), play.getSwings());
+        return IntStream.range(0, cuts.size())
+                .mapToObj(i -> toNote(chart.notes().get(i), cuts.get(i), chart))
+                .toList();
+    }
+
+    private static PlayNoteResponse toNote(ChartNote note, NoteCut cut, Chart chart) {
+        boolean hit = cut.isHit();
+        return new PlayNoteResponse(Rounding.round(note.beat(), 3),
+                chart.tempo().isKnown() ? Rounding.round(chart.tempo().secondsAt(note.beat()), 3) : null,
+                note.hand(), note.x(), note.y(), note.direction(), cut.type(), hit ? cut.pre() : null,
+                hit ? cut.center() : null, hit ? cut.post() : null,
+                cut.swing() == null ? null : rounded(cut.swing(), note.direction() != DOT));
     }
 
     private static Unpacked unpack(PlayView view, Chart chart) {
