@@ -64,6 +64,9 @@ class PlayMapperTest {
         assertThat(play.leftOffset()).isEqualTo(25.15);
         assertThat(play.rightOffset()).isEqualTo(12);
         assertThat(play.accuracy()).isEqualTo(0.68199);
+        assertThat(play.scoreNoMods()).isEqualTo(549);
+        assertThat(play.maxCombo()).isEqualTo(3);
+        assertThat(play.streak115()).isEqualTo(1);
         assertThat(play.modifiers()).containsExactly(FASTER_SONG);
     }
 
@@ -111,6 +114,9 @@ class PlayMapperTest {
         PlayDetailResponse detail = PlayMapper.toDetail(quit(MAX_SCORE + 20), CHART, MODIFIERS);
 
         assertThat(detail.play().accuracy()).isNull();
+        assertThat(detail.play().scoreNoMods()).isNull();
+        assertThat(detail.play().maxCombo()).isNull();
+        assertThat(detail.play().streak115()).isNull();
         assertThat(detail.play().leftCut()).isEqualTo(112);
         assertThat(detail.timeline().points()).extracting(Point::left).containsExactly(0.97391, 0.97391);
     }

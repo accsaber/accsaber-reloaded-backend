@@ -42,8 +42,26 @@ class RunningAccuracyTest {
                 .isCloseTo(MAX_SCORE - 115 * 4 * 4, within(0.001));
     }
 
+    @Test
+    void streakEndsOnAWorseCutAndTheComboOnlyOnAMistake() {
+        List<NoteCut> cuts = new ArrayList<>(Collections.nCopies(20, PERFECT));
+        cuts.set(3, new NoteCut(ScoreType.normal, 70, 14, 30, null));
+        cuts.set(12, MISS);
+
+        RunningAccuracy play = running(cuts, List.of());
+        assertThat(play.maxCombo()).isEqualTo(12);
+        assertThat(play.streak115()).isEqualTo(8);
+
+        RunningAccuracy bombed = running(cuts, List.of(new ChartNote(9.5f, 0, 0, 0, 0)));
+        assertThat(bombed.maxCombo()).isEqualTo(10);
+        assertThat(bombed.streak115()).isEqualTo(7);
+    }
+
     private static double last(List<NoteCut> cuts, List<ChartNote> comboBreaks) {
-        return RunningAccuracy.afterEachNote(NOTES, cuts, comboBreaks,
-                RunningAccuracy.maxScores(NOTES.size()))[cuts.size() - 1];
+        return running(cuts, comboBreaks).accuracies()[cuts.size() - 1];
+    }
+
+    private static RunningAccuracy running(List<NoteCut> cuts, List<ChartNote> comboBreaks) {
+        return RunningAccuracy.of(NOTES, cuts, comboBreaks, RunningAccuracy.maxScores(NOTES.size()));
     }
 }

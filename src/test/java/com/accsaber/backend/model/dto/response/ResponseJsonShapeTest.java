@@ -121,6 +121,7 @@ class ResponseJsonShapeTest {
     void playNestsItsMapAndLeavesOutWhatIsNotKnown() {
         JsonNode detail = json(new PlayDetailResponse(
                 PlayResponse.builder().endedAt(T1).map(MAP).endType(PlayEndType.quit).leftCut(112.0)
+                        .streak115(12)
                         .modifiers(List.of(ModifierResponse.builder().id(A).code("FS").build())).hasReplay(true)
                         .build(),
                 List.of(new PlayDetailResponse.Cell(0, 1, 2, 8, 3, 1, 0, 200, 40, 90,
@@ -133,6 +134,8 @@ class ResponseJsonShapeTest {
         assertThat(detail.get("play").get("endType").asString()).isEqualTo("quit");
         assertThat(detail.get("play").get("leftCut").toString()).isEqualTo("112");
         assertThat(detail.get("play").has("accuracy")).isFalse();
+        assertThat(detail.get("play").has("scoreNoMods")).isFalse();
+        assertThat(detail.get("play").get("streak115").toString()).isEqualTo("12");
         assertThat(detail.get("play").has("wallHits")).isFalse();
         assertThat(detail.get("play").get("modifiers").get(0).get("code").asString()).isEqualTo("FS");
         assertThat(detail.get("play").get("hasReplay").asBoolean()).isTrue();

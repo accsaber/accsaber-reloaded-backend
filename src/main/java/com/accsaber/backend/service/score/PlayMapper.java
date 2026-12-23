@@ -89,7 +89,7 @@ final class PlayMapper {
     }
 
     private record Unpacked(List<NoteCut> cuts, HandTotals left, HandTotals right, List<ChartNote> bombHits,
-            List<ChartNote> wallHits, List<Pause> pauses, double[] accuracies) {
+            List<ChartNote> wallHits, List<Pause> pauses, RunningAccuracy running) {
     }
 
     private PlayMapper() {
@@ -135,7 +135,7 @@ final class PlayMapper {
         boolean hasChains = !Objects.equals(view.getMapDifficulty().getMaxScore(), maxScores[maxScores.length - 1]);
         return new Unpacked(cuts, left, right, bombHits, wallHits,
                 play.getPauseInfo() == null ? null : PlayCuts.unpackPauses(play.getPauseInfo()), hasChains ? null
-                : RunningAccuracy.afterEachNote(chart.notes(), cuts, comboBreaks(bombHits, wallHits), maxScores));
+                : RunningAccuracy.of(chart.notes(), cuts, comboBreaks(bombHits, wallHits), maxScores));
     }
 
     private static List<ChartNote> comboBreaks(List<ChartNote> bombHits, List<ChartNote> wallHits) {
@@ -152,12 +152,16 @@ final class PlayMapper {
         List<UUID> modifierIds = List.of(play.getModifierIds());
         HandTotals left = unpacked.left();
         HandTotals right = unpacked.right();
+        RunningAccuracy running = unpacked.running();
         return PlayResponse.builder()
                 .endedAt(play.getEndedAt())
                 .map(MapDifficultyRef.of(view.getMapDifficulty()))
                 .endType(play.getEndType())
                 .scored(view.getScored())
                 .accuracy(accuracyAt(unpacked, unpacked.cuts().size() - 1))
+                .scoreNoMods(running == null ? null : running.score())
+                .maxCombo(running == null ? null : running.maxCombo())
+                .streak115(running == null ? null : running.streak115())
                 .notesPlayed(unpacked.cuts().size())
                 .mapNotes(chart.notes().size())
                 .misses(left.misses + right.misses)
@@ -176,7 +180,7 @@ final class PlayMapper {
     }
 
     private static Double accuracyAt(Unpacked play, int note) {
-        return play.accuracies() == null ? null : Rounding.round(play.accuracies()[note], 5);
+        return play.running() == null ? null : Rounding.round(play.running().accuracies()[note], 5);
     }
 
     private static List<Cell> cells(List<NoteCut> cuts, Chart chart) {
