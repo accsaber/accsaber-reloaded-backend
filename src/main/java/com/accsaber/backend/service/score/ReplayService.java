@@ -51,7 +51,8 @@ public class ReplayService {
     public byte[] readAs(ReplayFile file, Long userId, Instant endedAt, Long viewerUserId) {
         PlayedChart played = playQueryService.findPlayed(userId, endedAt, viewerUserId);
         Play play = played.view().getPlay();
-        ReplayMotion motion = ReplayFormat.read(load(Optional.ofNullable(play.getReplayId()), endedAt));
+        ReplayMotion motion = ReplayFormat.read(load(Optional.ofNullable(play.getReplayId()), endedAt))
+                .orElseThrow(() -> new ResourceNotFoundException("Replay", endedAt));
         String playerName = userRepository.requireActive(play.getUserId()).getName();
         return file.write(PlayRecording.of(played, playerName, motion));
     }

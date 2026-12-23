@@ -41,6 +41,8 @@ class PlayQueryTest extends PostgresQueryTest {
     @Autowired
     private PlayRepository playRepository;
     @Autowired
+    private ScoreRepository scoreRepository;
+    @Autowired
     private MapNoteLayoutRepository layoutRepository;
 
     @Test
@@ -142,6 +144,25 @@ class PlayQueryTest extends PostgresQueryTest {
         assertThat(playRepository.attachReplay(1L, clamped, UUID.randomUUID(), 20)).isZero();
         assertThat(playRepository.findById(new Play.Key(1L, clamped))).get()
                 .extracting(Play::getReplayId, Play::getReplayBytes).containsExactly(first, 10);
+    }
+
+    @Test
+    void scoreHasAReplayWhenItsPlayHasOne() {
+        User player = User.builder().id(1L).name("player").country("ES").build();
+        entityManager.persist(player);
+        MapDifficulty map = difficulty("a", MapDifficultyStatus.RANKED);
+        MapDifficulty otherMap = difficulty("b", MapDifficultyStatus.RANKED);
+        Score replayed = score(player, map, ENDED.minusSeconds(3));
+        Score withoutReplay = score(player, otherMap, ENDED);
+        entityManager.persist(replayed);
+        entityManager.persist(withoutReplay);
+        entityManager.flush();
+        playRepository.record(play(map.getId(), PlayEndType.completed).build());
+        playRepository.record(play(otherMap.getId(), PlayEndType.completed).endedAt(ENDED.plusSeconds(1)).build());
+        playRepository.attachReplay(1L, ENDED, UUID.randomUUID(), 10);
+
+        assertThat(scoreRepository.findIdsWithReplay(List.of(replayed.getId(), withoutReplay.getId()), WINDOW))
+                .containsExactly(replayed.getId());
     }
 
     private List<PlayEndType> endTypes(UUID difficultyId, boolean everyPlay) {

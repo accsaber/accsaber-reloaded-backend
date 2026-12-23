@@ -61,7 +61,7 @@ class ReplayFormatTest {
         unpacked[150 + 24 * 4 + 3] = 2;
         unpacked[150 + 24 * 4 + 4] = '7';
 
-        ReplayMotion motion = ReplayFormat.read(packed(unpacked));
+        ReplayMotion motion = ReplayFormat.read(packed(unpacked)).orElseThrow();
 
         assertThat(motion.leftHanded()).isTrue();
         assertThat(motion.times()).containsExactly(0.001f, 0.0008f, 0.0005f, 0.0002f);

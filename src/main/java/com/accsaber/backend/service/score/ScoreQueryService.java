@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -132,11 +133,13 @@ public class ScoreQueryService {
         Map<UUID, ScoreResponse> responses = mapToResponsesByScoreId(scores.getContent());
         Map<AttemptKey, AttemptAggregate> aggregates = loadAttemptAggregatesBatch(
                 scores.getContent(), everyPlay);
+        Set<UUID> withReplay = loadIdsWithReplay(scores.getContent());
         return scores.map(s -> responses.get(s.getId())
                 .toBuilder()
                 .maxStreak115(maxStreakFor(aggregates, s))
                 .playCount(playCountFor(aggregates, s))
                 .lastPlayedAt(lastPlayedAtFor(aggregates, s))
+                .hasReplay(withReplay.contains(s.getId()))
                 .build());
     }
 
@@ -279,6 +282,7 @@ public class ScoreQueryService {
                 scores.getContent().stream().map(Score::getId).toList());
         Map<AttemptKey, AttemptAggregate> aggregates = loadAttemptAggregatesBatch(
                 scores.getContent(), false);
+        Set<UUID> withReplay = loadIdsWithReplay(scores.getContent());
         return scores.map(s -> toResponse(s,
                 computeAccuracy(s.getScore(), difficulty.getMaxScore()),
                 modifierIds.getOrDefault(s.getId(), List.of()))
@@ -288,6 +292,7 @@ public class ScoreQueryService {
                 .maxStreak115(maxStreakFor(aggregates, s))
                 .playCount(playCountFor(aggregates, s))
                 .lastPlayedAt(lastPlayedAtFor(aggregates, s))
+                .hasReplay(withReplay.contains(s.getId()))
                 .build());
     }
 
@@ -368,11 +373,15 @@ public class ScoreQueryService {
 
         Map<UUID, List<UUID>> modifierIds = loadModifierIdsBatch(
                 scores.stream().map(Score::getId).toList());
+        Set<UUID> withReplay = loadIdsWithReplay(scores);
         return scores.stream()
                 .map(s -> toResponse(s,
                         computeAccuracy(s.getScore(),
                                 s.getMapDifficulty().getMaxScore()),
-                        modifierIds.getOrDefault(s.getId(), List.of())))
+                        modifierIds.getOrDefault(s.getId(), List.of()))
+                        .toBuilder()
+                        .hasReplay(withReplay.contains(s.getId()))
+                        .build())
                 .toList();
     }
 
@@ -427,6 +436,12 @@ public class ScoreQueryService {
                         Collectors.mapping(
                                 l -> l.getModifier().getId(),
                                 Collectors.toList())));
+    }
+
+    private Set<UUID> loadIdsWithReplay(Collection<Score> scores) {
+        return scores.isEmpty() ? Set.of()
+                : scoreRepository.findIdsWithReplay(scores.stream().map(Score::getId).toList(),
+                        ScoreService.PLAY_MATCH_WINDOW.toSeconds());
     }
 
     private record AttemptKey(Long userId, UUID mapDifficultyId) {

@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.data.domain.Page;
@@ -443,6 +444,14 @@ public interface ScoreRepository extends JpaRepository<Score, UUID> {
                         @Param("userIds") Collection<Long> userIds,
                         @Param("mapDifficultyIds") Collection<UUID> mapDifficultyIds,
                         @Param("everyPlay") boolean everyPlay);
+
+        @Query("""
+                        SELECT s.id FROM Score s
+                        JOIN Play p ON p.userId = s.user.id AND p.mapDifficultyId = s.mapDifficulty.id
+                            AND p.endedAt BETWEEN s.timeSet - :window second AND s.timeSet + :window second
+                        WHERE s.id IN :scoreIds AND p.replayId IS NOT NULL
+                        """)
+        Set<UUID> findIdsWithReplay(@Param("scoreIds") Collection<UUID> scoreIds, @Param("window") long window);
 
         @Query("SELECT COALESCE(SUM(s.xpGained), 0) FROM Score s WHERE s.user.id = :userId")
         double sumXpGainedByUserId(@Param("userId") Long userId);

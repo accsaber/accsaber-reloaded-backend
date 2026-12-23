@@ -27,8 +27,10 @@ import com.accsaber.backend.exception.ValidationException;
 import com.accsaber.backend.model.entity.score.Play;
 import com.accsaber.backend.model.entity.user.User;
 import com.accsaber.backend.repository.score.PlayRepository;
+import com.accsaber.backend.repository.score.PlayRepository.PlayView;
 import com.accsaber.backend.repository.user.UserRepository;
 import com.accsaber.backend.security.PlayerUserDetails;
+import com.accsaber.backend.service.score.PlayQueryService.PlayedChart;
 import com.accsaber.backend.service.staff.JwtService;
 
 class ReplayServiceTest {
@@ -36,6 +38,7 @@ class ReplayServiceTest {
     private static final long OWNER = 1;
     private static final Instant ENDED = Instant.parse("2026-12-17T15:40:02.120Z");
     private static final byte[] REPLAY = ReplayFormatTest.replay(60, 0, 24 * 60);
+    private static final byte[] OLD_REPLAY = ReplayFormatTest.replay(60, 0, 22 * 60);
 
     private final PlayRepository playRepository = mock(PlayRepository.class);
     private final PlayQueryService playQueryService = mock(PlayQueryService.class);
@@ -112,6 +115,18 @@ class ReplayServiceTest {
         when(playRepository.findById(new Play.Key(OWNER, ENDED))).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> store(REPLAY)).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void replayInAnOldFormatIsNotFoundForAViewer() {
+        UUID replayId = UUID.randomUUID();
+        PlayView view = mock(PlayView.class);
+        when(view.getPlay()).thenReturn(Play.builder().userId(OWNER).replayId(replayId).build());
+        when(playQueryService.findPlayed(OWNER, ENDED, null)).thenReturn(new PlayedChart(view, null, null));
+        when(replayStore.read(replayId)).thenReturn(Optional.of(OLD_REPLAY));
+
+        assertThatThrownBy(() -> service.readAs(ReplayFile.dat, OWNER, ENDED, null))
+                .isInstanceOf(ResourceNotFoundException.class);
     }
 
     private void played(UUID replayId) {

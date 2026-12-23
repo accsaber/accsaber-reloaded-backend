@@ -69,6 +69,9 @@ public class ScoreResponse {
     private Instant createdAt;
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Boolean hasReplay;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     private MyScoreSummary myScore;
 
     @JsonInclude(JsonInclude.Include.NON_NULL)

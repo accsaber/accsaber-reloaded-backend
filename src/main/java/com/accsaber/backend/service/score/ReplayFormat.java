@@ -5,6 +5,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.Optional;
 
 import com.accsaber.backend.service.score.ReplayMotion.HsvConfig;
 import com.accsaber.backend.util.Deflate;
@@ -28,18 +29,15 @@ final class ReplayFormat {
     }
 
     static boolean isValid(byte[] replay) {
-        if (replay.length <= HEADER.length || !Arrays.equals(replay, 0, HEADER.length, HEADER, 0, HEADER.length)) {
-            return false;
-        }
-        try {
-            return isComplete(unpack(replay));
-        } catch (UncheckedIOException e) {
-            return false;
-        }
+        return unpack(replay).isPresent();
     }
 
-    static ReplayMotion read(byte[] replay) {
-        ByteBuffer motion = ByteBuffer.wrap(unpack(replay)).order(ByteOrder.LITTLE_ENDIAN);
+    static Optional<ReplayMotion> read(byte[] replay) {
+        return unpack(replay).map(ReplayFormat::readMotion);
+    }
+
+    private static ReplayMotion readMotion(byte[] unpacked) {
+        ByteBuffer motion = ByteBuffer.wrap(unpacked).order(ByteOrder.LITTLE_ENDIAN);
         int frames = motion.getInt();
         boolean leftHanded = motion.get() == 1;
         boolean boostColors = motion.get() == 1;
@@ -81,8 +79,16 @@ final class ReplayFormat {
                 | Byte.toUnsignedInt(overflow.get()) << 16;
     }
 
-    private static byte[] unpack(byte[] replay) {
-        return Deflate.decompress(Arrays.copyOfRange(replay, HEADER.length, replay.length), MAX_UNPACKED_BYTES);
+    private static Optional<byte[]> unpack(byte[] replay) {
+        if (replay.length <= HEADER.length || !Arrays.equals(replay, 0, HEADER.length, HEADER, 0, HEADER.length)) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(Deflate.decompress(Arrays.copyOfRange(replay, HEADER.length, replay.length),
+                    MAX_UNPACKED_BYTES)).filter(ReplayFormat::isComplete);
+        } catch (UncheckedIOException e) {
+            return Optional.empty();
+        }
     }
 
     private static boolean isComplete(byte[] unpacked) {
