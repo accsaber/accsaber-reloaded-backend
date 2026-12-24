@@ -307,7 +307,7 @@ public class ItemAwardService {
     }
 
     private void notifyItemEarned(Long userId, UserItemLink link, long quantity, ItemSource source) {
-        if (source == ItemSource.crate_drop)
+        if (source == ItemSource.crate_drop || source == ItemSource.redeem_code)
             return;
         String name = link.getItem().getName();
         String title = quantity > 1
