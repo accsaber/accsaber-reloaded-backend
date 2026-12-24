@@ -42,6 +42,7 @@ final class PlayerDataMergeQueries {
             moveRows("user_event_profiles", "event_id"),
             moveRows("map_difficulty_subscriptions", "map_difficulty_id"),
             moveRows("plays", "ended_at"),
+            moveRows("redeem_code_redemptions", "redeem_code_id"),
             """
             UPDATE supporter_accounts s SET user_id = :primary
             WHERE s.user_id = :secondary AND NOT EXISTS (SELECT 1 FROM supporter_accounts p WHERE p.user_id = :primary)

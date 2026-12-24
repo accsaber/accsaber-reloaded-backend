@@ -38,6 +38,7 @@ import com.accsaber.backend.repository.clan.ClanSeasonStandingRepository;
 import com.accsaber.backend.service.clan.war.ClanWarService;
 import com.accsaber.backend.service.item.ItemAwardService;
 import com.accsaber.backend.util.Slugs;
+import com.accsaber.backend.util.TimeRangeUtil;
 
 import lombok.RequiredArgsConstructor;
 
@@ -143,9 +144,7 @@ public class ClanSeasonService {
     }
 
     private ClanSeason saveSeason(ClanSeason season) {
-        if (!season.getEndsAt().isAfter(season.getStartsAt())) {
-            throw new ValidationException("endsAt", "must be after startsAt");
-        }
+        TimeRangeUtil.requireEndAfterStart(season.getStartsAt(), season.getEndsAt());
         try {
             return seasonRepository.saveAndFlush(season);
         } catch (DataIntegrityViolationException e) {

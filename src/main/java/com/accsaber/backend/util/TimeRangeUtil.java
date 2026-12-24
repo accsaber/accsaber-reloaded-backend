@@ -5,6 +5,8 @@ import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 
+import com.accsaber.backend.exception.ValidationException;
+
 public final class TimeRangeUtil {
 
     private TimeRangeUtil() {
@@ -28,5 +30,11 @@ public final class TimeRangeUtil {
     public static String granularity(Instant since) {
         long days = ChronoUnit.DAYS.between(since, Instant.now());
         return days > 65 ? "week" : "day";
+    }
+
+    public static void requireEndAfterStart(Instant startsAt, Instant endsAt) {
+        if (startsAt != null && endsAt != null && !endsAt.isAfter(startsAt)) {
+            throw new ValidationException("endsAt", "must be after startsAt");
+        }
     }
 }

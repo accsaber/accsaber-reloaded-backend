@@ -17,5 +17,6 @@ public enum ItemSource {
     supporter_tier,
     market,
     clan_season,
-    clan_war
+    clan_war,
+    redeem_code
 }

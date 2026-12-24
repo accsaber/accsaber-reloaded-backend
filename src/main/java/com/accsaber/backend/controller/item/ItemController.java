@@ -27,6 +27,7 @@ import com.accsaber.backend.model.dto.request.item.EquipItemRequest;
 import com.accsaber.backend.model.dto.request.item.InventoryFilter;
 import com.accsaber.backend.model.dto.request.item.ItemHolderSort;
 import com.accsaber.backend.model.dto.request.item.ItemPreviewRequest;
+import com.accsaber.backend.model.dto.request.item.RedeemRequest;
 import com.accsaber.backend.model.dto.response.item.DisintegrationResponse;
 import com.accsaber.backend.model.dto.response.item.EssenceBalanceResponse;
 import com.accsaber.backend.model.dto.response.item.ItemModifierResponse;
@@ -35,6 +36,7 @@ import com.accsaber.backend.model.dto.response.item.ItemTypeResponse;
 import com.accsaber.backend.model.dto.response.item.UnusualEffectGroupsResponse;
 import com.accsaber.backend.model.dto.response.item.UnusualEffectResponse;
 import com.accsaber.backend.model.dto.response.item.UserItemResponse;
+import com.accsaber.backend.model.dto.response.milestone.MilestoneRewardResponse;
 import com.accsaber.backend.model.dto.response.statistics.ItemHolderResponse;
 import com.accsaber.backend.model.entity.item.ItemRarity;
 import com.accsaber.backend.model.entity.item.ItemSource;
@@ -47,6 +49,7 @@ import com.accsaber.backend.service.item.ItemFileService;
 import com.accsaber.backend.service.item.ItemMapper;
 import com.accsaber.backend.service.item.ItemService;
 import com.accsaber.backend.service.item.ItemTypeService;
+import com.accsaber.backend.service.item.RedeemCodeService;
 import com.accsaber.backend.service.item.UnusualEffectService;
 import com.accsaber.backend.service.stats.ItemStatisticsService;
 
@@ -68,6 +71,7 @@ public class ItemController {
     private final ItemTypeService itemTypeService;
     private final UnusualEffectService unusualEffectService;
     private final ItemStatisticsService itemStatisticsService;
+    private final RedeemCodeService redeemCodeService;
 
     @Operation(summary = "Item types", description = "The type decides the equip slot. Pass its key when "
             + "you equip or clear a slot.")
@@ -233,6 +237,15 @@ public class ItemController {
             @AuthenticationPrincipal PlayerUserDetails principal) {
         Long me = PlayerUserDetails.require(principal).getUserId();
         return ResponseEntity.ok(itemDisintegrationService.disintegrate(me, request.getEntries()));
+    }
+
+    @Operation(summary = "Redeem a code", description = "Self-explanatory, returns what you obtained.")
+    @PostMapping("/users/me/items/redeem")
+    public ResponseEntity<List<MilestoneRewardResponse>> redeemCode(
+            @Valid @RequestBody RedeemRequest request,
+            @AuthenticationPrincipal PlayerUserDetails principal) {
+        Long me = PlayerUserDetails.require(principal).getUserId();
+        return ResponseEntity.ok(redeemCodeService.redeem(me, request.code()));
     }
 
     @Operation(summary = "Your essence", description = "You get essence from disintegrating items and "

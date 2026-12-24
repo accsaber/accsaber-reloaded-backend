@@ -1,6 +1,5 @@
 package com.accsaber.backend.service.milestone;
 
-import java.time.Instant;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
@@ -49,7 +48,6 @@ import com.accsaber.backend.model.entity.score.Score;
 import com.accsaber.backend.model.entity.user.User;
 import com.accsaber.backend.repository.CategoryRepository;
 import com.accsaber.backend.repository.CurveRepository;
-import com.accsaber.backend.repository.item.ItemRepository;
 import com.accsaber.backend.repository.milestone.MilestoneCompletionStatsRepository;
 import com.accsaber.backend.repository.milestone.MilestoneItemRepository;
 import com.accsaber.backend.repository.milestone.MilestoneRepository;
@@ -60,6 +58,7 @@ import com.accsaber.backend.repository.user.UserPinnedMilestoneRepository;
 import com.accsaber.backend.repository.user.UserRepository;
 import com.accsaber.backend.service.clan.ClanRefCache;
 import com.accsaber.backend.service.item.ItemMapper;
+import com.accsaber.backend.service.item.RewardItems;
 import com.accsaber.backend.service.player.DuplicateUserService;
 import com.accsaber.backend.util.Rounding;
 
@@ -82,7 +81,7 @@ public class MilestoneService {
     private final MilestoneEvaluationService milestoneEvaluationService;
     private final MilestoneQueryBuilderService queryBuilderService;
     private final DuplicateUserService duplicateUserService;
-    private final ItemRepository itemRepository;
+    private final RewardItems rewardItems;
     private final CurveRepository curveRepository;
     private final MilestoneItemRepository milestoneItemRepository;
     private final MilestoneSetItemRepository milestoneSetItemRepository;
@@ -322,27 +321,6 @@ public class MilestoneService {
         }
     }
 
-    private Map<UUID, Item> loadRewardItems(List<MilestoneRewardRequest> rewards) {
-        List<UUID> ids = rewards.stream().map(MilestoneRewardRequest::getItemId).toList();
-        if (ids.size() != ids.stream().distinct().count()) {
-            throw new ValidationException("A reward item can only be listed once");
-        }
-        Map<UUID, Item> items = itemRepository.findAllById(ids).stream()
-                .filter(Item::isActive)
-                .collect(Collectors.toMap(Item::getId, Function.identity()));
-        Instant now = Instant.now();
-        for (UUID id : ids) {
-            Item item = items.get(id);
-            if (item == null) {
-                throw new ResourceNotFoundException("Item", id);
-            }
-            if (!item.isObtainableAt(now)) {
-                throw new ValidationException("'" + item.getName() + "' can no longer be handed out as a reward");
-            }
-        }
-        return items;
-    }
-
     @Transactional
     public MilestoneResponse createMilestone(CreateMilestoneRequest request) {
         MilestoneSet set = milestoneSetRepository.findByIdAndActiveTrue(request.getSetId())
@@ -574,7 +552,7 @@ public class MilestoneService {
         if (rewards == null) {
             return;
         }
-        Map<UUID, Item> items = loadRewardItems(rewards);
+        Map<UUID, Item> items = rewardItems.load(rewards);
         milestoneItemRepository.deleteByMilestone_Id(milestone.getId());
         milestoneItemRepository.saveAll(rewards.stream()
                 .map(reward -> MilestoneItem.builder()
@@ -590,7 +568,7 @@ public class MilestoneService {
         if (rewards == null) {
             return;
         }
-        Map<UUID, Item> items = loadRewardItems(rewards);
+        Map<UUID, Item> items = rewardItems.load(rewards);
         milestoneSetItemRepository.deleteByMilestoneSet_Id(set.getId());
         milestoneSetItemRepository.saveAll(rewards.stream()
                 .map(reward -> MilestoneSetItem.builder()

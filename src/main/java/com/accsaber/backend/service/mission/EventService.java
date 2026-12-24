@@ -23,6 +23,7 @@ import com.accsaber.backend.repository.mission.EventRepository;
 import com.accsaber.backend.service.media.MediaFormat;
 import com.accsaber.backend.service.media.MediaProcessingService;
 import com.accsaber.backend.util.Slugs;
+import com.accsaber.backend.util.TimeRangeUtil;
 
 import lombok.RequiredArgsConstructor;
 
@@ -83,7 +84,7 @@ public class EventService {
         if (req.getStartsAt() == null || req.getEndsAt() == null) {
             throw new ValidationException("startsAt/endsAt", "required");
         }
-        validateWindow(req.getStartsAt(), req.getEndsAt());
+        TimeRangeUtil.requireEndAfterStart(req.getStartsAt(), req.getEndsAt());
         Event.EventBuilder builder = Event.builder()
                 .title(req.getTitle())
                 .slug(resolveSlug(req.getSlug(), req.getTitle(), null))
@@ -135,7 +136,7 @@ public class EventService {
         if (req.getActive() != null) {
             event.setActive(req.getActive());
         }
-        validateWindow(event.getStartsAt(), event.getEndsAt());
+        TimeRangeUtil.requireEndAfterStart(event.getStartsAt(), event.getEndsAt());
         return eventRepository.save(event);
     }
 
@@ -185,12 +186,6 @@ public class EventService {
         Event event = findById(id);
         event.setActive(false);
         eventRepository.save(event);
-    }
-
-    private void validateWindow(Instant startsAt, Instant endsAt) {
-        if (!endsAt.isAfter(startsAt)) {
-            throw new ValidationException("endsAt", "must be after startsAt");
-        }
     }
 
     private String resolveSlug(String requested, String title, UUID excludeId) {

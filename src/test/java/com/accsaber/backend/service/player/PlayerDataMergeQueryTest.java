@@ -116,6 +116,18 @@ class PlayerDataMergeQueryTest extends PostgresQueryTest {
     }
 
     @Test
+    void codesRedeemedOnEitherAccountCountForThePrimary() {
+        run("INSERT INTO redeem_codes (code) VALUES (?1), (?2)", "BOTH", "SECONDARY-ONLY");
+        run("INSERT INTO redeem_code_redemptions (user_id, redeem_code_id) "
+                + "SELECT ?1, id FROM redeem_codes WHERE code = 'BOTH'", PRIMARY);
+        run("INSERT INTO redeem_code_redemptions (user_id, redeem_code_id) SELECT ?1, id FROM redeem_codes", SECONDARY);
+
+        merge();
+
+        assertThat(single("SELECT COUNT(*) FROM redeem_code_redemptions WHERE user_id = ?1", PRIMARY)).isEqualTo(2L);
+    }
+
+    @Test
     void playsMoveToThePrimary() {
         UUID map = (UUID) single("INSERT INTO maps (song_name, song_author, song_hash, map_author) "
                 + "VALUES ('s', 'a', ?1, 'm') RETURNING id", UUID.randomUUID().toString());

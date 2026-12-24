@@ -14,6 +14,8 @@ import com.accsaber.backend.model.dto.response.item.CrateOpenResponse;
 import com.accsaber.backend.model.dto.response.item.ItemModifierResponse;
 import com.accsaber.backend.model.dto.response.item.ItemResponse;
 import com.accsaber.backend.model.dto.response.item.ItemTypeResponse;
+import com.accsaber.backend.model.dto.response.item.RedeemCodeResponse;
+import com.accsaber.backend.model.dto.response.item.RedemptionResponse;
 import com.accsaber.backend.model.dto.response.item.TradeResponse;
 import com.accsaber.backend.model.dto.response.item.UnusualEffectResponse;
 import com.accsaber.backend.model.dto.response.item.UserItemResponse;
@@ -23,6 +25,8 @@ import com.accsaber.backend.model.entity.item.CrateModifier;
 import com.accsaber.backend.model.entity.item.Item;
 import com.accsaber.backend.model.entity.item.ItemModifier;
 import com.accsaber.backend.model.entity.item.ItemType;
+import com.accsaber.backend.model.entity.item.RedeemCode;
+import com.accsaber.backend.model.entity.item.RedeemCodeRedemption;
 import com.accsaber.backend.model.entity.item.TradeItemSide;
 import com.accsaber.backend.model.entity.item.UnusualEffect;
 import com.accsaber.backend.model.entity.item.UserCrateOpen;
@@ -57,6 +61,18 @@ public final class ItemMapper {
                 .item(toItemResponse(item))
                 .quantity(quantity)
                 .build();
+    }
+
+    public static RedeemCodeResponse toRedeemCodeResponse(RedeemCode code, long redemptions) {
+        return new RedeemCodeResponse(code.getId(), code.getCode(), code.isActive(),
+                code.getRewards().stream()
+                        .map(reward -> toRewardResponse(reward.getItem(), reward.getQuantity()))
+                        .toList(),
+                redemptions, code.getStartsAt(), code.getEndsAt(), code.getCreatedAt());
+    }
+
+    public static RedemptionResponse toRedemptionResponse(RedeemCodeRedemption redemption) {
+        return new RedemptionResponse(ClanRefCache.playerRef(redemption.getUser()), redemption.getRedeemedAt());
     }
 
     public static ItemResponse toItemResponse(Item item) {

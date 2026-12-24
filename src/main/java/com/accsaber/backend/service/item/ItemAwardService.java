@@ -5,6 +5,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
@@ -107,35 +108,34 @@ public class ItemAwardService {
     }
 
     @Transactional
-    public void awardSystem(Long userId, UUID itemId, ItemSource source, String sourceId, String reason,
-            int quantity) {
+    public Optional<UserItemLink> awardSystem(Long userId, UUID itemId, ItemSource source, String sourceId,
+            String reason, int quantity) {
         if (quantity < 1)
-            return;
+            return Optional.empty();
 
         Long resolved = duplicateUserService.resolvePrimaryUserId(userId);
         if (!userRepository.existsById(resolved))
-            return;
+            return Optional.empty();
 
         Item requested = itemRepository.findByIdAndActiveTrue(itemId).orElse(null);
         if (requested == null || requested.isDeprecated())
-            return;
+            return Optional.empty();
         Item item = resolveGrantItem(requested);
         if (item == null)
-            return;
+            return Optional.empty();
 
         if (!item.isStackable()) {
             if (item.isUniquePerUser() && userItemLinkRepository.existsByUser_IdAndItem_Id(resolved, item.getId())) {
-                return;
+                return Optional.empty();
             }
             long target = item.isUniquePerUser() ? 1L : quantity;
             long shortfall = target - countPriorGrants(resolved, requested, item, source, sourceId);
             if (shortfall < 1)
-                return;
-            awardOrMerge(resolved, item, null, shortfall, source, sourceId, null, reason);
-            return;
+                return Optional.empty();
+            return Optional.of(awardOrMerge(resolved, item, null, shortfall, source, sourceId, null, reason));
         }
 
-        awardOrMerge(resolved, item, null, quantity, source, sourceId, null, reason);
+        return Optional.of(awardOrMerge(resolved, item, null, quantity, source, sourceId, null, reason));
     }
 
     private long countPriorGrants(Long userId, Item requested, Item granted, ItemSource source, String sourceId) {
