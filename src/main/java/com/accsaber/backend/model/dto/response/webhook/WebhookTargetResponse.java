@@ -8,6 +8,7 @@ import com.accsaber.backend.model.entity.webhook.WebhookTargetType;
 
 public record WebhookTargetResponse(
         WebhookTargetType type,
+        String id,
         PlayerRef player,
         PublicClanResponse clan,
         CampaignResponse campaign,

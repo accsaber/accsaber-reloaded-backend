@@ -189,17 +189,17 @@ class ResponseJsonShapeTest {
                 java.util.UUID.randomUUID(), "https://bot.example.com/hook",
                 com.accsaber.backend.model.entity.webhook.WebhookFormat.discord,
                 java.util.EnumSet.of(com.accsaber.backend.model.entity.webhook.WebhookEvent.CLAN_WAR_HIT),
-                new com.accsaber.backend.model.dto.response.webhook.WebhookTargetResponse(
-                        com.accsaber.backend.model.entity.webhook.WebhookTargetType.player, PLAYER, null, null,
-                        null),
+                List.of(new com.accsaber.backend.model.dto.response.webhook.WebhookTargetResponse(
+                        com.accsaber.backend.model.entity.webhook.WebhookTargetType.player, "7", PLAYER, null, null,
+                        null)),
                 null, true, 0,
                 List.of(com.accsaber.backend.model.dto.response.webhook.WebhookDeliveryState.delivered,
                         com.accsaber.backend.model.dto.response.webhook.WebhookDeliveryState.failed),
                 Instant.EPOCH));
         assertThat(webhook.get("events").get(0).asString()).isEqualTo("clan.war.hit");
-        assertThat(webhook.get("target").get("type").asString()).isEqualTo("player");
-        assertThat(webhook.get("target").get("player").has("id")).isTrue();
-        assertThat(webhook.has("targetId")).isFalse();
+        assertThat(webhook.get("targets").get(0).get("type").asString()).isEqualTo("player");
+        assertThat(webhook.get("targets").get(0).get("player").has("id")).isTrue();
+        assertThat(webhook.get("targets").get(0).get("id").asString()).isEqualTo("7");
         assertThat(webhook.get("recentDeliveries").get(1).asString()).isEqualTo("failed");
         assertThat(webhook.get("format").asString()).isEqualTo("discord");
     }

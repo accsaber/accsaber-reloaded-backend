@@ -67,7 +67,13 @@ final class PlayerDataMergeQueries {
                 SELECT 1 FROM application_grants p WHERE p.user_id = :primary AND p.application_id = w.application_id)
             """,
             """
-            UPDATE webhook_subscriptions SET target_id = CAST(:primary AS text)
+            DELETE FROM webhook_targets s USING webhook_targets p
+            WHERE s.subscription_id = p.subscription_id
+              AND s.target_type = 'player' AND s.target_id = CAST(:secondary AS text)
+              AND p.target_type = 'player' AND p.target_id = CAST(:primary AS text)
+            """,
+            """
+            UPDATE webhook_targets SET target_id = CAST(:primary AS text)
             WHERE target_type = 'player' AND target_id = CAST(:secondary AS text)
             """,
             moveRows("application_grants", "application_id"),

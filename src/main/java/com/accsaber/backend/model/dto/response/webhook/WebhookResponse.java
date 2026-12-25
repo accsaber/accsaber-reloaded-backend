@@ -14,7 +14,7 @@ public record WebhookResponse(
         String url,
         WebhookFormat format,
         Set<WebhookEvent> events,
-        WebhookTargetResponse target,
+        List<WebhookTargetResponse> targets,
         PlayerRef grantedBy,
         boolean active,
         int failureStreak,

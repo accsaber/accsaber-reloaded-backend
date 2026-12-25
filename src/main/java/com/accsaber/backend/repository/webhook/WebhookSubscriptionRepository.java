@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
@@ -17,13 +18,19 @@ import jakarta.persistence.LockModeType;
 
 public interface WebhookSubscriptionRepository extends JpaRepository<WebhookSubscription, UUID> {
 
+    @EntityGraph(attributePaths = "targets")
     List<WebhookSubscription> findByActiveTrue();
 
+    @EntityGraph(attributePaths = "targets")
     List<WebhookSubscription> findByApplicationIdOrderByCreatedAtDesc(UUID applicationId);
 
+    @EntityGraph(attributePaths = "targets")
     Optional<WebhookSubscription> findByIdAndApplicationId(UUID id, UUID applicationId);
 
     long countByApplicationId(UUID applicationId);
+
+    @Query("SELECT COUNT(s.id) FROM WebhookSubscription s LEFT JOIN s.targets WHERE s.applicationId = :applicationId")
+    long countSlots(@Param("applicationId") UUID applicationId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT s FROM WebhookSubscription s WHERE s.id = :id")
@@ -39,6 +46,12 @@ public interface WebhookSubscriptionRepository extends JpaRepository<WebhookSubs
 
     default WebhookSubscription requireOf(UUID id, UUID applicationId) {
         return findByIdAndApplicationId(id, applicationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Webhook", id));
+    }
+
+    default WebhookSubscription requireForUpdate(UUID id, UUID applicationId) {
+        return findByIdForUpdate(id)
+                .filter(subscription -> subscription.getApplicationId().equals(applicationId))
                 .orElseThrow(() -> new ResourceNotFoundException("Webhook", id));
     }
 }

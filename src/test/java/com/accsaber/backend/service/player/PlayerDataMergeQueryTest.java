@@ -128,6 +128,28 @@ class PlayerDataMergeQueryTest extends PostgresQueryTest {
     }
 
     @Test
+    void aWebhookFollowingBothAccountsEndsUpFollowingThePrimaryOnce() {
+        UUID application = (UUID) single("INSERT INTO applications (owner_id, name) VALUES (?1, 'Bot') RETURNING id",
+                PRIMARY);
+        UUID both = webhook(application);
+        UUID secondaryOnly = webhook(application);
+        run("INSERT INTO webhook_targets VALUES (?1, 'player', ?2), (?1, 'player', ?3), (?4, 'player', ?3)", both,
+                PRIMARY.toString(), SECONDARY.toString(), secondaryOnly);
+
+        merge();
+
+        assertThat(single("SELECT string_agg(target_id, ',') FROM webhook_targets WHERE subscription_id = ?1", both))
+                .isEqualTo(PRIMARY.toString());
+        assertThat(single("SELECT target_id FROM webhook_targets WHERE subscription_id = ?1", secondaryOnly))
+                .isEqualTo(PRIMARY.toString());
+    }
+
+    private UUID webhook(UUID application) {
+        return (UUID) single("INSERT INTO webhook_subscriptions (application_id, url, events) "
+                + "VALUES (?1, 'https://bot.example.com/hook', '[\"score.submitted\"]') RETURNING id", application);
+    }
+
+    @Test
     void playsMoveToThePrimary() {
         UUID map = (UUID) single("INSERT INTO maps (song_name, song_author, song_hash, map_author) "
                 + "VALUES ('s', 'a', ?1, 'm') RETURNING id", UUID.randomUUID().toString());

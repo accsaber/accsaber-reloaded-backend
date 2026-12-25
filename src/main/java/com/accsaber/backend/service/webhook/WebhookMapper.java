@@ -1,5 +1,6 @@
 package com.accsaber.backend.service.webhook;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -24,6 +25,7 @@ import com.accsaber.backend.model.entity.campaign.CampaignStatus;
 import com.accsaber.backend.model.entity.user.User;
 import com.accsaber.backend.model.entity.webhook.WebhookDelivery;
 import com.accsaber.backend.model.entity.webhook.WebhookSubscription;
+import com.accsaber.backend.model.entity.webhook.WebhookTarget;
 import com.accsaber.backend.model.entity.webhook.WebhookTargetType;
 import com.accsaber.backend.repository.clan.ClanRepository;
 import com.accsaber.backend.repository.map.MapDifficultyRepository;
@@ -53,9 +55,10 @@ public class WebhookMapper {
         Targets targets = new Targets(
                 userRepository.findAllById(playerIds(page)).stream()
                         .collect(Collectors.toMap(User::getId, Function.identity())),
-                cosmeticService.publicRefs(clanRepository.findAllById(targetIds(page, WebhookTargetType.clan))),
-                campaignService.findSummaries(targetIds(page, WebhookTargetType.campaign)),
-                maps(targetIds(page, WebhookTargetType.map)));
+                cosmeticService.publicRefs(
+                        clanRepository.findAllById(targetIds(page, WebhookTargetType.clan, UUID::fromString))),
+                campaignService.findSummaries(targetIds(page, WebhookTargetType.campaign, UUID::fromString)),
+                maps(targetIds(page, WebhookTargetType.map, UUID::fromString)));
         Map<UUID, List<WebhookDeliveryState>> recent = recentDeliveries(page);
         return page.stream()
                 .map(subscription -> new WebhookResponse(
@@ -63,7 +66,7 @@ public class WebhookMapper {
                         subscription.getUrl(),
                         subscription.getFormat(),
                         subscription.getEvents(),
-                        targets.of(subscription),
+                        targets.of(subscription.getTargets()),
                         targets.player(subscription.getUserId()),
                         subscription.isActive(),
                         subscription.getFailureStreak(),
@@ -104,19 +107,18 @@ public class WebhookMapper {
     }
 
     private static Set<Long> playerIds(List<WebhookSubscription> page) {
-        return page.stream()
-                .flatMap(subscription -> Stream.of(subscription.getUserId(),
-                        subscription.getTargetType() == WebhookTargetType.player
-                                ? Long.valueOf(subscription.getTargetId())
-                                : null))
-                .filter(Objects::nonNull)
+        return Stream.concat(
+                page.stream().map(WebhookSubscription::getUserId).filter(Objects::nonNull),
+                targetIds(page, WebhookTargetType.player, Long::valueOf).stream())
                 .collect(Collectors.toSet());
     }
 
-    private static Set<UUID> targetIds(List<WebhookSubscription> page, WebhookTargetType type) {
+    private static <T> Set<T> targetIds(List<WebhookSubscription> page, WebhookTargetType type,
+            Function<String, T> parse) {
         return page.stream()
-                .filter(subscription -> subscription.getTargetType() == type)
-                .map(subscription -> UUID.fromString(subscription.getTargetId()))
+                .flatMap(subscription -> subscription.getTargets().stream())
+                .filter(target -> target.type() == type)
+                .map(target -> parse.apply(target.id()))
                 .collect(Collectors.toSet());
     }
 
@@ -128,18 +130,21 @@ public class WebhookMapper {
             return user == null ? null : ClanRefCache.playerRef(user);
         }
 
-        WebhookTargetResponse of(WebhookSubscription subscription) {
-            WebhookTargetType type = subscription.getTargetType();
-            if (type == null) {
-                return null;
+        List<WebhookTargetResponse> of(Set<WebhookTarget> targets) {
+            return targets.stream()
+                    .sorted(Comparator.comparing(WebhookTarget::type).thenComparing(WebhookTarget::id))
+                    .map(this::of)
+                    .toList();
+        }
+
+        private WebhookTargetResponse of(WebhookTarget target) {
+            if (target.type() == WebhookTargetType.player) {
+                return new WebhookTargetResponse(target.type(), target.id(), player(Long.valueOf(target.id())), null,
+                        null, null);
             }
-            if (type == WebhookTargetType.player) {
-                return new WebhookTargetResponse(type, player(Long.valueOf(subscription.getTargetId())), null, null,
-                        null);
-            }
-            UUID id = UUID.fromString(subscription.getTargetId());
+            UUID id = UUID.fromString(target.id());
             CampaignResponse campaign = campaigns.get(id);
-            return new WebhookTargetResponse(type, null, clans.get(id),
+            return new WebhookTargetResponse(target.type(), target.id(), null, clans.get(id),
                     campaign == null || campaign.getStatus() == CampaignStatus.DRAFT ? null : campaign,
                     maps.get(id));
         }

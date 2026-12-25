@@ -1,10 +1,13 @@
 package com.accsaber.backend.repository.webhook;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -12,13 +15,16 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import com.accsaber.backend.PostgresQueryTest;
+import com.accsaber.backend.exception.ResourceNotFoundException;
 import com.accsaber.backend.model.entity.application.Application;
 import com.accsaber.backend.model.entity.application.ApplicationGrant;
 import com.accsaber.backend.model.entity.application.ApplicationScope;
 import com.accsaber.backend.model.entity.user.User;
 import com.accsaber.backend.model.entity.webhook.WebhookDelivery;
 import com.accsaber.backend.model.entity.webhook.WebhookEvent;
+import com.accsaber.backend.model.entity.webhook.WebhookFormat;
 import com.accsaber.backend.model.entity.webhook.WebhookSubscription;
+import com.accsaber.backend.model.entity.webhook.WebhookTarget;
 import com.accsaber.backend.model.entity.webhook.WebhookTargetType;
 import com.accsaber.backend.repository.application.ApplicationGrantRepository;
 
@@ -57,8 +63,8 @@ class WebhookRepositoryTest extends PostgresQueryTest {
     private WebhookSubscription subscription(Long userId, WebhookTargetType type, String targetId,
             WebhookEvent event) {
         WebhookSubscription subscription = WebhookSubscription.builder().applicationId(application.getId())
-                .userId(userId).url("https://bot.example.com/hook").events(EnumSet.of(event)).targetType(type)
-                .targetId(targetId).build();
+                .userId(userId).url("https://bot.example.com/hook").events(EnumSet.of(event))
+                .targets(new HashSet<>(Set.of(new WebhookTarget(type, targetId)))).build();
         entityManager.persist(subscription);
         return subscription;
     }
@@ -109,6 +115,36 @@ class WebhookRepositoryTest extends PostgresQueryTest {
         assertThat(subscriptionRepository.findByActiveTrue()).hasSize(2);
         assertThat(subscriptionRepository.requireOf(consented.getId(), application.getId()).getEvents())
                 .containsExactly(WebhookEvent.CLAN_CHAT_MESSAGE);
+    }
+
+    @Test
+    void editedTargetsAreReplacedAndEachOneTakesASlotWhileSiteWideTakesOne() {
+        WebhookTarget kept = new WebhookTarget(WebhookTargetType.player, "1");
+        WebhookTarget added = new WebhookTarget(WebhookTargetType.map, UUID.randomUUID().toString());
+        subscriptionRepository.requireForUpdate(open.getId(), application.getId()).getTargets().add(added);
+        subscriptionRepository.requireForUpdate(consented.getId(), application.getId()).getTargets().clear();
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(subscriptionRepository.countSlots(application.getId())).isEqualTo(3);
+        assertThat(subscriptionRepository.findByActiveTrue()).hasSize(2)
+                .filteredOn(found -> found.getId().equals(open.getId())).first()
+                .satisfies(found -> assertThat(found.getTargets()).containsExactlyInAnyOrder(kept, added));
+    }
+
+    @Test
+    void anEditedUrlAndFormatAreWrittenAndAnotherApplicationCannotLockTheRow() {
+        WebhookSubscription locked = subscriptionRepository.requireForUpdate(open.getId(), application.getId());
+        locked.setUrl("https://bot.example.com/moved");
+        locked.setFormat(WebhookFormat.discord);
+        entityManager.flush();
+        entityManager.clear();
+
+        WebhookSubscription edited = subscriptionRepository.requireOf(open.getId(), application.getId());
+        assertThat(edited.getUrl()).isEqualTo("https://bot.example.com/moved");
+        assertThat(edited.getFormat()).isEqualTo(WebhookFormat.discord);
+        assertThatThrownBy(() -> subscriptionRepository.requireForUpdate(open.getId(), UUID.randomUUID()))
+                .isInstanceOf(ResourceNotFoundException.class);
     }
 
     @Test

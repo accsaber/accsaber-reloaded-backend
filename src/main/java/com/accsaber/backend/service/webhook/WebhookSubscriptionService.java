@@ -1,6 +1,7 @@
 package com.accsaber.backend.service.webhook;
 
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -12,6 +13,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.accsaber.backend.exception.ConflictException;
 import com.accsaber.backend.exception.ForbiddenException;
@@ -26,13 +28,14 @@ import com.accsaber.backend.model.entity.application.ApplicationScope;
 import com.accsaber.backend.model.entity.webhook.WebhookEvent;
 import com.accsaber.backend.model.entity.webhook.WebhookFormat;
 import com.accsaber.backend.model.entity.webhook.WebhookSubscription;
+import com.accsaber.backend.model.entity.webhook.WebhookTarget;
 import com.accsaber.backend.model.entity.webhook.WebhookTargetType;
 import com.accsaber.backend.repository.application.ApplicationGrantRepository;
 import com.accsaber.backend.repository.application.ApplicationRepository;
 import com.accsaber.backend.repository.webhook.WebhookDeliveryRepository;
 import com.accsaber.backend.repository.webhook.WebhookSubscriptionRepository;
 import com.accsaber.backend.security.PlayerUserDetails;
-import com.accsaber.backend.util.Texts;
+import com.accsaber.backend.util.Slugs;
 
 import lombok.RequiredArgsConstructor;
 
@@ -51,6 +54,7 @@ public class WebhookSubscriptionService {
     private final WebhookSubscriptions subscriptions;
     private final WebhookSender sender;
     private final WebhookMapper mapper;
+    private final TransactionTemplate transactionTemplate;
 
     public WebhookKeyResponse signingKey() {
         return sender.signingKey();
@@ -60,15 +64,32 @@ public class WebhookSubscriptionService {
     public WebhookResponse create(Object principal, UUID applicationId, WebhookRequest request) {
         requireManaged(applicationId, principal);
         WebhookSubscription draft = draft(applicationId, request);
-        if (subscriptionRepository.countByApplicationId(applicationId) >= MAX_PER_APPLICATION) {
-            throw new ConflictException("An application can have at most " + MAX_PER_APPLICATION + " webhooks");
-        }
-        if (!sender.ping(draft.getUrl(), draft.getFormat())) {
-            throw new ValidationException("url", "The URL did not answer the ping with a 2xx status");
-        }
+        requireRoom(applicationId, draft.slots());
+        requirePing(draft);
         WebhookSubscription saved = subscriptionRepository.save(draft);
         subscriptions.invalidate();
         return mapper.toResponses(List.of(saved)).getFirst();
+    }
+
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public WebhookResponse update(Object principal, UUID applicationId, UUID webhookId, WebhookRequest request) {
+        requireManaged(applicationId, principal);
+        WebhookSubscription current = subscriptionRepository.requireOf(webhookId, applicationId);
+        WebhookSubscription draft = draft(applicationId, request);
+        requireRoom(applicationId, draft.slots() - current.slots());
+        boolean pinged = !draft.getUrl().equals(current.getUrl()) || draft.getFormat() != current.getFormat();
+        if (pinged) {
+            requirePing(draft);
+        }
+        return transactionTemplate.execute(status -> {
+            WebhookSubscription subscription = subscriptionRepository.requireForUpdate(webhookId, applicationId);
+            apply(draft, subscription);
+            if (pinged) {
+                subscription.setFailureStreak(0);
+            }
+            subscriptions.invalidate();
+            return mapper.toResponses(List.of(subscription)).getFirst();
+        });
     }
 
     @Transactional(readOnly = true)
@@ -80,7 +101,7 @@ public class WebhookSubscriptionService {
     @Transactional
     public WebhookResponse setActive(Object principal, UUID applicationId, UUID webhookId, boolean active) {
         requireManaged(applicationId, principal);
-        WebhookSubscription subscription = subscriptionRepository.requireOf(webhookId, applicationId);
+        WebhookSubscription subscription = subscriptionRepository.requireForUpdate(webhookId, applicationId);
         subscription.setActive(active);
         subscription.setFailureStreak(0);
         subscriptions.invalidate();
@@ -135,51 +156,70 @@ public class WebhookSubscriptionService {
         }
     }
 
+    private void requireRoom(UUID applicationId, int added) {
+        if (subscriptionRepository.countSlots(applicationId) + added > MAX_PER_APPLICATION) {
+            throw new ConflictException("An application can have at most " + MAX_PER_APPLICATION
+                    + " targets across all its webhooks");
+        }
+    }
+
+    private void requirePing(WebhookSubscription draft) {
+        if (!sender.ping(draft.getUrl(), draft.getFormat())) {
+            throw new ValidationException("url", "The URL did not answer the ping with a 2xx status");
+        }
+    }
+
+    private static void apply(WebhookSubscription draft, WebhookSubscription subscription) {
+        subscription.setUserId(draft.getUserId());
+        subscription.setUrl(draft.getUrl());
+        subscription.setFormat(draft.getFormat());
+        subscription.setEvents(draft.getEvents());
+        subscription.getTargets().clear();
+        subscription.getTargets().addAll(draft.getTargets());
+    }
+
     private WebhookSubscription draft(UUID applicationId, WebhookRequest request) {
         String rejection = sender.rejection(request.url());
         if (rejection != null) {
             throw new ValidationException("url", rejection);
         }
-        String targetId = Texts.trimToNull(request.targetId());
-        requireValidTarget(request.events(), request.targetType(), targetId);
+        requireValidTargets(request.events(), request.targets());
         return WebhookSubscription.builder()
                 .applicationId(applicationId)
-                .userId(consentingPlayer(applicationId, request, targetId))
+                .userId(consentingPlayer(applicationId, request))
                 .url(request.url())
                 .format(request.format() == null ? WebhookFormat.json : request.format())
                 .events(EnumSet.copyOf(request.events()))
-                .targetType(request.targetType())
-                .targetId(targetId)
+                .targets(new HashSet<>(request.targets()))
                 .build();
     }
 
-    private static void requireValidTarget(Set<WebhookEvent> events, WebhookTargetType type, String targetId) {
-        if ((type == null) != (targetId == null)) {
-            throw new ValidationException("targetId", "targetType and targetId go together");
+    private static void requireValidTargets(Set<WebhookEvent> events, Set<WebhookTarget> targets) {
+        for (WebhookTarget target : targets) {
+            requireValidId(target);
+            if (events.stream().noneMatch(event -> event.allows(target.type()))) {
+                throw new ValidationException("targets", "None of these events work with a " + target.type());
+            }
         }
-        if (type == WebhookTargetType.player && !targetId.chars().allMatch(Character::isDigit)) {
-            throw new ValidationException("targetId", "A player target is a user id");
-        }
-        if (type != null && type != WebhookTargetType.player && !isUuid(targetId)) {
-            throw new ValidationException("targetId", "A " + type + " target is a UUID");
-        }
-        events.stream().filter(event -> !event.allows(type)).findFirst().ifPresent(event -> {
-            throw new ValidationException("events", type == null
-                    ? event.wire() + " needs a target"
-                    : event.wire() + " cannot target a " + type);
-        });
-    }
-
-    private static boolean isUuid(String value) {
-        try {
-            UUID.fromString(value);
-            return true;
-        } catch (IllegalArgumentException e) {
-            return false;
+        for (WebhookEvent event : events) {
+            if (targets.isEmpty() ? !event.allows(null)
+                    : targets.stream().noneMatch(target -> event.allows(target.type()))) {
+                throw new ValidationException("events", event.wire() + " needs a target it works with");
+            }
         }
     }
 
-    private Long consentingPlayer(UUID applicationId, WebhookRequest request, String targetId) {
+    private static void requireValidId(WebhookTarget target) {
+        if (target.type() == WebhookTargetType.player) {
+            if (!target.id().matches("\\d{1,18}")) {
+                throw new ValidationException("targets", "A player target is a user id");
+            }
+        } else if (!target.id().equals(String.valueOf(Slugs.uuidOrNull(target.id())))) {
+            throw new ValidationException("targets", "A " + target.type() + " target is a lowercase UUID");
+        }
+    }
+
+    private Long consentingPlayer(UUID applicationId, WebhookRequest request) {
         Map<Boolean, Set<ApplicationScope>> scopes = request.events().stream()
                 .map(WebhookEvent::consent)
                 .filter(Objects::nonNull)
@@ -193,8 +233,10 @@ public class WebhookSubscriptionService {
         if (userId == null) {
             throw new ValidationException("userId", "These events need the player who authorized the application");
         }
-        if (request.events().contains(WebhookEvent.NOTIFICATION_CREATED) && !userId.toString().equals(targetId)) {
-            throw new ValidationException("targetId", "Notifications can only target the player who authorized");
+        if (request.events().contains(WebhookEvent.NOTIFICATION_CREATED) && request.targets().stream()
+                .anyMatch(target -> target.type() == WebhookTargetType.player
+                        && !target.id().equals(userId.toString()))) {
+            throw new ValidationException("targets", "Notifications can only target the player who authorized");
         }
         grantRepository.findById(new ApplicationGrantId(applicationId, userId))
                 .filter(grant -> grant.getScopes().containsAll(needed))

@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -44,8 +45,8 @@ public class WebhookController {
         return ResponseEntity.ok(webhookService.signingKey());
     }
 
-    @Operation(summary = "Add a webhook", description = "The URL gets a ping and has to answer 2xx. The owner "
-            + "or the application's own token can call this.")
+    @Operation(summary = "Add a webhook", description = "The URL gets a ping and has to answer 2xx. You can mix "
+            + "targets, and none means site-wide. The owner or the application's own token can call this.")
     @RequiresScope(ApplicationScope.WEBHOOKS_MANAGE)
     @PostMapping("/{id}/webhooks")
     public ResponseEntity<WebhookResponse> create(
@@ -61,6 +62,18 @@ public class WebhookController {
     public ResponseEntity<List<WebhookResponse>> list(@PathVariable UUID id,
             @AuthenticationPrincipal Object principal) {
         return ResponseEntity.ok(webhookService.list(principal, id));
+    }
+
+    @Operation(summary = "Edit a webhook", description = "Send the whole webhook again with your changes, anything "
+            + "you leave out gets cleared. A new URL or format gets a ping first.")
+    @RequiresScope(ApplicationScope.WEBHOOKS_MANAGE)
+    @PutMapping("/{id}/webhooks/{webhookId}")
+    public ResponseEntity<WebhookResponse> update(
+            @PathVariable UUID id,
+            @PathVariable UUID webhookId,
+            @Valid @RequestBody WebhookRequest request,
+            @AuthenticationPrincipal Object principal) {
+        return ResponseEntity.ok(webhookService.update(principal, id, webhookId, request));
     }
 
     @Operation(summary = "Turn a webhook on or off", description = "Turning it on clears the failure streak.")

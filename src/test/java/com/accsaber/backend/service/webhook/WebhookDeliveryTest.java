@@ -22,6 +22,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -36,6 +37,7 @@ import com.accsaber.backend.model.entity.webhook.WebhookDelivery;
 import com.accsaber.backend.model.entity.webhook.WebhookEvent;
 import com.accsaber.backend.model.entity.webhook.WebhookFormat;
 import com.accsaber.backend.model.entity.webhook.WebhookSubscription;
+import com.accsaber.backend.model.entity.webhook.WebhookTarget;
 import com.accsaber.backend.model.entity.webhook.WebhookTargetType;
 import com.accsaber.backend.repository.application.ApplicationRepository;
 import com.accsaber.backend.repository.webhook.WebhookDeliveryRepository;
@@ -56,8 +58,8 @@ class WebhookDeliveryTest {
     private static WebhookSubscription subscription(Long userId, WebhookTargetType type, String targetId,
             WebhookEvent... events) {
         return WebhookSubscription.builder().id(UUID.randomUUID()).applicationId(UUID.randomUUID()).userId(userId)
-                .url("https://example.com/hook").events(EnumSet.copyOf(List.of(events))).targetType(type)
-                .targetId(targetId).build();
+                .url("https://example.com/hook").events(EnumSet.copyOf(List.of(events)))
+                .targets(Set.of(new WebhookTarget(type, targetId))).build();
     }
 
     @Nested
@@ -174,6 +176,20 @@ class WebhookDeliveryTest {
             assertThat(saved.getValue()).hasSize(1);
             assertThat(saved.getValue().getFirst().getSubscriptionId()).isEqualTo(player.getId());
             assertThat(saved.getValue().getFirst().getPayload()).isEqualTo("{\"accuracy\":0.98}");
+        }
+
+        @Test
+        void aScoreMatchingTwoTargetsGoesOutOnceAndAnEventIgnoresTargetsItDoesNotWorkWith() {
+            WebhookSubscription mixed = subscription(null, WebhookTargetType.player, "7",
+                    WebhookEvent.SCORE_SUBMITTED, WebhookEvent.CRATE_OPENED);
+            mixed.setTargets(Set.of(new WebhookTarget(WebhookTargetType.player, "7"),
+                    new WebhookTarget(WebhookTargetType.clan, "c1"), new WebhookTarget(WebhookTargetType.map, "m1")));
+            when(subscriptionRepository.findByActiveTrue()).thenReturn(List.of(mixed));
+
+            assertThat(subscriptions.match(WebhookEvent.SCORE_SUBMITTED, List.of("player:7", "clan:c1", "map:m1")))
+                    .hasSize(1);
+            assertThat(subscriptions.match(WebhookEvent.SCORE_SUBMITTED, List.of("player:8", "map:m1"))).hasSize(1);
+            assertThat(subscriptions.match(WebhookEvent.CRATE_OPENED, List.of("map:m1"))).isEmpty();
         }
 
         @Test

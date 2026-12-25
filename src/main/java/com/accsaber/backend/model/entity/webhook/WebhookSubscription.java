@@ -2,6 +2,7 @@ package com.accsaber.backend.model.entity.webhook;
 
 import java.time.Instant;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 
@@ -9,13 +10,16 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -42,11 +46,11 @@ public class WebhookSubscription {
     @Column(name = "user_id")
     private Long userId;
 
-    @Column(nullable = false, updatable = false)
+    @Column(nullable = false)
     private String url;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, updatable = false, length = 16)
+    @Column(nullable = false, length = 16)
     @Builder.Default
     private WebhookFormat format = WebhookFormat.json;
 
@@ -55,12 +59,10 @@ public class WebhookSubscription {
     @Builder.Default
     private Set<WebhookEvent> events = EnumSet.noneOf(WebhookEvent.class);
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "target_type", length = 16)
-    private WebhookTargetType targetType;
-
-    @Column(name = "target_id", length = 64)
-    private String targetId;
+    @ElementCollection
+    @CollectionTable(name = "webhook_targets", joinColumns = @JoinColumn(name = "subscription_id"))
+    @Builder.Default
+    private Set<WebhookTarget> targets = new HashSet<>();
 
     @Column(nullable = false)
     @Builder.Default
@@ -72,4 +74,8 @@ public class WebhookSubscription {
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
+
+    public int slots() {
+        return Math.max(1, targets.size());
+    }
 }

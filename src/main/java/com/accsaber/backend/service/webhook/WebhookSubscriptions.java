@@ -15,6 +15,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 
 import com.accsaber.backend.model.entity.webhook.WebhookEvent;
 import com.accsaber.backend.model.entity.webhook.WebhookSubscription;
+import com.accsaber.backend.model.entity.webhook.WebhookTarget;
 import com.accsaber.backend.model.event.PlayersMergedEvent;
 import com.accsaber.backend.repository.webhook.WebhookSubscriptionRepository;
 import com.accsaber.backend.service.infra.AfterCommit;
@@ -70,12 +71,23 @@ public class WebhookSubscriptions {
         for (WebhookSubscription subscription : subscriptionRepository.findByActiveTrue()) {
             Match match = new Match(subscription.getId(), subscription.getApplicationId(),
                     subscription.getUserId());
-            String target = subscription.getTargetType() == null ? SITE_WIDE
-                    : subscription.getTargetType().key(subscription.getTargetId());
-            subscription.getEvents()
-                    .forEach(event -> byKey.computeIfAbsent(key(event, target), k -> new ArrayList<>()).add(match));
+            for (WebhookEvent event : subscription.getEvents()) {
+                targetKeys(subscription, event)
+                        .forEach(target -> byKey.computeIfAbsent(key(event, target), k -> new ArrayList<>())
+                                .add(match));
+            }
         }
         return byKey;
+    }
+
+    private static List<String> targetKeys(WebhookSubscription subscription, WebhookEvent event) {
+        if (subscription.getTargets().isEmpty()) {
+            return List.of(SITE_WIDE);
+        }
+        return subscription.getTargets().stream()
+                .filter(target -> event.allows(target.type()))
+                .map(WebhookTarget::key)
+                .toList();
     }
 
     private static String key(WebhookEvent event, String target) {
