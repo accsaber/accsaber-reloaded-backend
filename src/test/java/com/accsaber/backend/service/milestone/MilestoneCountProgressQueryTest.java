@@ -99,10 +99,25 @@ class MilestoneCountProgressQueryTest extends PostgresQueryTest {
         modifiedPlay("a", false);
         modifiedPlay("a", false);
         modifiedPlay("b", true);
+
+        assertThat(evaluateShipped(title)).isEqualTo(1.0);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "Purification begins", "Like an angel" })
+    @DisplayName("a clean score still counts once per map after a modified one replaces it")
+    void cleanScoresSurviveBeingReplaced(String title) throws Exception {
+        entityManager.createQuery("UPDATE Score s SET s.active = false").executeUpdate();
+        modifiedPlay("a", false);
+        modifiedPlay("d", false);
+
+        assertThat(evaluateShipped(title)).isEqualTo(3.0);
+    }
+
+    private Double evaluateShipped(String title) throws Exception {
         MilestoneQuerySpec spec = MilestoneQuerySpecCorpusTest.corpus().stream()
                 .filter(entry -> entry.title().equals(title)).findFirst().orElseThrow().querySpec();
-
-        assertThat(queryBuilderService.evaluate(spec, player.getId(), null)).isEqualTo(1.0);
+        return queryBuilderService.evaluate(spec, player.getId(), null);
     }
 
     private void modifiedPlay(String hash, boolean partial) {
