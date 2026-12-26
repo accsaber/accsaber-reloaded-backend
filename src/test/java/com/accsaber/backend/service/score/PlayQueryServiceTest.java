@@ -11,14 +11,23 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
 import com.accsaber.backend.exception.ResourceNotFoundException;
+import com.accsaber.backend.exception.ValidationException;
+import com.accsaber.backend.model.dto.request.score.PlayFilter;
+import com.accsaber.backend.model.dto.response.score.PlayResponse;
 import com.accsaber.backend.model.entity.map.MapDifficulty;
 import com.accsaber.backend.model.entity.score.Play;
+import com.accsaber.backend.model.entity.score.PlayEndType;
 import com.accsaber.backend.model.entity.user.UserSettingKey;
 import com.accsaber.backend.repository.score.PlayRepository;
 import com.accsaber.backend.repository.score.PlayRepository.PlayView;
@@ -80,13 +89,54 @@ class PlayQueryServiceTest {
         assertThat(service.findDetail(OWNER, ENDED, null).play().endedAt()).isEqualTo(ENDED.plusSeconds(2));
     }
 
+    @Test
+    void attemptsOfAMapAreFilteredAndSortedByWhatTheNotesSay() {
+        Instant low = ENDED;
+        Instant restart = ENDED.minusSeconds(1);
+        Instant miss = ENDED.minusSeconds(2);
+        Instant perfect = ENDED.minusSeconds(3);
+        Instant middle = ENDED.minusSeconds(4);
+        when(playRepository.findByUser(OWNER, DIFFICULTY_ID, null, false,
+                ScoreService.PLAY_MATCH_WINDOW.toSeconds(), Pageable.unpaged()))
+                .thenReturn(new PageImpl<>(List.of(play(low, PlayEndType.completed, true, 0, 0, 0),
+                        play(restart, PlayEndType.restarted, true, 15, 0, 0),
+                        play(miss, PlayEndType.completed, true, 241),
+                        play(perfect, PlayEndType.completed, true, 15, 0, 0),
+                        play(middle, PlayEndType.completed, true, 5, 0, 0))));
+        Pageable newest = PageRequest.of(0, 20);
+
+        assertThat(find(new PlayFilter(null, true, null, null), newest)).containsExactly(low, perfect, middle);
+        assertThat(find(new PlayFilter(null, false, 0.9, null), newest)).containsExactly(perfect, middle);
+        assertThat(find(new PlayFilter(null, false, 0.5, 0.9), newest)).containsExactly(low);
+        PlayFilter everything = new PlayFilter(null, false, null, null);
+        assertThat(find(everything, PageRequest.of(0, 20, Sort.by("accuracy").descending())))
+                .containsExactly(perfect, middle, low, miss, restart);
+        assertThat(find(everything, PageRequest.of(1, 2, Sort.by("accuracy")))).containsExactly(middle, perfect);
+    }
+
+    @Test
+    void accuracyNeedsAMap() {
+        assertThatThrownBy(() -> service.findByUser(OWNER, null, new PlayFilter(null, false, 0.9, null), null,
+                PageRequest.of(0, 20))).isInstanceOf(ValidationException.class);
+    }
+
+    private List<Instant> find(PlayFilter filter, Pageable pageable) {
+        return service.findByUser(OWNER, DIFFICULTY_ID, filter, null, pageable).map(PlayResponse::endedAt).toList();
+    }
+
     private void ended(PlayView... plays) {
         when(playRepository.findEndedBetween(any(), any(), any(), anyLong())).thenReturn(List.of(plays));
     }
 
     private static PlayView play(Instant endedAt, boolean scored) {
+        return play(endedAt, null, scored, 15, 0, 0);
+    }
+
+    private static PlayView play(Instant endedAt, PlayEndType endType, boolean scored, int... cuts) {
+        byte[] columns = new byte[cuts.length];
+        IntStream.range(0, cuts.length).forEach(i -> columns[i] = (byte) cuts[i]);
         return new PlayMapperTest.View(Play.builder().userId(OWNER).endedAt(endedAt).mapDifficultyId(DIFFICULTY_ID)
-                .modifierIds(new UUID[0]).cuts(Deflate.compress(new byte[] { 15, 0, 0 }))
+                .endType(endType).modifierIds(new UUID[0]).cuts(Deflate.compress(columns))
                 .bombHits(NoteLayouts.encode(List.of())).replayId(REPLAY_ID).build(),
                 MapDifficulty.builder().map(new com.accsaber.backend.model.entity.map.Map()).maxScore(115).build(),
                 scored);

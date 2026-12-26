@@ -8,14 +8,19 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.ToLongFunction;
+import java.util.stream.Stream;
 
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.accsaber.backend.exception.ResourceNotFoundException;
+import com.accsaber.backend.exception.ValidationException;
+import com.accsaber.backend.model.dto.request.score.PlayFilter;
 import com.accsaber.backend.model.dto.response.ModifierResponse;
 import com.accsaber.backend.model.dto.response.map.MapPlaysResponse;
 import com.accsaber.backend.model.dto.response.map.MapPlaysResponse.Stop;
@@ -49,11 +54,32 @@ public class PlayQueryService {
     private final UserRelationService userRelationService;
     private final ModifierService modifierService;
 
-    public Page<PlayResponse> findByUser(Long userId, UUID mapDifficultyId, Long viewerUserId, Pageable pageable) {
+    public Page<PlayResponse> findByUser(Long userId, UUID mapDifficultyId, PlayFilter filter, Long viewerUserId,
+            Pageable pageable) {
         Long playerId = duplicateUserService.resolvePrimaryUserId(userId);
-        Page<PlayView> plays = playRepository.findByUser(playerId, mapDifficultyId,
+        Pageable page = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
+        Sort.Order byAccuracy = pageable.getSort().getOrderFor("accuracy");
+        boolean readsNotes = filter.readsNotes() || byAccuracy != null;
+        if (readsNotes && mapDifficultyId == null) {
+            throw new ValidationException("mapDifficultyId",
+                    "Required to filter by full combo or to filter or sort by accuracy");
+        }
+        Page<PlayResponse> plays = toResponses(playRepository.findByUser(playerId, mapDifficultyId, filter.endType(),
                 seesEveryPlay(viewerUserId, playerId), ScoreService.PLAY_MATCH_WINDOW.toSeconds(),
-                PageRequest.of(pageable.getPageNumber(), pageable.getPageSize()));
+                readsNotes ? Pageable.unpaged() : page));
+        return readsNotes ? narrow(plays, filter, byAccuracy, page) : plays;
+    }
+
+    private static Page<PlayResponse> narrow(Page<PlayResponse> plays, PlayFilter filter, Sort.Order byAccuracy,
+            Pageable page) {
+        Stream<PlayResponse> matching = plays.stream().filter(play -> matches(play, filter));
+        List<PlayResponse> narrowed = (byAccuracy == null ? matching : matching.sorted(accuracyOrder(byAccuracy)))
+                .toList();
+        return new PageImpl<>(narrowed.stream().skip(page.getOffset()).limit(page.getPageSize()).toList(), page,
+                narrowed.size());
+    }
+
+    private Page<PlayResponse> toResponses(Page<PlayView> plays) {
         Map<UUID, Chart> charts = noteLayoutService.findCharts(plays.stream()
                 .map(play -> play.getPlay().getMapDifficultyId())
                 .distinct()
@@ -61,6 +87,34 @@ public class PlayQueryService {
         List<ModifierResponse> modifiers = modifierService.findAllActive();
         return plays.map(
                 play -> PlayMapper.toResponse(play, charts.get(play.getPlay().getMapDifficultyId()), modifiers));
+    }
+
+    private static boolean matches(PlayResponse play, PlayFilter filter) {
+        if (filter.fullCombo() && !isFullCombo(play)) {
+            return false;
+        }
+        if (!filter.hasAccuracyRange()) {
+            return true;
+        }
+        Double accuracy = finalAccuracy(play);
+        return accuracy != null
+                && (filter.minAccuracy() == null || accuracy >= filter.minAccuracy())
+                && (filter.maxAccuracy() == null || accuracy <= filter.maxAccuracy());
+    }
+
+    private static boolean isFullCombo(PlayResponse play) {
+        return play.endType() == PlayEndType.completed
+                && play.misses() + play.badCuts() + play.bombHits() == 0
+                && (play.wallHits() == null || play.wallHits() == 0);
+    }
+
+    private static Double finalAccuracy(PlayResponse play) {
+        return play.endType() == PlayEndType.completed ? play.accuracy() : null;
+    }
+
+    private static Comparator<PlayResponse> accuracyOrder(Sort.Order order) {
+        Comparator<Double> direction = order.isAscending() ? Comparator.naturalOrder() : Comparator.reverseOrder();
+        return Comparator.comparing(PlayQueryService::finalAccuracy, Comparator.nullsLast(direction));
     }
 
     public PlayDetailResponse findDetail(Long userId, Instant endedAt, Long viewerUserId) {

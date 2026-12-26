@@ -4,17 +4,20 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.accsaber.backend.model.dto.request.score.PlayFilter;
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse;
 import com.accsaber.backend.model.dto.response.score.PlayNoteResponse;
 import com.accsaber.backend.model.dto.response.score.PlayResponse;
@@ -34,14 +37,17 @@ public class PlayController {
     private final PlayQueryService playQueryService;
 
     @Operation(summary = "Plays", description = "Every attempt sent by the plugin, newest first. Filter by "
-            + "mapDifficultyId. Private ones only show if you're allowed to see them.")
+            + "mapDifficultyId and endType. With a mapDifficultyId you can also filter by fullCombo and by minAccuracy "
+            + "and maxAccuracy from 0 to 1, or sort by accuracy. "
+            + "Private ones only show if you're allowed to see them.")
     @GetMapping
     public ResponseEntity<Page<PlayResponse>> getPlays(
             @PathVariable Long userId,
             @RequestParam(required = false) UUID mapDifficultyId,
+            @ParameterObject @ModelAttribute PlayFilter filter,
             @AuthenticationPrincipal PlayerUserDetails principal,
             @PageableDefault(size = 20) Pageable pageable) {
-        return ResponseEntity.ok(playQueryService.findByUser(userId, mapDifficultyId,
+        return ResponseEntity.ok(playQueryService.findByUser(userId, mapDifficultyId, filter,
                 PlayerUserDetails.idOrNull(principal), pageable));
     }
 

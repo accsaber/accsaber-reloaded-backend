@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 import com.accsaber.backend.PostgresQueryTest;
 import com.accsaber.backend.model.entity.map.Difficulty;
@@ -104,6 +105,10 @@ class PlayQueryTest extends PostgresQueryTest {
         assertThat(endTypes(null, true))
                 .containsExactly(PlayEndType.failed, PlayEndType.completed, PlayEndType.quit);
         assertThat(endTypes(null, false)).containsExactly(PlayEndType.completed);
+        assertThat(playRepository.findByUser(1L, null, List.of(PlayEndType.quit, PlayEndType.failed), true, WINDOW,
+                PageRequest.of(0, 1)).getTotalElements()).isEqualTo(2);
+        assertThat(playRepository.findByUser(1L, null, List.of(PlayEndType.quit), false, WINDOW,
+                Pageable.unpaged())).isEmpty();
         assertThat(playRepository.findEndedBetween(1L, ENDED, ENDED.plusSeconds(1), WINDOW))
                 .extracting(PlayView::getScored).containsExactlyInAnyOrder(true, false);
     }
@@ -166,9 +171,10 @@ class PlayQueryTest extends PostgresQueryTest {
     }
 
     private List<PlayEndType> endTypes(UUID difficultyId, boolean everyPlay) {
-        Page<PlayView> plays = playRepository.findByUser(1L, difficultyId, everyPlay, WINDOW, PageRequest.of(0, 1));
+        Page<PlayView> plays = playRepository.findByUser(1L, difficultyId, null, everyPlay, WINDOW,
+                PageRequest.of(0, 1));
         return IntStream.range(0, plays.getTotalPages())
-                .mapToObj(page -> playRepository.findByUser(1L, difficultyId, everyPlay, WINDOW,
+                .mapToObj(page -> playRepository.findByUser(1L, difficultyId, null, everyPlay, WINDOW,
                         PageRequest.of(page, 1)))
                 .flatMap(Page::stream)
                 .map(play -> play.getPlay().getEndType())

@@ -1,6 +1,7 @@
 package com.accsaber.backend.repository.score;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -36,6 +37,7 @@ public interface PlayRepository extends JpaRepository<Play, Play.Key> {
             """;
 
     String VISIBLE = " AND (:mapDifficultyId IS NULL OR p.mapDifficultyId = :mapDifficultyId)"
+            + " AND (:endTypes IS NULL OR p.endType IN :endTypes)"
             + " AND (:everyPlay = true OR " + IS_SCORED + ")";
 
     interface PlayView {
@@ -63,7 +65,8 @@ public interface PlayRepository extends JpaRepository<Play, Play.Key> {
     @Query(value = VIEW + VISIBLE + " ORDER BY p.endedAt DESC",
             countQuery = "SELECT COUNT(p) FROM Play p WHERE p.userId = :userId" + VISIBLE)
     Page<PlayView> findByUser(@Param("userId") Long userId, @Param("mapDifficultyId") UUID mapDifficultyId,
-            @Param("everyPlay") boolean everyPlay, @Param("window") long window, Pageable pageable);
+            @Param("endTypes") Collection<PlayEndType> endTypes, @Param("everyPlay") boolean everyPlay,
+            @Param("window") long window, Pageable pageable);
 
     @Query(VIEW + " AND p.endedAt BETWEEN :from AND :to")
     List<PlayView> findEndedBetween(@Param("userId") Long userId, @Param("from") Instant from,
