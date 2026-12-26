@@ -46,6 +46,7 @@ import com.accsaber.backend.model.entity.mission.MissionStatus;
 import com.accsaber.backend.model.entity.mission.MissionTemplate;
 import com.accsaber.backend.model.entity.mission.MissionType;
 import com.accsaber.backend.model.entity.mission.UserMission;
+import com.accsaber.backend.model.entity.user.User;
 import com.accsaber.backend.model.entity.user.UserRelationType;
 import com.accsaber.backend.model.event.CampaignCompletedEvent;
 import com.accsaber.backend.model.event.SharedMissionCompletedEvent;
@@ -111,6 +112,7 @@ class MissionProgressServiceTest {
                 ReflectionTestUtils.setField(service, "missionsEnabled", true);
                 mapDifficultyId = UUID.randomUUID();
                 lenient().when(userRepository.findById(anyLong())).thenReturn(Optional.empty());
+                lenient().when(userMissionRepository.claimCompletion(any(), any())).thenReturn(1);
         }
 
         private UserMission mission(MissionType type) {
@@ -540,6 +542,45 @@ class MissionProgressServiceTest {
                         verify(levelUpAwardService, times(1))
                                         .addMissionXp(eq(USER_ID), any(), eq((double) (100)));
                         verify(eventMissionService, times(1)).onEventMissionCompleted(eq(window), eq(USER_ID));
+                }
+        }
+
+        @Nested
+        class SettleReached {
+
+                private UserMission reached() {
+                        UserMission m = mission(MissionType.STREAK_SUM_N);
+                        m.setUser(User.builder().id(USER_ID).build());
+                        m.setTargetCount(125);
+                        m.setProgressCount(140);
+                        m.setXpReward(200);
+                        when(userMissionRepository.findById(m.getId())).thenReturn(Optional.of(m));
+                        return m;
+                }
+
+                @Test
+                void paysTheMissionAndTheEventBonusAtTheEarnedTime() {
+                        UserMission m = reached();
+                        Instant earnedAt = Instant.parse("2026-12-20T10:00:00Z");
+                        m.setCompletedAt(earnedAt);
+
+                        service.settleReached(m.getId());
+
+                        assertThat(m.getStatus()).isEqualTo(MissionStatus.completed);
+                        assertThat(m.getCompletedAt()).isEqualTo(earnedAt);
+                        verify(levelUpAwardService).addMissionXp(USER_ID, m.getTemplate(), 200.0);
+                        verify(eventMissionService).onEventMissionCompleted(m, USER_ID);
+                }
+
+                @Test
+                void paysNothingWhenAScoreCompletedItFirst() {
+                        UserMission m = reached();
+                        when(userMissionRepository.claimCompletion(any(), any())).thenReturn(0);
+
+                        service.settleReached(m.getId());
+
+                        verify(levelUpAwardService, never()).addMissionXp(any(), any(), any());
+                        verify(eventMissionService, never()).onEventMissionCompleted(any(), any());
                 }
         }
 

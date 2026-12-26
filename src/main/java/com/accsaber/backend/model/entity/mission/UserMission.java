@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.DynamicUpdate;
 
 import com.accsaber.backend.model.entity.Category;
 import com.accsaber.backend.model.entity.clan.Clan;
@@ -29,6 +30,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
+@DynamicUpdate
 @Table(name = "user_missions")
 @Getter
 @Setter

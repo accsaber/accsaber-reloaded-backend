@@ -339,6 +339,30 @@ public interface UserMissionRepository extends JpaRepository<UserMission, UUID> 
                         """, nativeQuery = true)
         double sumClanXpGainedLast24h(@Param("userId") Long userId);
 
+        @Modifying(flushAutomatically = true)
+        @Query("""
+                        UPDATE UserMission m
+                        SET m.status = com.accsaber.backend.model.entity.mission.MissionStatus.completed,
+                            m.completedAt = :completedAt
+                        WHERE m.id = :id
+                          AND m.status = com.accsaber.backend.model.entity.mission.MissionStatus.active
+                        """)
+        int claimCompletion(@Param("id") UUID id, @Param("completedAt") Instant completedAt);
+
+        @Query("""
+                        SELECT m.id FROM UserMission m
+                        JOIN m.user u
+                        WHERE m.pool = com.accsaber.backend.model.entity.mission.MissionPool.event
+                          AND m.status = com.accsaber.backend.model.entity.mission.MissionStatus.active
+                          AND u.active = true
+                          AND u.banned = false
+                          AND (m.progressCount >= m.targetCount
+                               OR m.progressCount >= m.targetXp
+                               OR m.progressAp >= m.targetAp)
+                        ORDER BY m.completedAt ASC NULLS LAST, m.assignedAt ASC
+                        """)
+        List<UUID> findReachedEventMissionIds();
+
         long countByUser_IdAndTemplate_IdAndStatus(Long userId, UUID templateId, MissionStatus status);
 
         long countByTemplate_IdAndUserIsNullAndStatus(UUID templateId, MissionStatus status);

@@ -2,7 +2,7 @@
 
 Daily and weekly objectives, tailored per player. Targets are built from each player's per-category skill, top AP, "AP for one gain" threshold, recent streaks, and the actual leaderboard on the picked map. Before touching any constant in here,
 
-This only covers assignment and calibration. Mission completion lives in `MissionProgressService` and runs off score-submitted events.
+This only covers assignment and calibration. Mission completion lives in `MissionProgressService` and runs off score-submitted events. If you lower the target of a live event mission, `EventMissionSettleScheduler` completes and pays the rows that are already at or past it within 15 minutes, oldest `completed_at` first.
 
 ---
 

@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
+import com.accsaber.backend.exception.ResourceNotFoundException;
 import com.accsaber.backend.model.dto.EventMissionTargets;
 import com.accsaber.backend.model.dto.response.mission.MissionCompletedResponse;
 import com.accsaber.backend.model.dto.response.score.ScoreResponse;
@@ -453,7 +454,18 @@ public class MissionProgressService {
         return mission.getTargetMapDifficulty().getId().equals(score.getMapDifficultyId());
     }
 
+    @Transactional
+    public void settleReached(UUID missionId) {
+        UserMission mission = userMissionRepository.findById(missionId)
+                .orElseThrow(() -> new ResourceNotFoundException("UserMission", missionId));
+        Instant earnedAt = mission.getCompletedAt() != null ? mission.getCompletedAt() : Instant.now();
+        completeMission(mission, mission.getUser().getId(), earnedAt);
+    }
+
     private void completeMission(UserMission mission, Long userId, Instant completedAt) {
+        if (userMissionRepository.claimCompletion(mission.getId(), completedAt) == 0) {
+            return;
+        }
         mission.setStatus(MissionStatus.completed);
         mission.setCompletedAt(completedAt);
 
