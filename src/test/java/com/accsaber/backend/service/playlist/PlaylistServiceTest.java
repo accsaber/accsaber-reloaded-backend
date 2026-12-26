@@ -130,7 +130,7 @@ class PlaylistServiceTest {
 
     @Test
     void aClanWarPoolDownloadsAsABplistNamedAfterTheWar() {
-        when(playlistAssembler.loadCategoryImage("overall")).thenReturn("data:image/png;base64,OVERALL");
+        when(playlistAssembler.loadCategoryImage("clan_war")).thenReturn("data:image/png;base64,WAR");
         when(playlistAssembler.assemble(anyString(), anyString(), anyString(), any())).thenReturn(Map.of());
 
         var file = playlistService.generateClanWarPlaylist(

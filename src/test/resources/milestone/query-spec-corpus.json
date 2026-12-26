@@ -1196,15 +1196,15 @@
     "comparison": "GTE",
     "querySpec": {
       "select": {
-        "function": "COUNT",
-        "column": "id"
+        "function": "COUNT_DISTINCT",
+        "column": "map_difficulty_id"
       },
       "from": "scores",
       "filters": [
         {
-          "column": "active",
+          "column": "partial",
           "operator": "=",
-          "value": true
+          "value": false
         },
         {
           "column": "id",
@@ -1676,15 +1676,15 @@
     "comparison": "GTE",
     "querySpec": {
       "select": {
-        "function": "COUNT",
-        "column": "id"
+        "function": "COUNT_DISTINCT",
+        "column": "map_difficulty_id"
       },
       "from": "scores",
       "filters": [
         {
-          "column": "active",
+          "column": "partial",
           "operator": "=",
-          "value": true
+          "value": false
         },
         {
           "column": "id",

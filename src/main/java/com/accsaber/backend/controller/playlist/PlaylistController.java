@@ -74,6 +74,15 @@ public class PlaylistController {
                                 "accsaber-reloaded-unranked-" + category.replace("_", "-") + ".bplist", null);
         }
 
+        @Operation(summary = "Suggested maps")
+        @GetMapping(value = "/suggested/{category}", produces = "application/json")
+        public ResponseEntity<Map<String, Object>> getSuggestedPlaylistByPath(
+                        @Parameter(description = "Category code, like true_acc") @PathVariable String category) {
+                return bplist(playlistService.generateSuggestedPlaylist(category,
+                                syncUrl("/v1/playlists/suggested/{category}", category)),
+                                "accsaber-reloaded-suggested-" + category.replace("_", "-") + ".bplist", null);
+        }
+
         @Operation(summary = "Snipe playlist", description = "Maps where the target beats you, closest "
                 + "gap first. Covers every category. Cover image is the target's avatar.")
         @GetMapping(value = "/snipe/{sniperId}/{targetId}", produces = "application/json")

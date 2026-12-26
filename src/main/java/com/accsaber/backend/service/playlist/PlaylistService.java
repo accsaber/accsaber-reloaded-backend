@@ -95,7 +95,7 @@ public class PlaylistService {
 
         return playlistAssembler.assemble(
                 "AccSaber " + category.getName() + " Missing Maps - " + user.getName(),
-                playlistAssembler.loadCategoryImage(categoryCode),
+                playlistAssembler.loadCategoryImage("missing_" + categoryCode),
                 syncUrl,
                 missing);
     }
@@ -104,21 +104,32 @@ public class PlaylistService {
     public Map<String, Object> generateUnrankedPlaylist(String categoryCode, String syncUrl) {
         Category category = categoryRepository.requireActiveByCode(categoryCode);
 
-        List<MapDifficulty> unrankedDifficulties = mapDifficultyRepository.findPlaylistDifficulties(
-                playlistCategoryId(category),
-                List.of(MapDifficultyStatus.QUEUE, MapDifficultyStatus.QUALIFIED),
-                Sort.by(Sort.Direction.DESC, "createdAt"));
-
         return playlistAssembler.assemble(
                 "AccSaber " + category.getName() + " Queued Maps",
                 playlistAssembler.loadCategoryImage("unranked"),
                 syncUrl,
-                unrankedDifficulties);
+                unrankedDifficulties(category, MapDifficultyStatus.QUEUE, MapDifficultyStatus.QUALIFIED));
+    }
+
+    @Cacheable(value = "unrankedPlaylists", key = "'suggested:' + #categoryCode")
+    public Map<String, Object> generateSuggestedPlaylist(String categoryCode, String syncUrl) {
+        Category category = categoryRepository.requireActiveByCode(categoryCode);
+
+        return playlistAssembler.assemble(
+                "AccSaber " + category.getName() + " Suggested Maps",
+                playlistAssembler.loadCategoryImage("suggested"),
+                syncUrl,
+                unrankedDifficulties(category, MapDifficultyStatus.SUGGESTED));
     }
 
     private List<MapDifficulty> rankedDifficulties(Category category) {
         return mapDifficultyRepository.findPlaylistDifficulties(playlistCategoryId(category),
                 List.of(MapDifficultyStatus.RANKED), Sort.by(Sort.Direction.DESC, "rankedAt"));
+    }
+
+    private List<MapDifficulty> unrankedDifficulties(Category category, MapDifficultyStatus... statuses) {
+        return mapDifficultyRepository.findPlaylistDifficulties(playlistCategoryId(category),
+                List.of(statuses), Sort.by(Sort.Direction.DESC, "createdAt"));
     }
 
     private UUID playlistCategoryId(Category category) {
@@ -146,7 +157,7 @@ public class PlaylistService {
 
     public PlaylistFile generateClanWarPlaylist(ClanWarPoolService.PlaylistSource source, String syncUrl) {
         return new PlaylistFile(playlistAssembler.assemble(source.title(),
-                playlistAssembler.loadCategoryImage(OVERALL_CODE), syncUrl, source.difficulties()),
+                playlistAssembler.loadCategoryImage("clan_war"), syncUrl, source.difficulties()),
                 Slugs.slugify(source.title()) + ".bplist");
     }
 

@@ -7,6 +7,8 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 
@@ -16,12 +18,14 @@ import com.accsaber.backend.model.dto.MilestoneQuerySpec.FilterSpec;
 import com.accsaber.backend.model.dto.MilestoneQuerySpec.HavingSpec;
 import com.accsaber.backend.model.dto.MilestoneQuerySpec.SelectSpec;
 import com.accsaber.backend.model.entity.Category;
+import com.accsaber.backend.model.entity.Modifier;
 import com.accsaber.backend.model.entity.map.Difficulty;
 import com.accsaber.backend.model.entity.map.Map;
 import com.accsaber.backend.model.entity.map.MapDifficulty;
 import com.accsaber.backend.model.entity.map.MapDifficultyStatus;
 import com.accsaber.backend.model.entity.milestone.Milestone;
 import com.accsaber.backend.model.entity.score.Score;
+import com.accsaber.backend.model.entity.score.ScoreModifierLink;
 import com.accsaber.backend.model.entity.user.User;
 import com.accsaber.backend.service.milestone.MilestoneQueryBuilderService.Progress;
 import com.accsaber.backend.service.milestone.source.ItemSources;
@@ -86,6 +90,32 @@ class MilestoneCountProgressQueryTest extends PostgresQueryTest {
         assertThat(reached.gateFraction()).isEqualTo(1.0);
         assertThat(missed.value()).isEqualTo(0.95);
         assertThat(missed.gateFraction()).isEqualTo(0.8);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "Training Wheels", "Chemical Warfare" })
+    @DisplayName("a modified play still counts once per map after a clean score replaces it")
+    void modifiedPlaysSurviveBeingReplaced(String title) throws Exception {
+        modifiedPlay("a", false);
+        modifiedPlay("a", false);
+        modifiedPlay("b", true);
+        MilestoneQuerySpec spec = MilestoneQuerySpecCorpusTest.corpus().stream()
+                .filter(entry -> entry.title().equals(title)).findFirst().orElseThrow().querySpec();
+
+        assertThat(queryBuilderService.evaluate(spec, player.getId(), null)).isEqualTo(1.0);
+    }
+
+    private void modifiedPlay(String hash, boolean partial) {
+        MapDifficulty difficulty = entityManager
+                .createQuery("SELECT d FROM MapDifficulty d WHERE d.map.songHash = :hash", MapDifficulty.class)
+                .setParameter("hash", hash).getSingleResult();
+        Modifier modifier = entityManager
+                .createQuery("SELECT m FROM Modifier m WHERE m.code = 'FS'", Modifier.class).getSingleResult();
+        Score score = Score.builder().user(player).mapDifficulty(difficulty).score(900_000).scoreNoMods(900_000)
+                .rank(1).rankWhenSet(1).ap(100.0).weightedAp(100.0).active(false).partial(partial).build();
+        entityManager.persist(score);
+        entityManager.persist(ScoreModifierLink.builder().score(score).modifier(modifier).build());
+        entityManager.flush();
     }
 
     private Milestone accuracyOnEveryMap(double target) {
