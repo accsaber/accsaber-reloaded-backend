@@ -619,9 +619,11 @@ class ResponseJsonShapeTest {
 
     @Test
     void mapOfTheDayNestsTheMapAndLeavesOutWhatItDoesNotKnow() {
-        JsonNode scheduled = json(new MapOfTheDayResponse(LocalDate.of(2026, 1, 2), null, null, null, null, null,
-                null));
+        JsonNode scheduled = json(new MapOfTheDayResponse(LocalDate.of(2026, 1, 2), null, null, null, 50, 10,
+                1000, null, null));
         assertThat(scheduled.get("day").asString()).isEqualTo("2026-01-02");
+        assertThat(scheduled.get("baseXp").asInt()).isEqualTo(50);
+        assertThat(scheduled.get("xpPerPlayer").asInt()).isEqualTo(10);
         assertThat(scheduled.has("finished")).isFalse();
 
         JsonNode entry = json(new MapOfTheDayScoreResponse(1, PLAYER, A, 950_000, 0.95, T1));

@@ -16,6 +16,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.accsaber.backend.exception.ResourceNotFoundException;
+import com.accsaber.backend.model.dto.EventMissionTargets;
+import com.accsaber.backend.model.dto.response.map.PublicMapDifficultyResponse;
 import com.accsaber.backend.model.dto.response.mission.MapOfTheDayResponse;
 import com.accsaber.backend.model.dto.response.mission.MapOfTheDayScoreResponse;
 import com.accsaber.backend.model.entity.mission.MapOfTheDay;
@@ -83,13 +85,15 @@ public class MapOfTheDayQueryService {
     }
 
     static MapOfTheDayResponse toResponse(MapOfTheDay entry, Boolean finished) {
+        PublicMapDifficultyResponse map = MapService.toPublicDifficultyResponse(entry.getMapDifficulty());
         UserMission mission = entry.getMission();
-        return new MapOfTheDayResponse(entry.getDay(), MapService.toPublicDifficultyResponse(entry.getMapDifficulty()),
-                mission == null ? null : mission.getProgressCount(),
-                mission == null ? null : MapOfTheDayService.xpEach(mission),
-                mission == null ? null : mission.getTemplate().getEventTargets().maxXp(),
-                mission == null ? null : mission.getExpiresAt(),
-                finished);
+        if (mission == null) {
+            return new MapOfTheDayResponse(entry.getDay(), map, null, null, null, null, null, null, finished);
+        }
+        EventMissionTargets targets = mission.getTemplate().getEventTargets();
+        return new MapOfTheDayResponse(entry.getDay(), map, mission.getProgressCount(),
+                MapOfTheDayService.xpEach(mission), mission.getTemplate().getFixedXp(), targets.xpPerPlayer(),
+                targets.maxXp(), mission.getExpiresAt(), finished);
     }
 
     private static MapOfTheDayScoreResponse toScoreResponse(Score score, long rank, Integer maxScore) {

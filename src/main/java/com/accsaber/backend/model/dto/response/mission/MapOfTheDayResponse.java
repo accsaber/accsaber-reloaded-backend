@@ -8,5 +8,5 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record MapOfTheDayResponse(LocalDate day, PublicMapDifficultyResponse map, Integer players, Integer xp,
-        Integer maxXp, Instant endsAt, Boolean finished) {
+        Integer baseXp, Integer xpPerPlayer, Integer maxXp, Instant endsAt, Boolean finished) {
 }

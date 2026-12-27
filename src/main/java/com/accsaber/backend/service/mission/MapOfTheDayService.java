@@ -117,6 +117,6 @@ public class MapOfTheDayService {
         }
         EventMissionTargets targets = mission.getTemplate().getEventTargets();
         return Math.min(targets.maxXp(),
-                mission.getXpReward() + targets.xpPerPlayer() * mission.getProgressCount());
+                mission.getTemplate().getFixedXp() + targets.xpPerPlayer() * mission.getProgressCount());
     }
 }

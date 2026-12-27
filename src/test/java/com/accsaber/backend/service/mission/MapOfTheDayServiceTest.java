@@ -140,6 +140,7 @@ class MapOfTheDayServiceTest extends PostgresQueryTest {
         MapOfTheDayResponse opened = queryService.today(null);
         assertThat(opened.map().getId()).isEqualTo(next.getId());
         assertThat(opened.xp()).isEqualTo(50);
+        assertThat(Math.min(opened.maxXp(), opened.baseXp() + opened.xpPerPlayer() * playersThatDay)).isEqualTo(xp);
         assertThat(opened.endsAt()).isEqualTo(rollover.nextRollover(MissionPool.daily, NOW));
         assertThat(queryService.history(null, PageRequest.of(0, 5)).getContent()).singleElement()
                 .satisfies(day -> assertThat(day.xp()).isEqualTo(xp));
