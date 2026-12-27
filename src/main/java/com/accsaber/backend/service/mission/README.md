@@ -293,7 +293,7 @@ XP and item both, one player per transaction. `rewarded_at` gets set before the 
 
 One map a day for everyone, from 4am to 4am. It's a community mission underneath, so the counter, the rewards and the XP rebuild are the ones above. `maps_of_the_day` has one row per day with its map and its mission, and that's how we know what was already shown.
 
-- **XP** - 50 for everyone who finishes it, plus 10 per player, up to 500 (`fixed_xp`, `xpPerPlayer` and `maxXp` on the `map_of_the_day` template). It's worked out when the day closes, so playing early doesn't get you less. You count once a day, no partials and no No Fail.
+- **XP** - 50 for everyone who finishes it, plus 10 per player, up to 1000 (`fixed_xp`, `xpPerPlayer` and `maxXp` on the `map_of_the_day` template). It's worked out when the day closes, so playing early doesn't get you less. You count once a day, no partials and no No Fail.
 - **The map** - the category that has waited the longest goes next, then a random ranked map from it that 10+ people played in the last 30 days. A map that was already up is a lot less likely to come back and it takes 180 days to be like new again.
 - **Set by hand** - ranking can set any day from tomorrow on, that wins over the random one. If that map gets unranked before its day, it picks a random one.
 - **`rollOver`** - closes yesterday and opens today. It runs right before the dailies roll, as `PLAY_SPECIFIC_MAP` needs the map, and again every 10 minutes in case the server was down at 4am.

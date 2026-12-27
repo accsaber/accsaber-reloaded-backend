@@ -124,7 +124,7 @@ class MapOfTheDayServiceTest extends PostgresQueryTest {
     }
 
     @ParameterizedTest(name = "{0} players -> {1} XP")
-    @CsvSource({ "1, 60", "44, 490", "45, 500", "85, 500" })
+    @CsvSource({ "1, 60", "94, 990", "95, 1000", "135, 1000" })
     void closingADayPaysEveryPlayerTenMoreXpThanTheLastUpToTheCap(int playersThatDay, int xp) {
         UserMission ended = endedYesterday(playersThatDay);
         MapDifficulty next = playedMap("tech_acc");
