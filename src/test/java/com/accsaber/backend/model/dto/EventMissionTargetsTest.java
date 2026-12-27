@@ -30,9 +30,16 @@ class EventMissionTargetsTest {
 
     @Test
     void roundTripsThroughJson() throws Exception {
-        EventMissionTargets original = new EventMissionTargets(UUID.randomUUID(), null, "76561198000000001",
-                null, 5.0, null, 10, null, null, null,
-                Instant.parse("2023-01-01T00:00:00Z"), null, true, true, null, 5);
+        EventMissionTargets original = EventMissionTargets.builder()
+                .categoryId(UUID.randomUUID())
+                .playerId("76561198000000001")
+                .ap(5.0)
+                .count(10)
+                .rankedBefore(Instant.parse("2023-01-01T00:00:00Z"))
+                .curatedOnly(true)
+                .requirePass(true)
+                .maxPerUser(5)
+                .build();
 
         EventMissionTargets round = mapper.readValue(mapper.writeValueAsString(original),
                 EventMissionTargets.class);

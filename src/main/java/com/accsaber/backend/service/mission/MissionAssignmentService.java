@@ -11,13 +11,11 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -40,7 +38,6 @@ import com.accsaber.backend.repository.user.UserCategorySkillRepository;
 import com.accsaber.backend.repository.user.UserCategoryStatisticsRepository;
 import com.accsaber.backend.repository.user.UserRepository;
 import com.accsaber.backend.service.item.ItemAwardService;
-import com.accsaber.backend.util.Rounding;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -69,18 +66,6 @@ public class MissionAssignmentService {
     private final TransactionTemplate transactionTemplate;
     @Qualifier("backfillExecutor")
     private final Executor backfillExecutor;
-
-    @Scheduled(cron = "${accsaber.scheduler.mission-daily-cron:0 0 4 * * *}")
-    public void runDailyCron() {
-        log.info("Daily mission rollover starting");
-        purgeAndRollPool(MissionPool.daily, false);
-    }
-
-    @Scheduled(cron = "${accsaber.scheduler.mission-weekly-cron:0 5 4 * * MON}")
-    public void runWeeklyCron() {
-        log.info("Weekly mission rollover starting");
-        purgeAndRollPool(MissionPool.weekly, false);
-    }
 
     public boolean bootstrapIfEmpty() {
         if (userMissionRepository.count() > 0) {
@@ -173,7 +158,7 @@ public class MissionAssignmentService {
         List<MissionTemplate> daily = templateRepository.findByPoolAndActiveTrue(MissionPool.daily);
         List<MissionTemplate> weekly = templateRepository.findByPoolAndActiveTrue(MissionPool.weekly);
         List<Item> poolable = itemRepository.findByMissionPoolableTrueAndActiveTrueAndDeprecatedFalse();
-        return new MissionPoolCache(daily, weekly, poolable, activeCrateSentinel(), new ConcurrentHashMap<>());
+        return new MissionPoolCache(daily, weekly, poolable, activeCrateSentinel());
     }
 
     public Item activeCrateSentinel() {
@@ -224,9 +209,8 @@ public class MissionAssignmentService {
         List<UserCategoryStatistics> activeStats = statsRepository.findActiveByUser_IdWithCategory(userId).stream()
                 .filter(s -> s.getRankedPlays() != null && s.getRankedPlays() > 0)
                 .toList();
-        Double rollingXp = Rounding.round(userRepository.findTotalXpById(userId).orElse(0.0) / (double) (365), 2);
         if (activeStats.isEmpty()) {
-            return new MissionAssignmentContext(userId, List.of(), Map.of(), Map.of(), rollingXp);
+            return new MissionAssignmentContext(userId, List.of(), Map.of(), Map.of());
         }
         List<Category> active = activeStats.stream()
                 .map(UserCategoryStatistics::getCategory)
@@ -242,7 +226,7 @@ public class MissionAssignmentService {
                         s -> s.getRankedPlays().longValue(),
                         (a, b) -> a));
 
-        return new MissionAssignmentContext(userId, active, skills, rankedPlays, rollingXp);
+        return new MissionAssignmentContext(userId, active, skills, rankedPlays);
     }
 
     private List<UserMission> assignDaily(MissionAssignmentContext ctx, MissionPoolCache cache, boolean freshSeed) {

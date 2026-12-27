@@ -40,6 +40,7 @@ public class MissionResponse {
     private Integer targetXp;
     private Double targetThresholdAp;
     private Integer targetStreak;
+    private Instant targetRankedAfter;
     private Instant targetRankedBefore;
     private Boolean targetCuratedOnly;
 

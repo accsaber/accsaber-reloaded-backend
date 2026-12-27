@@ -4,6 +4,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
+import java.util.function.ToDoubleFunction;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,9 +23,6 @@ import com.accsaber.backend.model.dto.response.mission.MissionCompletedResponse;
 import com.accsaber.backend.model.dto.response.score.ScoreResponse;
 import com.accsaber.backend.model.entity.campaign.CampaignStatus;
 import com.accsaber.backend.model.entity.item.ItemSource;
-import com.accsaber.backend.model.entity.map.Batch;
-import com.accsaber.backend.model.entity.map.BatchStatus;
-import com.accsaber.backend.model.entity.mission.Event;
 import com.accsaber.backend.model.entity.mission.MissionPool;
 import com.accsaber.backend.model.entity.mission.MissionProgressAxis;
 import com.accsaber.backend.model.entity.mission.MissionStatus;
@@ -31,21 +30,15 @@ import com.accsaber.backend.model.entity.mission.MissionTemplate;
 import com.accsaber.backend.model.entity.mission.MissionTrigger;
 import com.accsaber.backend.model.entity.mission.MissionType;
 import com.accsaber.backend.model.entity.mission.UserMission;
-import com.accsaber.backend.model.entity.score.Score;
 import com.accsaber.backend.model.entity.user.User;
-import com.accsaber.backend.model.entity.user.UserRelationType;
 import com.accsaber.backend.model.event.CampaignCompletedEvent;
 import com.accsaber.backend.model.event.MissionCompletedEvent;
+import com.accsaber.backend.model.event.ScorePausesKnownEvent;
 import com.accsaber.backend.model.event.ScoreSubmittedEvent;
 import com.accsaber.backend.model.event.SharedMissionCompletedEvent;
-import com.accsaber.backend.repository.map.BatchRepository;
-import com.accsaber.backend.repository.map.MapDifficultyRepository;
 import com.accsaber.backend.repository.mission.MissionContributionRepository;
 import com.accsaber.backend.repository.mission.UserEventProfileRepository;
 import com.accsaber.backend.repository.mission.UserMissionRepository;
-import com.accsaber.backend.repository.score.ScoreRepository;
-import com.accsaber.backend.repository.user.UserCategoryStatisticsRepository;
-import com.accsaber.backend.repository.user.UserRelationRepository;
 import com.accsaber.backend.repository.user.UserRepository;
 import com.accsaber.backend.service.clan.ClanMissionService;
 import com.accsaber.backend.service.clan.ClanRefCache;
@@ -61,23 +54,18 @@ import lombok.RequiredArgsConstructor;
 public class MissionProgressService {
 
     private static final Logger log = LoggerFactory.getLogger(MissionProgressService.class);
-    private static final String OVERALL_CODE = "overall";
 
     private final UserMissionRepository userMissionRepository;
     private final MissionContributionRepository contributionRepository;
     private final UserEventProfileRepository eventProfileRepository;
-    private final ScoreRepository scoreRepository;
     private final LevelUpAwardService levelUpAwardService;
     private final ItemAwardService itemAwardService;
     private final UserRepository userRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final EventMissionService eventMissionService;
-    private final UserCategoryStatisticsRepository statisticsRepository;
-    private final BatchRepository batchRepository;
-    private final MapDifficultyRepository mapDifficultyRepository;
-    private final UserRelationRepository userRelationRepository;
     private final ModifierCacheService modifierCacheService;
     private final ClanMissionService clanMissionService;
+    private final MissionScoreEvaluator scoreEvaluator;
 
     @Value("${accsaber.missions.enabled:false}")
     private boolean missionsEnabled;
@@ -85,31 +73,41 @@ public class MissionProgressService {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onScoreSubmitted(ScoreSubmittedEvent event) {
-        if (!missionsEnabled) {
+        evaluateAllForUser(event.score(), mission -> true);
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void onScorePausesKnown(ScorePausesKnownEvent event) {
+        Instant playedAt = event.score().getTimeSet();
+        if (playedAt == null) {
             return;
         }
-        ScoreResponse score = event.score();
-        Long userId = Long.parseLong(score.getUserId());
-        evaluateAllForUser(userId, score);
+        evaluateAllForUser(event.score(), mission -> mission.getTemplate().getType() == MissionType.NO_PAUSE_N
+                && !playedAt.isBefore(mission.getAssignedAt()));
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onCampaignCompleted(CampaignCompletedEvent event) {
+        creditAll(event.userId(), MissionTrigger.CAMPAIGN,
+                event.completedAt() != null ? event.completedAt() : Instant.now(),
+                mission -> evalCampaignComplete(mission, event));
+    }
+
+    @Transactional
+    public void creditAll(Long userId, MissionTrigger trigger, Instant at, ToDoubleFunction<UserMission> contribution) {
         if (!missionsEnabled) {
             return;
         }
-        EvalContext ctx = new EvalContext(event.userId());
-        Instant completedAt = event.completedAt() != null ? event.completedAt() : Instant.now();
-        for (UserMission mission : openMissionsFor(event.userId(), MissionTrigger.CAMPAIGN)) {
-            if (mission.getStatus() != MissionStatus.active)
-                continue;
-            if (bankPersonal(mission, evalCampaignComplete(mission, event))) {
-                completeMission(mission, event.userId(), completedAt);
+        for (UserMission mission : openMissionsFor(userId, trigger)) {
+            if (mission.getStatus() == MissionStatus.active
+                    && bankPersonal(mission, contribution.applyAsDouble(mission))) {
+                completeMission(mission, userId, at);
             }
         }
-        for (UserMission mission : sharedMissionsFor(MissionTrigger.CAMPAIGN, ctx)) {
-            contribute(mission, event.userId(), evalCampaignComplete(mission, event));
+        for (UserMission mission : sharedMissionsFor(userId, trigger)) {
+            contribute(mission, userId, contribution.applyAsDouble(mission));
         }
     }
 
@@ -122,36 +120,29 @@ public class MissionProgressService {
                 .toList();
     }
 
-    private List<UserMission> sharedMissionsFor(MissionTrigger trigger, EvalContext ctx) {
-        List<UserMission> open = userMissionRepository.findActiveSharedFor(ctx.userId);
-        if (open.isEmpty()) {
-            return List.of();
-        }
+    private List<UserMission> sharedMissionsFor(Long userId, MissionTrigger trigger) {
         Instant now = Instant.now();
-        return open.stream()
+        List<UserMission> open = userMissionRepository.findActiveSharedFor(userId).stream()
                 .filter(m -> m.getExpiresAt() == null || !m.getExpiresAt().isBefore(now))
                 .filter(m -> m.getTemplate().getType().getTrigger() == trigger)
-                .filter(m -> ctx.participatesIn(m.getTemplate().getEvent()))
+                .toList();
+        if (open.stream().noneMatch(m -> m.getTemplate().isEventTied())) {
+            return open;
+        }
+        Set<UUID> begunEventIds = Set.copyOf(eventProfileRepository.findEventIdsByUser(userId));
+        return open.stream()
+                .filter(m -> !m.getTemplate().isEventTied()
+                        || begunEventIds.contains(m.getTemplate().getEvent().getId()))
                 .toList();
     }
 
-    private void evaluateAllForUser(Long userId, ScoreResponse latestScore) {
-        EvalContext ctx = new EvalContext(userId);
-        for (UserMission mission : openMissionsFor(userId, MissionTrigger.SCORE)) {
-            if (mission.getStatus() != MissionStatus.active)
-                continue;
-            if (!isCreditable(mission, latestScore))
-                continue;
-            if (bankPersonal(mission, evaluate(mission, latestScore, ctx))) {
-                completeMission(mission, userId,
-                        latestScore.getTimeSet() != null ? latestScore.getTimeSet() : Instant.now());
-            }
-        }
-        for (UserMission mission : sharedMissionsFor(MissionTrigger.SCORE, ctx)) {
-            if (!isCreditable(mission, latestScore))
-                continue;
-            contribute(mission, userId, evaluate(mission, latestScore, ctx));
-        }
+    private void evaluateAllForUser(ScoreResponse latestScore, Predicate<UserMission> eligible) {
+        Long userId = Long.valueOf(latestScore.getUserId());
+        MissionScoreEvaluator.Context ctx = new MissionScoreEvaluator.Context(userId);
+        creditAll(userId, MissionTrigger.SCORE,
+                latestScore.getTimeSet() != null ? latestScore.getTimeSet() : Instant.now(),
+                mission -> eligible.test(mission) && isCreditable(mission, latestScore)
+                        ? scoreEvaluator.evaluate(mission, latestScore, ctx) : 0);
     }
 
     private boolean bankPersonal(UserMission mission, double contribution) {
@@ -168,7 +159,7 @@ public class MissionProgressService {
                 mission.setProgressCount(mission.getProgressCount() + (int) contribution);
                 yield mission.getTargetXp() != null && mission.getProgressCount() >= mission.getTargetXp();
             }
-            case COUNT -> {
+            case COUNT, SECONDS -> {
                 mission.setProgressCount(mission.getProgressCount() + (int) contribution);
                 yield mission.getTargetCount() != null && mission.getProgressCount() >= mission.getTargetCount();
             }
@@ -188,6 +179,21 @@ public class MissionProgressService {
         boolean banksAp = mission.getTemplate().getType().getAxis() == MissionProgressAxis.AP;
         userMissionRepository.bankSharedProgress(mission.getId(),
                 banksAp ? 0 : (int) accepted, banksAp ? accepted : 0.0);
+        completeSharedIfReached(mission, now);
+        if (mission.getTemplate().isMapOfTheDay()) {
+            creditClanTurnout(mission, userId, now);
+        }
+    }
+
+    private void creditClanTurnout(UserMission mapOfTheDay, Long userId, Instant now) {
+        for (UserMission turnout : sharedMissionsFor(userId, MissionTrigger.MAP_OF_THE_DAY)) {
+            contributionRepository.acceptContribution(turnout.getId(), userId, 1, null, now);
+            userMissionRepository.raiseToClanTurnout(turnout.getId(), mapOfTheDay.getId());
+            completeSharedIfReached(turnout, now);
+        }
+    }
+
+    private void completeSharedIfReached(UserMission mission, Instant now) {
         if (userMissionRepository.claimSharedCompletion(mission.getId(), now) == 1) {
             if (mission.getPool() == MissionPool.clan) {
                 clanMissionService.bankCompletion(mission);
@@ -225,233 +231,6 @@ public class MissionProgressService {
             return 0;
         }
         return 1;
-    }
-
-    private double evalSnipeRivalAnyMap(UserMission mission, ScoreResponse score, EvalContext ctx) {
-        if (!matchesCategoryScope(mission, score))
-            return 0;
-        if (!score.isActive() || score.getScore() == null)
-            return 0;
-        List<Long> rivalIds = ctx.rivals();
-        if (rivalIds.isEmpty())
-            return 0;
-        if (!scoreRepository.existsRivalScoreBelow(score.getMapDifficultyId(), rivalIds, score.getScore()))
-            return 0;
-        return 1;
-    }
-
-    private double evalApGainOverall(ScoreResponse score, EvalContext ctx) {
-        if (!score.isActive())
-            return 0;
-        Double gained = statisticsRepository
-                .findActiveApGainOverPrevious(ctx.userId, OVERALL_CODE)
-                .orElse(0.0);
-        return Math.signum(gained) > 0 ? gained : 0;
-    }
-
-    private double evalBatchPlayN(UserMission mission, ScoreResponse score, EvalContext ctx) {
-        if (!matchesCategoryScope(mission, score))
-            return 0;
-        UUID latestBatchId = ctx.latestReleasedBatchId();
-        if (latestBatchId == null)
-            return 0;
-        if (!mapDifficultyRepository.existsByIdAndBatch_Id(score.getMapDifficultyId(), latestBatchId))
-            return 0;
-        return 1;
-    }
-
-    private double evalPbRankedBefore(UserMission mission, ScoreResponse score) {
-        if (!matchesCategoryScope(mission, score))
-            return 0;
-        if (!score.isActive() || mission.getTargetRankedBefore() == null)
-            return 0;
-        EventMissionTargets targets = mission.getTemplate().getEventTargets();
-        Instant rankedAfter = targets != null && targets.rankedAfter() != null ? targets.rankedAfter() : Instant.EPOCH;
-        return mapDifficultyRepository.existsByIdAndRankedAtGreaterThanEqualAndRankedAtBefore(
-                score.getMapDifficultyId(), rankedAfter, mission.getTargetRankedBefore()) ? 1 : 0;
-    }
-
-    private final class EvalContext {
-        private final Long userId;
-        private List<Long> rivals;
-        private Set<UUID> begunEventIds;
-        private UUID latestReleasedBatchId;
-        private boolean latestReleasedBatchResolved;
-
-        private EvalContext(Long userId) {
-            this.userId = userId;
-        }
-
-        private List<Long> rivals() {
-            if (rivals == null) {
-                rivals = userRelationRepository.findActiveTargetUserIdsByTypes(userId,
-                        List.of(UserRelationType.rival));
-            }
-            return rivals;
-        }
-
-        private boolean participatesIn(Event event) {
-            if (event == null) {
-                return true;
-            }
-            if (begunEventIds == null) {
-                begunEventIds = Set.copyOf(eventProfileRepository.findEventIdsByUser(userId));
-            }
-            return begunEventIds.contains(event.getId());
-        }
-
-        private UUID latestReleasedBatchId() {
-            if (!latestReleasedBatchResolved) {
-                latestReleasedBatchId = batchRepository
-                        .findFirstByStatusOrderByReleasedAtDesc(BatchStatus.RELEASED)
-                        .map(Batch::getId).orElse(null);
-                latestReleasedBatchResolved = true;
-            }
-            return latestReleasedBatchId;
-        }
-    }
-
-    private double evaluate(UserMission mission, ScoreResponse score, EvalContext ctx) {
-        MissionType type = mission.getTemplate().getType();
-        return switch (type) {
-            case CAMPAIGN_COMPLETE_N, MISSIONS_COMPLETE_N -> throw new IllegalStateException(
-                    "Non-score-triggered mission type reached score evaluation: " + type);
-            case SNIPE_RIVAL_ANY_MAP -> evalSnipeRivalAnyMap(mission, score, ctx);
-            case AP_GAIN_OVERALL -> evalApGainOverall(score, ctx);
-            case BATCH_PLAY_N -> evalBatchPlayN(mission, score, ctx);
-            case PB_RANKED_BEFORE_N -> evalPbRankedBefore(mission, score);
-            case PLAY_N_MAPS -> evalPlayN(mission, score);
-            case XP_IN_WINDOW -> evalXpWindow(mission, score);
-            case ACC_ON_MAP -> evalAccOnMap(mission, score);
-            case AP_ON_MAP -> evalApOnMap(mission, score);
-            case PB_SPECIFIC_MAP -> evalPbSpecificMap(mission, score);
-            case PB_ABOVE_THRESHOLD -> evalPbAboveThreshold(mission, score);
-            case SNIPE_PLAYER_ON_MAP -> evalSnipe(mission, score);
-            case STREAK_ON_MAP -> evalStreakOnMap(mission, score);
-            case STREAK_N_IN_CATEGORY -> evalStreakNInCategory(mission, score);
-            case STREAK_SUM_N -> evalStreakSum(mission, score);
-            case COMEBACK_PB -> evalPbSpecificMap(mission, score);
-            case SCORES_N -> evalScoresN(mission, score);
-        };
-    }
-
-    private double evalScoresN(UserMission mission, ScoreResponse score) {
-        if (!score.isActive())
-            return 0;
-        if (!matchesCategoryScope(mission, score))
-            return 0;
-        return 1;
-    }
-
-    private double evalStreakNInCategory(UserMission mission, ScoreResponse score) {
-        if (!matchesCategoryScope(mission, score))
-            return 0;
-        if (mission.getTargetStreak() == null)
-            return 0;
-        Integer streak = score.getStreak115();
-        if (streak == null || streak < mission.getTargetStreak())
-            return 0;
-        return 1;
-    }
-
-    private double evalStreakSum(UserMission mission, ScoreResponse score) {
-        if (!matchesCategoryScope(mission, score))
-            return 0;
-        Integer streak = score.getStreak115();
-        if (streak == null || streak <= 0)
-            return 0;
-        return streak;
-    }
-
-    private double evalStreakOnMap(UserMission mission, ScoreResponse score) {
-        if (!matchesTargetMap(mission, score))
-            return 0;
-        if (mission.getTargetStreak() == null)
-            return 0;
-        Integer streak = score.getStreak115();
-        return streak != null && streak >= mission.getTargetStreak() ? 1 : 0;
-    }
-
-    private boolean matchesCategoryScope(UserMission mission, ScoreResponse score) {
-        if (mission.getCategory() == null)
-            return true;
-        if (OVERALL_CODE.equals(mission.getCategory().getCode()))
-            return true;
-        return mission.getCategory().getId().equals(score.getCategoryId());
-    }
-
-    private double evalPlayN(UserMission mission, ScoreResponse score) {
-        return matchesCategoryScope(mission, score) ? 1 : 0;
-    }
-
-    private double evalXpWindow(UserMission mission, ScoreResponse score) {
-        if (!matchesCategoryScope(mission, score))
-            return 0;
-        if (score.getXpGained() == null)
-            return 0;
-        return Rounding.round(score.getXpGained(), 0);
-    }
-
-    private double evalAccOnMap(UserMission mission, ScoreResponse score) {
-        if (!matchesTargetMap(mission, score))
-            return 0;
-        if (!score.isActive())
-            return 0;
-        boolean met = score.getAccuracy() != null && mission.getTargetAcc() != null
-                && displayedAcc(score.getAccuracy()).compareTo(displayedAcc(mission.getTargetAcc())) >= 0;
-        return met ? 1 : 0;
-    }
-
-    private static Double displayedAcc(Double acc) {
-        return Rounding.round(acc, 4);
-    }
-
-    private double evalApOnMap(UserMission mission, ScoreResponse score) {
-        if (!matchesTargetMap(mission, score))
-            return 0;
-        if (!score.isActive())
-            return 0;
-        boolean met = score.getAp() != null && mission.getTargetAp() != null
-                && score.getAp().compareTo(mission.getTargetAp()) >= 0;
-        return met ? 1 : 0;
-    }
-
-    private double evalPbSpecificMap(UserMission mission, ScoreResponse score) {
-        if (!matchesTargetMap(mission, score))
-            return 0;
-        return score.isActive() ? 1 : 0;
-    }
-
-    private double evalPbAboveThreshold(UserMission mission, ScoreResponse score) {
-        if (!matchesCategoryScope(mission, score))
-            return 0;
-        if (!score.isActive() || score.getAp() == null || mission.getTargetThresholdAp() == null)
-            return 0;
-        Score newScore = scoreRepository.findById(score.getId()).orElse(null);
-        if (newScore == null || newScore.getSupersedes() == null)
-            return 0;
-        Double priorAp = newScore.getSupersedes().getAp();
-        if (priorAp == null || priorAp.compareTo(mission.getTargetThresholdAp()) < 0)
-            return 0;
-        if (score.getAp().compareTo(priorAp) <= 0)
-            return 0;
-        return 1;
-    }
-
-    private double evalSnipe(UserMission mission, ScoreResponse score) {
-        if (!matchesTargetMap(mission, score))
-            return 0;
-        if (!score.isActive())
-            return 0;
-        boolean met = score.getScore() != null && mission.getTargetScore() != null
-                && score.getScore() > mission.getTargetScore();
-        return met ? 1 : 0;
-    }
-
-    private boolean matchesTargetMap(UserMission mission, ScoreResponse score) {
-        if (mission.getTargetMapDifficulty() == null)
-            return false;
-        return mission.getTargetMapDifficulty().getId().equals(score.getMapDifficultyId());
     }
 
     @Transactional
@@ -495,18 +274,7 @@ public class MissionProgressService {
         publishCompletionEvent(userId, mission);
         contributeToParent(mission, userId, completedAt);
         if (mission.getPool() == MissionPool.daily || mission.getPool() == MissionPool.weekly) {
-            creditMissionCompletion(userId, completedAt);
-        }
-    }
-
-    private void creditMissionCompletion(Long userId, Instant completedAt) {
-        for (UserMission mission : openMissionsFor(userId, MissionTrigger.MISSION)) {
-            if (mission.getStatus() == MissionStatus.active && bankPersonal(mission, 1)) {
-                completeMission(mission, userId, completedAt);
-            }
-        }
-        for (UserMission mission : sharedMissionsFor(MissionTrigger.MISSION, new EvalContext(userId))) {
-            contribute(mission, userId, 1);
+            creditAll(userId, MissionTrigger.MISSION, completedAt, cleared -> 1);
         }
     }
 
@@ -546,8 +314,7 @@ public class MissionProgressService {
                 completeMission(window, userId, completedAt);
             }
         }
-        EvalContext ctx = new EvalContext(userId);
-        for (UserMission window : sharedMissionsFor(MissionTrigger.SCORE, ctx)) {
+        for (UserMission window : sharedMissionsFor(userId, MissionTrigger.SCORE)) {
             if (window.getTemplate().getType() != MissionType.XP_IN_WINDOW
                     || (!feedsClan && window.getPool() == MissionPool.clan))
                 continue;

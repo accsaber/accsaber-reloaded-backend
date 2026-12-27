@@ -7,6 +7,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 import com.accsaber.backend.exception.ConflictException;
@@ -15,6 +16,7 @@ import com.accsaber.backend.model.dto.request.score.PluginSubmitRequest;
 import com.accsaber.backend.model.dto.request.score.SubmitScoreRequest;
 import com.accsaber.backend.model.dto.response.score.ScoreResponse;
 import com.accsaber.backend.model.entity.score.Play;
+import com.accsaber.backend.model.event.PlaySubmittedEvent;
 import com.accsaber.backend.repository.score.PlayRepository;
 import com.accsaber.backend.security.PlayerUserDetails;
 import com.accsaber.backend.service.infra.ModifierCacheService;
@@ -36,6 +38,7 @@ public class PluginSubmitService {
     private final SubmitNonceService nonceService;
     private final SubmitRateLimitService rateLimitService;
     private final ShortPlayRateLimitService shortPlayRateLimitService;
+    private final ApplicationEventPublisher eventPublisher;
 
     public record Submission(Optional<ScoreResponse> score, Optional<Instant> replayFor) {
     }
@@ -54,9 +57,13 @@ public class PluginSubmitService {
         }
         SubmitScoreRequest request = toSubmitRequest(body, principal.getUserId());
         Optional<Play> play = PlayCuts.pack(body, layout).map(packed -> toPlay(request, body, packed));
-        play.ifPresent(playRepository::record);
-        return new Submission(scored ? scoreService.submitPlayer(request) : Optional.empty(),
-                play.map(Play::getEndedAt));
+        boolean isNew = play.map(playRepository::record).orElse(0) == 1;
+        Optional<ScoreResponse> score = scored ? scoreService.submitPlayer(request) : Optional.empty();
+        if (isNew) {
+            boolean pb = score.filter(ScoreResponse::isActive).isPresent();
+            eventPublisher.publishEvent(new PlaySubmittedEvent(play.get(), pb));
+        }
+        return new Submission(score, play.map(Play::getEndedAt));
     }
 
     private void requireNewGameSubmission(PluginSubmitRequest body, PlayerUserDetails principal) {

@@ -138,8 +138,7 @@ public class PlayQueryService {
     }
 
     private Chart chartOf(PlayView play) {
-        UUID mapDifficultyId = play.getPlay().getMapDifficultyId();
-        return noteLayoutService.findCharts(List.of(mapDifficultyId)).get(mapDifficultyId);
+        return noteLayoutService.findChart(play.getPlay().getMapDifficultyId()).orElseThrow();
     }
 
     private PlayView requireVisible(Long userId, Instant endedAt, Long viewerUserId) {

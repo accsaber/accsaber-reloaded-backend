@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -45,6 +46,25 @@ public interface UserCategorySkillRepository extends JpaRepository<UserCategoryS
                           AND u.active = true AND u.banned = false AND u.playerInactive = false
                         """)
         List<Long> findActiveUserIdsByCategoryId(@Param("categoryId") UUID categoryId);
+
+        @Query("""
+                        SELECT u.id FROM UserCategorySkill s
+                        JOIN s.user u
+                        WHERE s.category.id = :categoryId
+                          AND s.skillLevel BETWEEN :skillLevel - :reach AND :skillLevel + :reach
+                          AND u.id <> :userId
+                          AND u.active = true AND u.banned = false AND u.playerInactive = false
+                          AND (:clanmate = false OR u.id IN :clanmateIds)
+                        ORDER BY ABS(s.skillLevel - :skillLevel), u.id
+                        """)
+        List<Long> findNearestUserIds(
+                        @Param("categoryId") UUID categoryId,
+                        @Param("userId") Long userId,
+                        @Param("skillLevel") double skillLevel,
+                        @Param("reach") double reach,
+                        @Param("clanmate") boolean clanmate,
+                        @Param("clanmateIds") Collection<Long> clanmateIds,
+                        Pageable pageable);
 
         @Query("""
                         SELECT s.user.id, s.skillLevel FROM UserCategorySkill s

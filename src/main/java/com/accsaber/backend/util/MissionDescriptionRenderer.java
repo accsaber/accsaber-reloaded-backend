@@ -1,5 +1,8 @@
 package com.accsaber.backend.util;
 
+import java.util.Locale;
+
+import com.accsaber.backend.model.dto.MissionNoteTarget;
 import com.accsaber.backend.model.entity.map.MapDifficulty;
 
 public final class MissionDescriptionRenderer {
@@ -15,9 +18,11 @@ public final class MissionDescriptionRenderer {
             Integer score,
             Double thresholdAp,
             Integer streak,
+            Integer days,
             String mapName,
             String playerName,
-            String categoryName) {
+            String categoryName,
+            MissionNoteTarget notes) {
     }
 
     public static String render(String template, Values v) {
@@ -25,7 +30,8 @@ public final class MissionDescriptionRenderer {
             return template;
         String out = template;
         if (out.contains("{count}"))
-            out = out.replace("{count}", v.count() != null ? v.count().toString() : "?");
+            out = out.replace("{count}", v.count() != null ? v.count().toString() : "?")
+                    .replace("{s}", Integer.valueOf(1).equals(v.count()) ? "" : "s");
         if (out.contains("{xp}"))
             out = out.replace("{xp}", v.xp() != null ? v.xp().toString() : "?");
         if (out.contains("{acc}"))
@@ -38,13 +44,36 @@ public final class MissionDescriptionRenderer {
             out = out.replace("{threshold}", formatAp(v.thresholdAp()));
         if (out.contains("{streak}"))
             out = out.replace("{streak}", v.streak() != null ? v.streak().toString() : "?");
+        if (out.contains("{days}"))
+            out = out.replace("{days}", v.days() != null ? v.days().toString() : "?");
         if (out.contains("{map}"))
             out = out.replace("{map}", v.mapName() != null ? v.mapName() : "a ranked map");
         if (out.contains("{player}"))
             out = out.replace("{player}", v.playerName() != null ? v.playerName() : "another player");
         if (out.contains("{category}"))
             out = out.replace("{category}", v.categoryName() != null ? v.categoryName() : "any category");
-        return out;
+        return v.notes() == null ? out : renderNotes(out, v.notes());
+    }
+
+    private static String renderNotes(String template, MissionNoteTarget notes) {
+        return template
+                .replace("{notes}", String.valueOf(notes.to() - notes.from()))
+                .replace("{half}", notes.from() == 0 ? "first half" : "second half")
+                .replace("{cut}", String.valueOf(notes.cut()))
+                .replace("{average}", formatCut(notes.average()))
+                .replace("{pbAverage}", formatCut(notes.pbAverage()))
+                .replace("{group}", notes.group() != null ? notes.group().getLabel() : "?")
+                .replace("{from}", formatTime(notes.startsAt()))
+                .replace("{to}", formatTime(notes.endsAt()));
+    }
+
+    private static String formatCut(Double cut) {
+        return cut == null ? "?" : String.format(Locale.ROOT, "%.2f", cut);
+    }
+
+    private static String formatTime(Double seconds) {
+        return seconds == null ? "?" : String.format(Locale.ROOT, "%d:%02d", seconds.intValue() / 60,
+                seconds.intValue() % 60);
     }
 
     public static String formatMap(MapDifficulty difficulty) {

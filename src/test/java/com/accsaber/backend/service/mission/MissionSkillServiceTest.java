@@ -38,7 +38,7 @@ class MissionSkillServiceTest {
         for (UserCategorySkill s : skills) {
             byCategory.put(s.getCategory().getId(), s);
         }
-        return new MissionAssignmentContext(1L, List.of(), byCategory, Map.of(), 100.0);
+        return new MissionAssignmentContext(1L, List.of(), byCategory, Map.of());
     }
 
     @Test

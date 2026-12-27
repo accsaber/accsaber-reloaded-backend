@@ -14,6 +14,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -26,7 +27,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
@@ -46,9 +46,11 @@ import com.accsaber.backend.model.entity.mission.MissionStatus;
 import com.accsaber.backend.model.entity.mission.MissionTemplate;
 import com.accsaber.backend.model.entity.mission.MissionType;
 import com.accsaber.backend.model.entity.mission.UserMission;
+import com.accsaber.backend.model.entity.score.Score;
 import com.accsaber.backend.model.entity.user.User;
 import com.accsaber.backend.model.entity.user.UserRelationType;
 import com.accsaber.backend.model.event.CampaignCompletedEvent;
+import com.accsaber.backend.model.event.ScorePausesKnownEvent;
 import com.accsaber.backend.model.event.SharedMissionCompletedEvent;
 import com.accsaber.backend.model.event.ScoreSubmittedEvent;
 import com.accsaber.backend.repository.map.BatchRepository;
@@ -102,13 +104,17 @@ class MissionProgressServiceTest {
         @Mock
         private ClanMissionService clanMissionService;
 
-        @InjectMocks
         private MissionProgressService service;
 
         private UUID mapDifficultyId;
 
         @BeforeEach
         void setUp() {
+                service = new MissionProgressService(userMissionRepository, contributionRepository,
+                                eventProfileRepository, levelUpAwardService, itemAwardService, userRepository,
+                                eventPublisher, eventMissionService, modifierCacheService, clanMissionService,
+                                new MissionScoreEvaluator(scoreRepository, statisticsRepository, batchRepository,
+                                                mapDifficultyRepository, userRelationRepository));
                 ReflectionTestUtils.setField(service, "missionsEnabled", true);
                 mapDifficultyId = UUID.randomUUID();
                 lenient().when(userRepository.findById(anyLong())).thenReturn(Optional.empty());
@@ -371,8 +377,7 @@ class MissionProgressServiceTest {
                 void requirePbOnlyCountsPersonalBests() {
                         UUID batchId = UUID.randomUUID();
                         UserMission m = mission(MissionType.BATCH_PLAY_N);
-                        m.getTemplate().setEventTargets(new EventMissionTargets(null, null, null, null, null,
-                                        null, 2, null, null, null, null, null, null, null, true, null));
+                        m.getTemplate().setEventTargets(EventMissionTargets.builder().count(2).requirePb(true).build());
                         m.setTargetCount(2);
                         givenMissions(m);
                         when(batchRepository.findFirstByStatusOrderByReleasedAtDesc(BatchStatus.RELEASED))
@@ -476,8 +481,7 @@ class MissionProgressServiceTest {
                         Instant from = Instant.parse("2026-01-01T00:00:00Z");
                         Instant until = Instant.parse("2027-01-01T00:00:00Z");
                         UserMission m = mission(MissionType.PB_RANKED_BEFORE_N);
-                        m.getTemplate().setEventTargets(new EventMissionTargets(null, null, null, null, null,
-                                        null, 1, null, null, null, until, from, null, null, null, null));
+                        m.getTemplate().setEventTargets(EventMissionTargets.builder().count(1).rankedBefore(until).rankedAfter(from).build());
                         m.setTargetCount(1);
                         m.setTargetRankedBefore(until);
                         givenMissions(m);
@@ -616,8 +620,7 @@ class MissionProgressServiceTest {
 
                 private UserMission passOnly(MissionType type) {
                         UserMission m = mission(type);
-                        m.getTemplate().setEventTargets(new EventMissionTargets(null, null, null, null, null,
-                                        null, 20, null, null, null, null, null, null, true, null, null));
+                        m.getTemplate().setEventTargets(EventMissionTargets.builder().count(20).requirePass(true).build());
                         m.setTargetCount(20);
                         return m;
                 }
@@ -804,8 +807,7 @@ class MissionProgressServiceTest {
                 void maxPerUserIsPassedAsTheCap() {
                         UserMission m = communityMission(MissionType.SCORES_N);
                         m.setTargetCount(500);
-                        m.getTemplate().setEventTargets(new EventMissionTargets(null, null, null, null, null,
-                                        null, 500, null, null, null, null, null, null, null, null, 5));
+                        m.getTemplate().setEventTargets(EventMissionTargets.builder().count(500).maxPerUser(5).build());
                         givenCommunity(m);
                         accepting(m, 1.0);
 
@@ -902,6 +904,42 @@ class MissionProgressServiceTest {
                         verify(eventPublisher).publishEvent(new SharedMissionCompletedEvent(counter.getId()));
                 }
 
+                private void verifyCredited(UserMission m, int credits) {
+                        verify(contributionRepository, times(credits)).acceptContribution(eq(m.getId()), eq(USER_ID),
+                                        eq(1.0), any(), any());
+                }
+
+                @ParameterizedTest(name = "partial {0}, played by the clan already: {1} -> {2}")
+                @CsvSource({ "false, false, 1", "false, true, 0", "true, false, 0" })
+                void aDifferentMapCountsOnceForTheClanWithoutAPb(boolean partial, boolean played, int credits) {
+                        UserMission maps = clanRow(MissionType.DISTINCT_MAPS_N);
+                        maps.getTemplate().setEventTargets(EventMissionTargets.builder().days(14).build());
+                        when(userMissionRepository.findActiveSharedFor(USER_ID)).thenReturn(List.of(maps));
+                        ScoreResponse play = score(false).toBuilder().partial(partial).build();
+                        lenient().when(scoreRepository.hasEarlierClanScoreOnMap(play.getId(), clan.getId(),
+                                        play.getTimeSet().minus(Duration.ofDays(14)))).thenReturn(played);
+
+                        service.onScoreSubmitted(new ScoreSubmittedEvent(play));
+
+                        verifyCredited(maps, credits);
+                }
+
+                @ParameterizedTest(name = "PB {0} -> {1}")
+                @CsvSource({ "true, 1", "false, 0" })
+                void aStaleClanPbIsNotUsedUpByTheTriesBeforeIt(boolean pb, int credits) {
+                        UserMission stale = clanRow(MissionType.STALE_PB_N);
+                        stale.setAssignedAt(Instant.now().minusSeconds(3600));
+                        stale.getTemplate().setEventTargets(EventMissionTargets.builder().days(60).requirePb(true).build());
+                        when(userMissionRepository.findActiveSharedFor(USER_ID)).thenReturn(List.of(stale));
+                        ScoreResponse play = score(pb).toBuilder().ap(700.0).build();
+                        lenient().when(scoreRepository.hasPbOrQualifyingPlaySince(eq(USER_ID), eq(mapDifficultyId),
+                                        eq(play.getId()), any(), any(), eq(stale.getAssignedAt()), anyDouble())).thenReturn(true);
+
+                        service.onScoreSubmitted(new ScoreSubmittedEvent(play));
+
+                        verifyCredited(stale, credits);
+                }
+
                 @Test
                 void xpFromOutsideScoresFeedsCommunityAndClanXpDrives() {
                         UserMission community = mission(MissionType.XP_IN_WINDOW);
@@ -980,6 +1018,30 @@ class MissionProgressServiceTest {
                                         any(), any());
                 }
 
+                @ParameterizedTest
+                @CsvSource({ "1.0, 1", "0.0, 0" })
+                void onlyTheFirstClearOfTheMapOfTheDayCountsForTheClan(double accepted, int times) {
+                        UserMission mapOfTheDay = mission(MissionType.PLAY_SPECIFIC_MAP);
+                        mapOfTheDay.setPool(MissionPool.community);
+                        mapOfTheDay.setUser(null);
+                        mapOfTheDay.getTemplate().setPool(MissionPool.community);
+                        mapOfTheDay.setTargetMapDifficulty(MapDifficulty.builder().id(mapDifficultyId).build());
+                        UserMission turnout = clanRow(MissionType.MEMBERS_PLAY_MAP_N);
+                        turnout.setUser(null);
+                        when(userMissionRepository.findAllActiveByUser(USER_ID)).thenReturn(List.of());
+                        when(userMissionRepository.findActiveSharedFor(USER_ID))
+                                        .thenReturn(List.of(turnout, mapOfTheDay));
+                        when(contributionRepository.acceptContribution(eq(mapOfTheDay.getId()), eq(USER_ID), eq(1.0),
+                                        eq(1.0), any())).thenReturn(accepted);
+
+                        service.onScoreSubmitted(new ScoreSubmittedEvent(score(false)));
+
+                        verify(userMissionRepository, times(times)).raiseToClanTurnout(turnout.getId(),
+                                        mapOfTheDay.getId());
+                        verify(contributionRepository, times(times)).acceptContribution(eq(turnout.getId()),
+                                        eq(USER_ID), eq(1.0), any(), any());
+                }
+
                 private UserMission missionGrind() {
                         UserMission grind = clanRow(MissionType.MISSIONS_COMPLETE_N);
                         grind.setUser(null);
@@ -1017,6 +1079,109 @@ class MissionProgressServiceTest {
                         assertThat(memberRow.getStatus()).isEqualTo(MissionStatus.completed);
                         verify(contributionRepository, never()).acceptContribution(eq(grind.getId()), anyLong(),
                                         anyDouble(), any(), any());
+                }
+        }
+
+        @Nested
+        class MissionsFromYourOwnScores {
+
+                private UserMission staleMission() {
+                        UserMission m = mission(MissionType.STALE_PB_N);
+                        m.getTemplate().setEventTargets(EventMissionTargets.builder().days(30).build());
+                        m.setTargetCount(2);
+                        m.setTargetThresholdAp(900.0);
+                        m.setAssignedAt(Instant.now().minusSeconds(3600));
+                        givenMissions(m);
+                        return m;
+                }
+
+                @ParameterizedTest(name = "{0} AP, map already used up: {1} -> {2}")
+                @CsvSource({ "900, false, 1", "899.9, false, 0", "950, true, 0" })
+                void aStaleMapCountsWithoutAPbUnlessItWasPbdOrCreditedRecently(double ap, boolean usedUp, int progress) {
+                        UserMission m = staleMission();
+                        ScoreResponse play = score(false).toBuilder().ap(ap).build();
+                        lenient().when(scoreRepository.hasPbOrQualifyingPlaySince(USER_ID, mapDifficultyId, play.getId(),
+                                        play.getTimeSet(), play.getTimeSet().minus(Duration.ofDays(30)), m.getAssignedAt(),
+                                        900.0)).thenReturn(usedUp);
+
+                        service.onScoreSubmitted(new ScoreSubmittedEvent(play));
+
+                        assertThat(m.getProgressCount()).isEqualTo(progress);
+                }
+
+                @ParameterizedTest(name = "{0} -> {1}")
+                @CsvSource({ "0.9702, completed", "0.9698, active" })
+                void aScoreNearYourPbCountsWithoutBeatingIt(double acc, MissionStatus expected) {
+                        UserMission m = mission(MissionType.NEAR_PB_ON_MAP);
+                        m.setTargetMapDifficulty(MapDifficulty.builder().id(mapDifficultyId).build());
+                        m.setTargetAcc(0.97);
+                        givenMissions(m);
+                        ScoreResponse play = score(false).toBuilder().accuracy(acc).build();
+
+                        service.onScoreSubmitted(new ScoreSubmittedEvent(play));
+
+                        assertThat(m.getStatus()).isEqualTo(expected);
+                }
+
+                @ParameterizedTest(name = "pauses {0} -> {1}")
+                @CsvSource({ "0, 1", "1, 0", ", 0" })
+                void onlyAPlayKnownToHaveNoPausesCounts(Integer pauses, int progress) {
+                        UserMission m = mission(MissionType.NO_PAUSE_N);
+                        m.setTargetCount(2);
+                        givenMissions(m);
+                        ScoreResponse play = score(false).toBuilder().pauses(pauses).build();
+
+                        service.onScoreSubmitted(new ScoreSubmittedEvent(play));
+
+                        assertThat(m.getProgressCount()).isEqualTo(progress);
+                }
+
+                @ParameterizedTest(name = "assigned {0}s after the play -> {1}")
+                @CsvSource({ "-60, 1", "60, 0" })
+                void latePausesOnlyFeedANoPauseMissionThatWasOpenDuringThePlay(int assignedAfter, int progress) {
+                        ScoreResponse play = score(true).toBuilder().pauses(0).build();
+                        UserMission noPause = mission(MissionType.NO_PAUSE_N);
+                        noPause.setTargetCount(2);
+                        noPause.setAssignedAt(play.getTimeSet().plusSeconds(assignedAfter));
+                        UserMission playN = mission(MissionType.PLAY_N_MAPS);
+                        playN.setTargetCount(2);
+                        givenMissions(noPause, playN);
+
+                        service.onScorePausesKnown(new ScorePausesKnownEvent(play));
+
+                        assertThat(noPause.getProgressCount()).isEqualTo(progress);
+                        assertThat(playN.getProgressCount()).isZero();
+                }
+
+                @ParameterizedTest(name = "active {0} at {1} AP -> {2}")
+                @CsvSource({ "true, 900, completed", "true, 899, active", "false, 950, active" })
+                void aNewTopPlayHasToBeAPbAboveTheLine(boolean active, double ap, MissionStatus expected) {
+                        UserMission m = mission(MissionType.NEW_TOP_PLAY_N);
+                        m.setTargetCount(10);
+                        m.setTargetThresholdAp(900.0);
+                        givenMissions(m);
+                        ScoreResponse play = score(active).toBuilder().ap(ap).build();
+
+                        service.onScoreSubmitted(new ScoreSubmittedEvent(play));
+
+                        assertThat(m.getStatus()).isEqualTo(expected);
+                }
+
+                @ParameterizedTest(name = "{0} -> {1}")
+                @CsvSource({ "0.9620, completed", "0.9619, active" })
+                void anAccGainIsMeasuredFromThePbItReplaced(double acc, MissionStatus expected) {
+                        UserMission m = mission(MissionType.PB_ACC_GAIN);
+                        m.setTargetAcc(0.002);
+                        givenMissions(m);
+                        ScoreResponse play = score(true).toBuilder().accuracy(acc).build();
+                        Score previous = Score.builder().score(960_000)
+                                        .mapDifficulty(MapDifficulty.builder().maxScore(1_000_000).build()).build();
+                        when(scoreRepository.findById(play.getId()))
+                                        .thenReturn(Optional.of(Score.builder().supersedes(previous).build()));
+
+                        service.onScoreSubmitted(new ScoreSubmittedEvent(play));
+
+                        assertThat(m.getStatus()).isEqualTo(expected);
                 }
         }
 }

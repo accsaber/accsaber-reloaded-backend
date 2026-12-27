@@ -14,6 +14,7 @@ import com.accsaber.backend.model.dto.request.mission.MissionTemplateRequest;
 import com.accsaber.backend.model.entity.mission.Event;
 import com.accsaber.backend.model.entity.mission.MissionPool;
 import com.accsaber.backend.model.entity.mission.MissionTemplate;
+import com.accsaber.backend.model.entity.mission.MissionType;
 import com.accsaber.backend.repository.CategoryRepository;
 import com.accsaber.backend.repository.CurveRepository;
 import com.accsaber.backend.repository.item.ItemRepository;
@@ -81,6 +82,7 @@ public class MissionTemplateService {
             builder.bandHard(req.getBandHard());
         MissionTemplate template = builder.build();
         applyEventFields(template, req);
+        validateType(template);
         validateScheduling(template);
         return templateRepository.save(template);
     }
@@ -124,6 +126,7 @@ public class MissionTemplateService {
         if (req.getActive() != null)
             template.setActive(req.getActive());
         applyEventFields(template, req);
+        validateType(template);
         validateScheduling(template);
         return templateRepository.save(template);
     }
@@ -177,6 +180,42 @@ public class MissionTemplateService {
         if (targets.maxPerUser() != null && targets.maxPerUser() < 1) {
             throw new ValidationException("targets.maxPerUser", "must be at least 1");
         }
+        if (targets.days() != null && targets.days() < 1) {
+            throw new ValidationException("targets.days", "must be at least 1");
+        }
+    }
+
+    private void validateType(MissionTemplate template) {
+        EventMissionTargets targets = template.getEventTargets();
+        if (template.getType().needsDays() && (targets == null || targets.days() == null)) {
+            throw new ValidationException("targets.days", "required for this mission type");
+        }
+        if (template.getType() == MissionType.MIN_CUT_ON_MAP && (targets == null || targets.section() == null)) {
+            throw new ValidationException("targets.section", "required for this mission type");
+        }
+        if (template.getType().isRolledOnly() && template.getPool() != MissionPool.daily
+                && template.getPool() != MissionPool.weekly) {
+            throw new ValidationException("pool", "must be daily or weekly for this mission type");
+        }
+        if (template.getType() == MissionType.PLAY_SPECIFIC_MAP) {
+            validateMapOfTheDay(template);
+        }
+        if ((template.getType() == MissionType.DISTINCT_MAPS_N || template.getType() == MissionType.MEMBERS_PLAY_MAP_N)
+                && template.getPool() != MissionPool.clan) {
+            throw new ValidationException("pool", "must be clan for this mission type");
+        }
+    }
+
+    private void validateMapOfTheDay(MissionTemplate template) {
+        EventMissionTargets targets = template.getEventTargets();
+        if (template.getPool() != MissionPool.daily && !template.isMapOfTheDay()) {
+            throw new ValidationException("pool", "must be daily or community for this mission type");
+        }
+        if (template.isMapOfTheDay() && (template.getEvent() != null || template.getFixedXp() == null
+                || targets == null || targets.xpPerPlayer() == null || targets.maxXp() == null)) {
+            throw new ValidationException("targets", "the map of the day needs fixedXp, xpPerPlayer and maxXp, "
+                    + "and no event");
+        }
     }
 
     private void validateScheduling(MissionTemplate template) {
@@ -184,6 +223,9 @@ public class MissionTemplateService {
         if (event == null) {
             if (template.getPool() == MissionPool.event) {
                 throw new ValidationException("eventId", "required for event pool templates");
+            }
+            if (template.isMapOfTheDay()) {
+                return;
             }
             if (template.isCommunity() && template.getCompletableUntil() == null) {
                 throw new ValidationException("completableUntil",

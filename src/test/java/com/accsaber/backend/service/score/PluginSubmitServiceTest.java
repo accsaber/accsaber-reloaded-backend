@@ -25,6 +25,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import com.accsaber.backend.exception.ConflictException;
 import com.accsaber.backend.exception.ForbiddenException;
@@ -41,6 +42,7 @@ import com.accsaber.backend.model.dto.response.score.ScoreResponse;
 import com.accsaber.backend.model.entity.score.Play;
 import com.accsaber.backend.model.entity.score.PlayEndType;
 import com.accsaber.backend.model.entity.user.User;
+import com.accsaber.backend.model.event.PlaySubmittedEvent;
 import com.accsaber.backend.repository.score.PlayRepository;
 import com.accsaber.backend.security.PlayerUserDetails;
 import com.accsaber.backend.service.infra.ModifierCacheService;
@@ -64,6 +66,8 @@ class PluginSubmitServiceTest {
     private PlayRepository playRepository;
     @Mock
     private ModifierCacheService modifierCacheService;
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     private final User player = User.builder().id(76561198000000001L).name("TestPlayer").active(true).build();
     private final PlayerUserDetails principal = new PlayerUserDetails(player);
@@ -72,9 +76,10 @@ class PluginSubmitServiceTest {
     @BeforeEach
     void setUp() {
         service = new PluginSubmitService(scoreService, noteLayoutService, playRepository, modifierCacheService,
-                new SubmitNonceService(), new SubmitRateLimitService(), new ShortPlayRateLimitService());
+                new SubmitNonceService(), new SubmitRateLimitService(), new ShortPlayRateLimitService(), eventPublisher);
         lenient().when(scoreService.submitPlayer(any()))
                 .thenReturn(Optional.of(ScoreResponse.builder().build()));
+        lenient().when(playRepository.record(any())).thenReturn(1);
         lenient().when(noteLayoutService.find(DIFFICULTY_ID)).thenReturn(Optional.of(
                 IntStream.range(0, NOTES_IN_MAP).mapToObj(beat -> new ChartNote(beat, 1, 0, 0, 1)).toList()));
     }
@@ -152,6 +157,28 @@ class PluginSubmitServiceTest {
 
         assertThat(recorded().getEndType()).isEqualTo(PlayEndType.quit);
         verify(scoreService).submitPlayer(any());
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "74, false", "100, true" })
+    void everyRecordedPlayIsAnnouncedWithWhetherItWasAPb(int played, boolean pb) {
+        lenient().when(scoreService.submitPlayer(any()))
+                .thenReturn(Optional.of(ScoreResponse.builder().active(true).build()));
+
+        service.submit(withNotes(played, PlayEndType.completed), principal);
+
+        Play play = recorded();
+        verify(eventPublisher).publishEvent(new PlaySubmittedEvent(play, pb));
+    }
+
+    @Test
+    void aResentPlayIsOnlyAnnouncedOnce() {
+        when(playRepository.record(any())).thenReturn(1, 0);
+
+        service.submit(withNotes(40, PlayEndType.quit), principal);
+        service.submit(withNotes(40, PlayEndType.quit), principal);
+
+        verify(eventPublisher, times(1)).publishEvent(any(PlaySubmittedEvent.class));
     }
 
     @Test

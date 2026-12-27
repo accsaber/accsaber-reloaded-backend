@@ -161,6 +161,10 @@ public class MissionTemplate {
         return pool == MissionPool.community;
     }
 
+    public boolean isMapOfTheDay() {
+        return isCommunity() && type == MissionType.PLAY_SPECIFIC_MAP;
+    }
+
     public boolean isEventTied() {
         return event != null;
     }

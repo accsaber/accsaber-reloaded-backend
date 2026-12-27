@@ -24,6 +24,7 @@ import com.accsaber.backend.model.entity.map.MapDifficultyStatus;
 import com.accsaber.backend.model.entity.score.Score;
 import com.accsaber.backend.model.entity.score.ScoreModifierLink;
 import com.accsaber.backend.model.entity.user.User;
+import com.accsaber.backend.model.event.ScorePausesKnownEvent;
 import com.accsaber.backend.model.event.ScoreSubmittedEvent;
 import com.accsaber.backend.repository.ModifierRepository;
 import com.accsaber.backend.repository.map.MapDifficultyRepository;
@@ -49,7 +50,7 @@ import lombok.RequiredArgsConstructor;
 @Transactional(readOnly = true)
 public class ScoreService {
 
-    static final Duration PLAY_MATCH_WINDOW = Duration.ofSeconds(10);
+    public static final Duration PLAY_MATCH_WINDOW = Duration.ofSeconds(10);
 
     private final ScoreRepository scoreRepository;
     private final ScoreModifierLinkRepository modifierLinkRepository;
@@ -440,11 +441,16 @@ public class ScoreService {
     }
 
     private ScoreResponse backfillExistingScore(Score existing, SubmitScoreRequest request) {
+        boolean pausesUnknown = existing.getPauses() == null;
         if (ScorePayloadFields.merge(existing, request)) {
             scoreRepository.saveAndFlush(existing);
             milestoneEvaluationService.evaluateAfterScore(existing.getUser().getId(), existing);
         }
-        return scoreQueryService.mapToResponse(existing);
+        ScoreResponse response = scoreQueryService.mapToResponse(existing);
+        if (pausesUnknown && existing.getPauses() != null) {
+            eventPublisher.publishEvent(new ScorePausesKnownEvent(response));
+        }
+        return response;
     }
 
     private MapDifficulty loadRankedDifficulty(UUID id) {

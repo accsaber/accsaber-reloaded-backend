@@ -4,6 +4,7 @@ import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.temporal.TemporalAdjusters;
 
@@ -14,11 +15,16 @@ import com.accsaber.backend.model.entity.mission.MissionPool;
 @Component
 public class MissionRolloverService {
 
+    private static final LocalTime ROLLOVER = LocalTime.of(4, 0);
+
+    public LocalDate dayOf(Instant now) {
+        LocalDateTime local = now.atZone(ZoneId.systemDefault()).toLocalDateTime();
+        return local.toLocalTime().isBefore(ROLLOVER) ? local.toLocalDate().minusDays(1) : local.toLocalDate();
+    }
+
     public Instant nextRollover(MissionPool pool, Instant now) {
         ZoneId zone = ZoneId.systemDefault();
-        LocalDateTime nowLocal = now.atZone(zone).toLocalDateTime();
-        LocalDateTime todayFour = nowLocal.toLocalDate().atTime(4, 0);
-        LocalDateTime nextDaily = nowLocal.isBefore(todayFour) ? todayFour : todayFour.plusDays(1);
+        LocalDateTime nextDaily = dayOf(now).plusDays(1).atTime(ROLLOVER);
 
         return switch (pool) {
             case daily -> nextDaily.atZone(zone).toInstant();

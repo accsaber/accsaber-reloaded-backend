@@ -193,7 +193,9 @@ public class SharedMissionService {
                 }
                 if (xpReward > 0) {
                     levelUpAwardService.addMissionXp(userId, template, (double) (xpReward));
-                    missionProgressService.creditMissionXp(userId, template, (double) (xpReward));
+                    if (!template.isMapOfTheDay()) {
+                        missionProgressService.creditMissionXp(userId, template, (double) (xpReward));
+                    }
                 }
                 if (itemRewardId != null) {
                     itemAwardService.awardSystem(userId, itemRewardId, ItemSource.mission, missionId.toString(),

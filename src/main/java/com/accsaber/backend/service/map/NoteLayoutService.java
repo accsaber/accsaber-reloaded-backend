@@ -42,6 +42,10 @@ public class NoteLayoutService {
                 .collect(Collectors.toMap(MapNoteLayout::getMapDifficultyId, NoteLayoutService::toChart));
     }
 
+    public Optional<Chart> findChart(UUID mapDifficultyId) {
+        return layoutRepository.findById(mapDifficultyId).map(NoteLayoutService::toChart);
+    }
+
     public void buildMissing() {
         layoutRepository.findSomeWithIncompleteLayout().stream()
                 .filter(difficulty -> !unreadable.contains(difficulty.getId()))

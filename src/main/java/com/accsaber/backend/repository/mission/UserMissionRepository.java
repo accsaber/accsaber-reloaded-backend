@@ -1,6 +1,7 @@
 package com.accsaber.backend.repository.mission;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -9,13 +10,17 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.accsaber.backend.model.entity.mission.MissionPool;
 import com.accsaber.backend.model.entity.mission.MissionStatus;
+import com.accsaber.backend.model.entity.mission.MissionType;
 import com.accsaber.backend.model.entity.mission.UserMission;
+
+import jakarta.persistence.LockModeType;
 
 public interface UserMissionRepository extends JpaRepository<UserMission, UUID> {
 
@@ -49,6 +54,17 @@ public interface UserMissionRepository extends JpaRepository<UserMission, UUID> 
                           AND m.status = com.accsaber.backend.model.entity.mission.MissionStatus.active
                         """)
         List<UserMission> findAllActiveByUser(@Param("userId") Long userId);
+
+        @Lock(LockModeType.PESSIMISTIC_WRITE)
+        @Query("""
+                        SELECT m FROM UserMission m
+                        WHERE m.user.id = :userId
+                          AND m.status = com.accsaber.backend.model.entity.mission.MissionStatus.active
+                          AND m.template.type IN :types
+                        ORDER BY m.id
+                        """)
+        List<UserMission> findActiveByUserForUpdate(@Param("userId") Long userId,
+                        @Param("types") Collection<MissionType> types);
 
         @Query("""
                         SELECT m FROM UserMission m
@@ -107,6 +123,7 @@ public interface UserMissionRepository extends JpaRepository<UserMission, UUID> 
                                          com.accsaber.backend.model.entity.mission.MissionPool.community)
                           AND m.status = com.accsaber.backend.model.entity.mission.MissionStatus.active
                           AND m.expiresAt < :now
+                          AND m.id NOT IN (SELECT d.mission.id FROM MapOfTheDay d WHERE d.mission IS NOT NULL)
                         """)
         int expireOutOfWindowMissions(@Param("now") Instant now);
 
@@ -126,6 +143,7 @@ public interface UserMissionRepository extends JpaRepository<UserMission, UUID> 
                                OR (t.eventTargets IS NOT NULL AND m.clan.id IN (
                                    SELECT cm.clan.id FROM ClanMember cm
                                    WHERE cm.user.id = :userId AND cm.leftAt IS NULL)))
+                        ORDER BY m.id
                         """)
         List<UserMission> findActiveSharedFor(@Param("userId") Long userId);
 
@@ -141,6 +159,7 @@ public interface UserMissionRepository extends JpaRepository<UserMission, UUID> 
                         LEFT JOIN FETCH ir.type
                         WHERE m.pool = com.accsaber.backend.model.entity.mission.MissionPool.community
                           AND (:eventId IS NULL OR t.event.id = :eventId)
+                          AND t.type <> com.accsaber.backend.model.entity.mission.MissionType.PLAY_SPECIFIC_MAP
                           AND (:activeOnly = false
                                OR m.status = com.accsaber.backend.model.entity.mission.MissionStatus.active)
                         ORDER BY m.assignedAt ASC
@@ -263,6 +282,29 @@ public interface UserMissionRepository extends JpaRepository<UserMission, UUID> 
 
         @Modifying
         @Query(value = """
+                        UPDATE user_missions um
+                        SET progress_count = GREATEST(um.progress_count, (
+                            SELECT COUNT(*)
+                            FROM mission_contributions mc
+                            JOIN clan_members cm ON cm.user_id = mc.user_id AND cm.left_at IS NULL
+                            WHERE mc.user_mission_id = :mapOfTheDayMissionId
+                              AND cm.clan_id = um.clan_id))
+                        WHERE um.id = :id
+                          AND um.status = 'active'
+                        """, nativeQuery = true)
+        int raiseToClanTurnout(@Param("id") UUID id, @Param("mapOfTheDayMissionId") UUID mapOfTheDayMissionId);
+
+        @Lock(LockModeType.PESSIMISTIC_WRITE)
+        @Query("""
+                        SELECT m FROM UserMission m
+                        WHERE m.status = com.accsaber.backend.model.entity.mission.MissionStatus.active
+                          AND m.expiresAt <= :now
+                          AND m.id IN (SELECT d.mission.id FROM MapOfTheDay d)
+                        """)
+        List<UserMission> findEndedMapsOfTheDayForUpdate(@Param("now") Instant now);
+
+        @Modifying
+        @Query(value = """
                         UPDATE user_missions
                         SET status = 'completed', completed_at = :now
                         WHERE id = :id
@@ -275,14 +317,25 @@ public interface UserMissionRepository extends JpaRepository<UserMission, UUID> 
         int claimSharedCompletion(@Param("id") UUID id, @Param("now") Instant now);
 
         @Query(value = """
-                        SELECT COALESCE(SUM(um.xp_reward), 0)
-                        FROM user_missions um
-                        JOIN mission_templates mt ON mt.id = um.template_id
-                        WHERE um.user_id = :userId
-                          AND um.status = 'completed'
-                          AND um.completed_at >= NOW() - INTERVAL '24 hours'
-                          AND mt.event_id IS NULL
-                          AND mt.pool <> 'clan'
+                        SELECT COALESCE(SUM(e.xp), 0) FROM (
+                            SELECT um.xp_reward AS xp
+                            FROM user_missions um
+                            JOIN mission_templates mt ON mt.id = um.template_id
+                            WHERE um.user_id = :userId
+                              AND um.status = 'completed'
+                              AND um.completed_at >= NOW() - INTERVAL '24 hours'
+                              AND mt.event_id IS NULL
+                              AND mt.pool <> 'clan'
+                            UNION ALL
+                            SELECT cm.xp_reward
+                            FROM mission_contributions mc
+                            JOIN user_missions cm ON cm.id = mc.user_mission_id
+                            JOIN mission_templates mt ON mt.id = cm.template_id
+                            WHERE mc.user_id = :userId
+                              AND mc.rewarded_at >= NOW() - INTERVAL '24 hours'
+                              AND mt.event_id IS NULL
+                              AND mt.pool <> 'clan'
+                        ) e
                         """, nativeQuery = true)
         double sumMissionXpGainedLast24h(@Param("userId") Long userId);
 

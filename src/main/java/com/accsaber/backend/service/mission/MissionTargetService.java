@@ -176,7 +176,15 @@ public class MissionTargetService {
         return (targetRawAp * (double) (dampen));
     }
 
-    public Double mapWrFloorForBand(MissionBand band) {
+    boolean isWrBelowFloor(MapPick pick, MissionRequest request) {
+        double topAp = request.skill().getTopAp();
+        if (topAp <= 0)
+            return false;
+        double wr = resolveMapWr(pick, request.draw().cache());
+        return wr > 0 && wr < topAp * mapWrFloorForBand(request.band());
+    }
+
+    private Double mapWrFloorForBand(MissionBand band) {
         return switch (band) {
             case easy -> 0.80;
             case medium -> 0.86;
@@ -209,7 +217,7 @@ public class MissionTargetService {
         return all[Math.min(all.length - 1, Math.max(0, idx))];
     }
 
-    public Double resolveMapWr(MapPick pick, MissionPoolCache cache) {
+    private Double resolveMapWr(MapPick pick, MissionPoolCache cache) {
         return cache.mapWrApByDifficulty().computeIfAbsent(pick.difficulty().getId(), id -> {
             Double val = scoreRepository.findMaxApByMapDifficulty(id);
             return val != null ? val : 0.0;

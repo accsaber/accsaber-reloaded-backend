@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -59,8 +60,9 @@ class PlayQueryServiceTest {
     @BeforeEach
     void setUp() {
         when(duplicateUserService.resolvePrimaryUserId(OWNER)).thenReturn(OWNER);
-        when(noteLayoutService.findCharts(List.of(DIFFICULTY_ID))).thenReturn(Map.of(DIFFICULTY_ID,
-                new Chart(List.of(new ChartNote(1, 1, 0, 0, 1)), Tempo.of(120, Stream.empty()))));
+        Chart chart = new Chart(List.of(new ChartNote(1, 1, 0, 0, 1)), Tempo.of(120, Stream.empty()));
+        when(noteLayoutService.findCharts(List.of(DIFFICULTY_ID))).thenReturn(Map.of(DIFFICULTY_ID, chart));
+        when(noteLayoutService.findChart(DIFFICULTY_ID)).thenReturn(Optional.of(chart));
     }
 
     @Test

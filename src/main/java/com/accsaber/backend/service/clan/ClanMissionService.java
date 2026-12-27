@@ -104,7 +104,7 @@ public class ClanMissionService {
         Number base = switch (template.getType().getAxis()) {
             case XP -> targets.xp();
             case AP -> targets.ap();
-            case COUNT -> targets.count();
+            case COUNT, SECONDS -> targets.count();
             case BINARY -> null;
         };
         return base == null ? 0.0

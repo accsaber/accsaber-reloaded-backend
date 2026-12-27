@@ -69,6 +69,8 @@ public final class MissionMapper {
                 .targetXp(m.getTargetXp())
                 .targetThresholdAp(roundAp(m.getTargetThresholdAp()))
                 .targetStreak(m.getTargetStreak())
+                .targetRankedAfter(template.getEventTargets() != null
+                        ? template.getEventTargets().rankedAfter() : null)
                 .targetRankedBefore(m.getTargetRankedBefore())
                 .targetCuratedOnly(m.getTargetCuratedOnly())
                 .progressCount(countProgress(template.getType(), m.getProgressCount(), m.getProgressAp()))
@@ -117,6 +119,7 @@ public final class MissionMapper {
                 .targetXp(targets != null ? targets.xp() : null)
                 .targetThresholdAp(targets != null ? roundAp(targets.thresholdAp()) : null)
                 .targetStreak(targets != null ? targets.streak() : null)
+                .targetRankedAfter(targets != null ? targets.rankedAfter() : null)
                 .targetRankedBefore(targets != null ? targets.rankedBefore() : null)
                 .targetCuratedOnly(targets != null ? targets.curatedOnly() : null)
                 .targetValue(targets == null ? null
@@ -135,17 +138,32 @@ public final class MissionMapper {
     }
 
     private static Integer countTarget(MissionType type, Integer targetCount, Double targetAp) {
+        if (type.getAxis() == MissionProgressAxis.BINARY) {
+            return null;
+        }
         if (type.getAxis() != MissionProgressAxis.AP || targetCount != null || targetAp == null) {
-            return targetCount;
+            return displayedCount(type, targetCount);
         }
         return (int) Math.ceil(targetAp);
     }
 
     private static Integer countProgress(MissionType type, Integer progressCount, Double progressAp) {
         if (type.getAxis() != MissionProgressAxis.AP || progressAp == null) {
-            return progressCount;
+            return displayedCount(type, progressCount);
         }
         return (int) Math.floor(progressAp);
+    }
+
+    private static Integer displayedCount(MissionType type, Integer count) {
+        return count == null ? null : displayed(type, count).intValue();
+    }
+
+    private static Double displayed(MissionType type, Number amount) {
+        if (amount == null) {
+            return null;
+        }
+        double value = amount.doubleValue();
+        return type.getAxis() == MissionProgressAxis.SECONDS ? Math.floor(value / 60) : value;
     }
 
     private static Double targetValue(MissionType type, Integer targetCount, Integer targetXp,
@@ -153,7 +171,7 @@ public final class MissionMapper {
         return switch (type.getAxis()) {
             case AP -> roundAp(targetAp);
             case XP -> targetXp == null ? null : (double) (targetXp);
-            case COUNT -> targetCount == null ? null : (double) (targetCount);
+            case COUNT, SECONDS -> displayed(type, targetCount);
             case BINARY -> null;
         };
     }
@@ -161,7 +179,7 @@ public final class MissionMapper {
     private static Double progressValue(MissionType type, Integer progressCount, Double progressAp) {
         return switch (type.getAxis()) {
             case AP -> roundProgressAp(progressAp);
-            case XP, COUNT -> progressCount == null ? null : (double) (progressCount);
+            case XP, COUNT, SECONDS -> displayed(type, progressCount);
             case BINARY -> null;
         };
     }
@@ -186,27 +204,32 @@ public final class MissionMapper {
         }
         return MissionDescriptionRenderer.render(m.getTemplate().getDescription(),
                 new MissionDescriptionRenderer.Values(
-                        m.getTargetCount(), m.getTargetXp(), m.getTargetAcc(), m.getTargetAp(),
+                        displayedCount(m.getTemplate().getType(), m.getTargetCount()), m.getTargetXp(),
+                        m.getTargetAcc(), m.getTargetAp(),
                         m.getTargetScore(), m.getTargetThresholdAp(), m.getTargetStreak(),
+                        m.getTemplate().getEventTargets() != null ? m.getTemplate().getEventTargets().days() : null,
                         MissionDescriptionRenderer.formatMap(m.getTargetMapDifficulty()),
                         m.getTargetPlayer() != null ? m.getTargetPlayer().getName() : null,
-                        m.getCategory() != null ? m.getCategory().getName() : null));
+                        m.getCategory() != null ? m.getCategory().getName() : null,
+                        m.getNoteTarget()));
     }
 
     private static String renderTemplateDescription(MissionTemplate t, EventMissionTargets targets,
             Category category, MapDifficulty mapDifficulty, User player) {
         return MissionDescriptionRenderer.render(t.getDescription(),
                 new MissionDescriptionRenderer.Values(
-                        targets != null ? targets.count() : null,
+                        targets != null ? displayedCount(t.getType(), targets.count()) : null,
                         targets != null ? targets.xp() : null,
                         targets != null ? targets.acc() : null,
                         targets != null ? targets.ap() : null,
                         targets != null ? targets.score() : null,
                         targets != null ? targets.thresholdAp() : null,
                         targets != null ? targets.streak() : null,
+                        targets != null ? targets.days() : null,
                         MissionDescriptionRenderer.formatMap(mapDifficulty),
                         player != null ? player.getName() : null,
-                        category != null ? category.getName() : null));
+                        category != null ? category.getName() : null,
+                        null));
     }
 
     public record ClanReward(Integer clanXp, Integer standing) {
@@ -238,7 +261,9 @@ public final class MissionMapper {
         }
 
         public Double yourContribution(UserMission m) {
-            return m.isShared() ? contributionByMission.get(m.getId()) : null;
+            return m.isShared()
+                    ? displayed(m.getTemplate().getType(), contributionByMission.get(m.getId()))
+                    : null;
         }
     }
 
@@ -300,7 +325,7 @@ public final class MissionMapper {
         return MissionContributorResponse.builder()
                 .rank(rank)
                 .player(ClanRefCache.playerRef(c.getUser()))
-                .contribution(c.getContribution())
+                .contribution(displayed(c.getMission().getTemplate().getType(), c.getContribution()))
                 .firstAt(c.getFirstAt())
                 .lastAt(c.getLastAt())
                 .rewardedAt(c.getRewardedAt())

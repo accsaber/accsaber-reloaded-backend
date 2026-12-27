@@ -45,6 +45,7 @@ import com.accsaber.backend.model.entity.map.MapDifficulty;
 import com.accsaber.backend.model.entity.map.MapDifficultyStatus;
 import com.accsaber.backend.model.entity.score.Score;
 import com.accsaber.backend.model.entity.user.User;
+import com.accsaber.backend.model.event.ScorePausesKnownEvent;
 import com.accsaber.backend.model.event.ScoreSubmittedEvent;
 import com.accsaber.backend.repository.ModifierRepository;
 import com.accsaber.backend.repository.map.MapDifficultyRepository;
@@ -299,6 +300,7 @@ class ScoreServiceTest {
                         SubmitScoreRequest request = buildRequest(900_000);
                         request.setBlScoreId(123_456L);
                         request.setStreak115(42);
+                        request.setPauses(0);
 
                         ScoreResponse response = scoreService.submit(request);
 
@@ -308,6 +310,7 @@ class ScoreServiceTest {
                         verify(scoreRepository).saveAndFlush(existing);
                         verify(milestoneEvaluationService).evaluateAfterScore(activeUser.getId(), existing);
                         verify(statisticsService, never()).recalculate(any(), any());
+                        verify(eventPublisher).publishEvent(new ScorePausesKnownEvent(response));
                 }
 
                 @Test

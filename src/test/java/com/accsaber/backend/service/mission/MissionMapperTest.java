@@ -10,6 +10,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 import com.accsaber.backend.model.dto.EventMissionTargets;
+import com.accsaber.backend.model.dto.MissionNoteTarget;
 import com.accsaber.backend.model.dto.response.mission.MissionResponse;
 import com.accsaber.backend.model.entity.map.Difficulty;
 import com.accsaber.backend.model.entity.map.MapDifficulty;
@@ -17,8 +18,11 @@ import com.accsaber.backend.model.entity.map.MapDifficultyStatus;
 import com.accsaber.backend.model.entity.mission.Event;
 import com.accsaber.backend.model.entity.mission.MissionPool;
 import com.accsaber.backend.model.entity.mission.MissionStatus;
+import com.accsaber.backend.model.entity.mission.MissionContribution;
+import com.accsaber.backend.model.entity.user.User;
 import com.accsaber.backend.model.entity.mission.MissionTemplate;
 import com.accsaber.backend.model.entity.mission.MissionType;
+import com.accsaber.backend.model.entity.mission.NoteGroup;
 import com.accsaber.backend.model.entity.mission.UserMission;
 
 class MissionMapperTest {
@@ -90,6 +94,56 @@ class MissionMapperTest {
     }
 
     @Test
+    void aCountOfOneIsNotPlural() {
+        UserMission mission = mission(MissionType.SCORES_N);
+        mission.getTemplate().setDescription("Set {count} new score{s}.");
+        mission.setTargetCount(1);
+
+        assertThat(MissionMapper.from(mission).getDescription()).isEqualTo("Set 1 new score.");
+        mission.setTargetCount(2);
+        assertThat(MissionMapper.from(mission).getDescription()).isEqualTo("Set 2 new scores.");
+    }
+
+    @Test
+    void playtimeIsKeptInSecondsAndShownInMinutes() {
+        UserMission mission = mission(MissionType.PLAYTIME_IN_WINDOW);
+        mission.getTemplate().setDescription("Play AccSaber for {count} minutes today.");
+        mission.setProgressCount(179);
+        mission.setTargetCount(1200);
+
+        MissionResponse response = MissionMapper.from(mission);
+
+        assertThat(response.getDescription()).isEqualTo("Play AccSaber for 20 minutes today.");
+        assertThat(response.getProgressCount()).isEqualTo(2);
+        assertThat(response.getTargetCount()).isEqualTo(20);
+        assertThat(response.getProgressValue()).isEqualTo(2.0);
+        assertThat(response.getTargetValue()).isEqualTo(20.0);
+    }
+
+    @Test
+    void sharedPlaytimeShowsWhatEachPlayerAddedInMinutes() {
+        UserMission mission = mission(MissionType.PLAYTIME_IN_WINDOW);
+        mission.setPool(MissionPool.clan);
+        MissionContribution contribution = MissionContribution.builder().mission(mission)
+                .user(User.builder().id(1L).name("Player").build()).contribution(1259).build();
+
+        assertThat(MissionMapper.from(mission, new MissionMapper.SharedContext(Map.of(), Map.of(mission.getId(), 1259.0)))
+                .getYourContribution()).isEqualTo(20.0);
+        assertThat(MissionMapper.toContributorResponse(contribution, 1).getContribution()).isEqualTo(20.0);
+    }
+
+    @Test
+    void noteMissionsNameTheirNotesAndTimes() {
+        UserMission mission = mission(MissionType.MIN_CUT_ON_MAP);
+        mission.getTemplate().setDescription("{notes} notes, {cut}, {from} to {to}, {half}, {group} {average}");
+        mission.setNoteTarget(MissionNoteTarget.builder().from(40).to(60).cut(107).startsAt(59.4).endsAt(125.9)
+                .group(NoteGroup.inverts).average(110.5).build());
+
+        assertThat(MissionMapper.from(mission).getDescription())
+                .isEqualTo("20 notes, 107, 0:59 to 2:05, second half, inverted 110.50");
+    }
+
+    @Test
     void xpWindowMeasuresProgressCountAgainstTargetXp() {
         UserMission mission = mission(MissionType.XP_IN_WINDOW);
         mission.setProgressCount(400);
@@ -149,8 +203,7 @@ class MissionMapperTest {
                 .description("Gain 5 AP overall.")
                 .type(MissionType.AP_GAIN_OVERALL)
                 .pool(MissionPool.event)
-                .eventTargets(new EventMissionTargets(null, null, null, null, 5.0,
-                        null, null, null, null, null, null, null, null, null, null, null))
+                .eventTargets(EventMissionTargets.builder().ap(5.0).build())
                 .build();
 
         MissionResponse response = MissionMapper.fromTemplate(template, event, Instant.now(),
@@ -159,6 +212,19 @@ class MissionMapperTest {
         assertThat(response.getTargetValue()).isEqualByComparingTo(5.0);
         assertThat(response.getProgressValue()).isNull();
         assertThat(response.getTargetCount()).isEqualTo(5);
+    }
+
+    @Test
+    void aTopPlayMissionNamesItsDepthButSendsNoCountForThePluginToDrawABarWith() {
+        UserMission mission = mission(MissionType.NEW_TOP_PLAY_N);
+        mission.getTemplate().setDescription("Get a new top {count} play, {threshold}+ AP gets you there.");
+        mission.setTargetCount(20);
+        mission.setTargetThresholdAp(912.0);
+
+        MissionResponse response = MissionMapper.from(mission);
+
+        assertThat(response.getDescription()).isEqualTo("Get a new top 20 play, 912+ AP gets you there.");
+        assertThat(response.getTargetCount()).isNull();
     }
 
     @Test

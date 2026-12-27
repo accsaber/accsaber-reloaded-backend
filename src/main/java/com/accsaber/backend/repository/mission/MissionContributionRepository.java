@@ -78,6 +78,8 @@ public interface MissionContributionRepository
     @Query(value = """
             SELECT c FROM MissionContribution c
             JOIN FETCH c.user
+            JOIN FETCH c.mission m
+            JOIN FETCH m.template
             WHERE c.mission.id = :missionId
             ORDER BY c.contribution DESC, c.firstAt ASC
             """,

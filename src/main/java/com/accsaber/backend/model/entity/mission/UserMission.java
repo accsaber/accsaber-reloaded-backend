@@ -5,7 +5,10 @@ import java.util.UUID;
 
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.DynamicUpdate;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
+import com.accsaber.backend.model.dto.MissionNoteTarget;
 import com.accsaber.backend.model.entity.Category;
 import com.accsaber.backend.model.entity.clan.Clan;
 import com.accsaber.backend.model.entity.item.Item;
@@ -101,6 +104,10 @@ public class UserMission {
 
     @Column(name = "target_curated_only")
     private Boolean targetCuratedOnly;
+
+    @Column(name = "note_target", columnDefinition = "jsonb")
+    @JdbcTypeCode(SqlTypes.JSON)
+    private MissionNoteTarget noteTarget;
 
     @Column(name = "snipe_distance")
     private Double snipeDistance;

@@ -113,10 +113,8 @@ class ClanMissionServiceTest {
 
     @Test
     void aPooledMissionNeedsHalfOfAFiveMemberClansShareToBePaid() {
-        EventMissionTargets plays = new EventMissionTargets(null, null, null, null, null, null, 37, null, null, null,
-                null, null, null, null, null, null);
-        EventMissionTargets xp = new EventMissionTargets(null, null, null, null, null, null, null, 7400, null, null,
-                null, null, null, null, null, null);
+        EventMissionTargets plays = EventMissionTargets.builder().count(37).build();
+        EventMissionTargets xp = EventMissionTargets.builder().xp(7400).build();
 
         assertThat(service.minRewardedContribution(targeted(MissionType.PLAY_N_MAPS, plays))).isEqualTo(3.7);
         assertThat(service.minRewardedContribution(targeted(MissionType.XP_IN_WINDOW, xp))).isEqualTo(740.0);

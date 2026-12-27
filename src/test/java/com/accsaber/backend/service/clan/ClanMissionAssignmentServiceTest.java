@@ -22,10 +22,13 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
+import java.util.stream.LongStream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -50,6 +53,7 @@ import com.accsaber.backend.repository.mission.UserMissionRepository;
 import com.accsaber.backend.service.mission.MissionAssignmentContext;
 import com.accsaber.backend.service.mission.MissionAssignmentService;
 import com.accsaber.backend.service.mission.MissionBuilderService;
+import com.accsaber.backend.service.mission.MissionPlayTargets;
 import com.accsaber.backend.service.mission.MissionRolloverService;
 import com.accsaber.backend.service.mission.MissionRowFactory;
 
@@ -73,6 +77,8 @@ class ClanMissionAssignmentServiceTest {
     @Mock
     private MissionRowFactory rowFactory;
     @Mock
+    private MissionPlayTargets playTargets;
+    @Mock
     private MissionRolloverService rolloverService;
     @Mock
     private TransactionTemplate transactionTemplate;
@@ -89,7 +95,10 @@ class ClanMissionAssignmentServiceTest {
     @BeforeEach
     void setUp() {
         service = new ClanMissionAssignmentService(clanRepository, memberRepository, templateRepository,
-                userMissionRepository, missionAssignmentService, builderService, rowFactory, rolloverService,
+                userMissionRepository, missionAssignmentService, builderService,
+                new ClanMissionOpener(userMissionRepository, missionAssignmentService, builderService, playTargets,
+                        rowFactory, clanProperties),
+                rolloverService,
                 clanProperties, transactionTemplate, clanChatChannel, backfillExecutor);
         lenient().when(clanRepository.findByIdAndActiveTrue(clan.getId())).thenReturn(Optional.of(clan));
         lenient().when(rolloverService.nextRollover(eq(MissionPool.clan), any())).thenReturn(WEEK_END);
@@ -104,8 +113,7 @@ class ClanMissionAssignmentServiceTest {
     }
 
     private EventMissionTargets counterTargets(int count) {
-        return new EventMissionTargets(null, null, null, null, null, null, count, null, null, null, null, null, null, null, null,
-                null);
+        return EventMissionTargets.builder().count(count).build();
     }
 
     private void slots(int amount, MissionTemplate... templates) {
@@ -120,7 +128,7 @@ class ClanMissionAssignmentServiceTest {
 
     private MissionAssignmentContext context(Long userId, boolean plays) {
         return new MissionAssignmentContext(userId, plays ? List.of(Category.builder().build()) : List.of(), Map.of(),
-                Map.of(), 0.0);
+                Map.of());
     }
 
     @Test
@@ -151,6 +159,27 @@ class ClanMissionAssignmentServiceTest {
         assertThat(saved.getValue().getTargetCount()).isEqualTo(50);
         assertThat(saved.getValue().getClan()).isSameAs(clan);
         assertThat(saved.getValue().getExpiresAt()).isEqualTo(WEEK_END);
+    }
+
+    @ParameterizedTest(name = "{0} with {1} members, {2} of them recording plays -> {3}")
+    @CsvSource(nullValues = "-", value = { "PLAYTIME_IN_WINDOW, 10, 3, 4320", "PLAYTIME_IN_WINDOW, 10, 0, -",
+            "SNIPE_CLANMATE_ANY_MAP, 1, 1, -", "SNIPE_CLANMATE_ANY_MAP, 2, 0, 2880" })
+    void aCounterOnlyOpensForMembersWhoCanAddToIt(MissionType type, int size, int recording, Integer target) {
+        clanProperties.setRosterReferenceMembers(5.0);
+        MissionTemplate counter = template(counterTargets(7200));
+        counter.setType(type);
+        slots(1, counter);
+        List<Long> members = LongStream.rangeClosed(1, size).boxed().toList();
+        when(memberRepository.findOpenUserIds(clan.getId())).thenReturn(members);
+        lenient().when(playTargets.countPlayersRecording(members)).thenReturn(recording);
+        UserMission row = UserMission.builder().template(counter).targetCount(7200).build();
+        lenient().when(rowFactory.build(null, counter, null)).thenReturn(row);
+
+        assertThat(service.fill(clan.getId())).isEqualTo(target == null ? 0 : 1);
+
+        if (target != null) {
+            assertThat(row.getTargetCount()).isEqualTo(target);
+        }
     }
 
     @Test
@@ -224,6 +253,7 @@ class ClanMissionAssignmentServiceTest {
     @Test
     void theClanNeverOpensMoreThanItsSlots() {
         slots(2, template(counterTargets(1)), template(counterTargets(2)), template(counterTargets(3)));
+        when(memberRepository.findOpenUserIds(clan.getId())).thenReturn(List.of(1L));
         when(rowFactory.build(any(), any(), any())).thenAnswer(inv -> UserMission.builder()
                 .template(inv.getArgument(1)).pool(MissionPool.clan).targetCount(1).build());
 

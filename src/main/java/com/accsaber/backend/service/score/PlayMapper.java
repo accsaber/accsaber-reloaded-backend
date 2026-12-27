@@ -132,14 +132,19 @@ final class PlayMapper {
         }
         List<ChartNote> bombHits = NoteLayouts.decode(play.getBombHits());
         List<ChartNote> wallHits = play.getWallHits() == null ? null : NoteLayouts.decode(play.getWallHits());
-        int[] maxScores = RunningAccuracy.maxScores(chart.notes().size());
-        boolean hasChains = !Objects.equals(view.getMapDifficulty().getMaxScore(), maxScores[maxScores.length - 1]);
         return new Unpacked(cuts, left, right, bombHits, wallHits,
-                play.getPauseInfo() == null ? null : PlayCuts.unpackPauses(play.getPauseInfo()), hasChains ? null
-                : RunningAccuracy.of(chart.notes(), cuts, comboBreaks(bombHits, wallHits), maxScores));
+                play.getPauseInfo() == null ? null : PlayCuts.unpackPauses(play.getPauseInfo()),
+                running(chart, cuts, comboBreaks(bombHits, wallHits), view.getMapDifficulty().getMaxScore()));
     }
 
-    private static List<ChartNote> comboBreaks(List<ChartNote> bombHits, List<ChartNote> wallHits) {
+    static RunningAccuracy running(Chart chart, List<NoteCut> cuts, List<ChartNote> comboBreaks,
+            Integer mapMaxScore) {
+        int[] maxScores = RunningAccuracy.maxScores(chart.notes().size());
+        boolean hasChains = !Objects.equals(mapMaxScore, maxScores[maxScores.length - 1]);
+        return hasChains ? null : RunningAccuracy.of(chart.notes(), cuts, comboBreaks, maxScores);
+    }
+
+    static List<ChartNote> comboBreaks(List<ChartNote> bombHits, List<ChartNote> wallHits) {
         return Stream.of(bombHits, wallHits)
                 .filter(Objects::nonNull)
                 .flatMap(Collection::stream)

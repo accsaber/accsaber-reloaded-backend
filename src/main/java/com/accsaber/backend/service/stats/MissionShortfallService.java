@@ -135,14 +135,17 @@ public class MissionShortfallService {
         return switch (type) {
             case PLAY_N_MAPS, PB_ABOVE_THRESHOLD, STREAK_N_IN_CATEGORY, STREAK_SUM_N, SCORES_N,
                     SNIPE_RIVAL_ANY_MAP, BATCH_PLAY_N, PB_RANKED_BEFORE_N, CAMPAIGN_COMPLETE_N,
-                    MISSIONS_COMPLETE_N ->
+                    MISSIONS_COMPLETE_N, STALE_PB_N, NO_PAUSE_N, SNIPE_PLAYER_N_MAPS,
+                    CUTS_115_N, NO_RESTART_STREAK_N, PLAYTIME_IN_WINDOW, DISTINCT_MAPS_N,
+                    SNIPE_CLANMATE_ANY_MAP, MEMBERS_PLAY_MAP_N ->
                 "m.progress_count::double precision / NULLIF(m.target_count, 0)";
             case XP_IN_WINDOW -> "m.progress_count::double precision / NULLIF(m.target_xp, 0)";
             case AP_GAIN_OVERALL -> "m.progress_ap / NULLIF(m.target_ap, 0)";
             case ACC_ON_MAP -> "b.best / NULLIF(m.target_acc, 0)";
             case AP_ON_MAP, SNIPE_PLAYER_ON_MAP -> "b.best / NULLIF(m.target_ap, 0)";
             case STREAK_ON_MAP -> "b.best / NULLIF(m.target_streak, 0)";
-            case PB_SPECIFIC_MAP, COMEBACK_PB -> null;
+            case PLAY_SPECIFIC_MAP, PB_SPECIFIC_MAP, COMEBACK_PB, NEAR_PB_ON_MAP, NEW_TOP_PLAY_N, PB_ACC_GAIN,
+                    MIN_CUT_ON_MAP, ACC_FLOOR_ON_MAP, HALF_PB_ON_MAP, TRAILING_PB_ON_MAP, NOTE_GROUP_ACC_ON_MAP -> null;
         };
     }
 }

@@ -203,6 +203,24 @@ class SharedMissionServiceTest {
         }
 
         @Test
+        void yesterdaysMapOfTheDayNeverFillsTodaysXpMissions() {
+            UUID missionId = UUID.randomUUID();
+            UserMission closed = communityRow(missionId, MissionStatus.completed);
+            closed.getTemplate().setType(MissionType.PLAY_SPECIFIC_MAP);
+            when(userMissionRepository.findSharedById(missionId)).thenReturn(Optional.of(closed));
+            when(contributionRepository.findUnrewarded(eq(missionId), any()))
+                    .thenReturn(List.of(contribution(11L)))
+                    .thenReturn(List.of());
+            when(contributionRepository.markRewarded(eq(missionId), eq(11L), any())).thenReturn(1);
+            runTransactionsInline();
+
+            service.payRewards(missionId);
+
+            verify(levelUpAwardService).addMissionXp(eq(11L), any(), eq(250.0));
+            verify(missionProgressService, never()).creditMissionXp(anyLong(), any(), any());
+        }
+
+        @Test
         void aContributorAlreadyPaidIsNotPaidTwice() {
             UUID missionId = UUID.randomUUID();
             UserMission completed = communityRow(missionId, MissionStatus.completed);

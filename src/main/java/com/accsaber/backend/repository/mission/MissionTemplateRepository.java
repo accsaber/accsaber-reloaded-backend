@@ -2,6 +2,7 @@ package com.accsaber.backend.repository.mission;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -35,6 +36,14 @@ public interface MissionTemplateRepository extends JpaRepository<MissionTemplate
             ORDER BY t.unlocksAt ASC NULLS FIRST, t.createdAt ASC
             """)
     List<MissionTemplate> findActiveCommunityTemplates();
+
+    @Query("""
+            SELECT t FROM MissionTemplate t
+            WHERE t.active = true
+              AND t.pool = com.accsaber.backend.model.entity.mission.MissionPool.community
+              AND t.type = com.accsaber.backend.model.entity.mission.MissionType.PLAY_SPECIFIC_MAP
+            """)
+    Optional<MissionTemplate> findActiveMapOfTheDay();
 
     @Query("""
             SELECT DISTINCT t.event.id FROM MissionTemplate t

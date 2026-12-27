@@ -20,11 +20,15 @@ final class ScoreMultiplier {
         progress = 0;
     }
 
+    boolean isFull() {
+        return level == NOTES_TO_DOUBLE.length;
+    }
+
     int value() {
         return 1 << level;
     }
 
     float progress() {
-        return level == NOTES_TO_DOUBLE.length ? 0 : (float) progress / NOTES_TO_DOUBLE[level];
+        return isFull() ? 0 : (float) progress / NOTES_TO_DOUBLE[level];
     }
 }

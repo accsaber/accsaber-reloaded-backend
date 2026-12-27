@@ -59,6 +59,15 @@ class RunningAccuracyTest {
         assertThat(bombed.streak115()).isEqualTo(7);
     }
 
+    @Test
+    void fullMultiplierStartsOnTheFourteenthNoteOfAComboAndLaterAfterAMiss() {
+        List<NoteCut> cuts = new ArrayList<>(Collections.nCopies(20, PERFECT));
+        assertThat(running(cuts, List.of()).fullMultiplierFrom()).isEqualTo(13);
+
+        cuts.set(3, MISS);
+        assertThat(running(cuts, List.of()).fullMultiplierFrom()).isGreaterThan(13);
+    }
+
     private static double last(List<NoteCut> cuts, List<ChartNote> comboBreaks) {
         return running(cuts, comboBreaks).accuracies()[cuts.size() - 1];
     }

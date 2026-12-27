@@ -28,6 +28,7 @@ import com.accsaber.backend.model.entity.score.Score;
 import com.accsaber.backend.model.entity.user.User;
 import com.accsaber.backend.repository.map.MapNoteLayoutRepository;
 import com.accsaber.backend.repository.score.PlayRepository.PlayCount;
+import com.accsaber.backend.repository.score.PlayRepository.PlayCycle;
 import com.accsaber.backend.repository.score.PlayRepository.PlayView;
 
 import jakarta.persistence.EntityManager;
@@ -53,10 +54,10 @@ class PlayQueryTest extends PostgresQueryTest {
         entityManager.flush();
         UUID[] modifiers = { UUID.randomUUID(), UUID.randomUUID() };
 
-        playRepository.record(play(difficultyId, PlayEndType.restarted).swings(new byte[] { 5 })
+        assertThat(playRepository.record(play(difficultyId, PlayEndType.restarted).swings(new byte[] { 5 })
                 .wallHits(new byte[] { 4 }).pauseInfo(new Float[] { 44.5f, 3.2f }).pauses(1)
-                .modifierIds(modifiers).build());
-        playRepository.record(play(difficultyId, PlayEndType.completed).build());
+                .modifierIds(modifiers).build())).isEqualTo(1);
+        assertThat(playRepository.record(play(difficultyId, PlayEndType.completed).build())).isZero();
 
         assertThat(playRepository.findAll()).singleElement().usingRecursiveComparison().isEqualTo(
                 play(difficultyId, PlayEndType.restarted).swings(new byte[] { 5 }).wallHits(new byte[] { 4 })
@@ -137,6 +138,28 @@ class PlayQueryTest extends PostgresQueryTest {
     }
 
     @Test
+    void cyclesKnowTheLongestRunWithoutARestart() {
+        entityManager.persist(User.builder().id(1L).name("player").country("ES").build());
+        MapDifficulty map = difficulty("a", MapDifficultyStatus.RANKED);
+        map.setMetadata(MapDifficultyMetadata.builder().duration(100).build());
+        entityManager.flush();
+        PlayEndType[] day = { PlayEndType.completed, PlayEndType.restarted, PlayEndType.completed, null,
+                PlayEndType.completed, PlayEndType.quit };
+        for (int i = 0; i < day.length; i++) {
+            playRepository.record(play(map.getId(), day[i]).endedAt(ENDED.plusSeconds(i)).finishedTime(130f).build());
+        }
+        playRepository.record(play(map.getId(), PlayEndType.completed).endedAt(ENDED.minus(Duration.ofDays(2)))
+                .finishedTime(40f).build());
+        Instant until = ENDED.plusSeconds(60);
+
+        assertThat(playRepository.findCycles(1L, null, until.minus(Duration.ofDays(30)), until, 86_400))
+                .extracting(PlayCycle::getCompleted, PlayCycle::getInARow, PlayCycle::getSeconds)
+                .containsExactlyInAnyOrder(tuple(3L, 2L, 600.0), tuple(1L, 1L, 40.0));
+        assertThat(playRepository.findCycles(1L, UUID.randomUUID(), until.minus(Duration.ofDays(30)), until, 86_400))
+                .isEmpty();
+    }
+
+    @Test
     void replayIsAttachedOnceToTheExactPlay() {
         entityManager.persist(User.builder().id(1L).name("player").country("ES").build());
         UUID difficultyId = difficulty("a", MapDifficultyStatus.RANKED).getId();
@@ -168,6 +191,64 @@ class PlayQueryTest extends PostgresQueryTest {
 
         assertThat(scoreRepository.findIdsWithReplay(List.of(replayed.getId(), withoutReplay.getId()), WINDOW))
                 .containsExactly(replayed.getId());
+    }
+
+    @Test
+    void missionsReadCompletedRankedPlaysAndTheOnesThatAreAPb() {
+        User player = User.builder().id(1L).name("player").country("ES").build();
+        entityManager.persist(player);
+        MapDifficulty ranked = difficulty("a", MapDifficultyStatus.RANKED);
+        MapDifficulty campaign = difficulty("b", MapDifficultyStatus.CAMPAIGN);
+        Score improved = score(player, ranked, ENDED.minusSeconds(600));
+        improved.setActive(false);
+        entityManager.persist(improved);
+        entityManager.persist(score(player, ranked, ENDED.minusSeconds(3)));
+        entityManager.flush();
+        playRepository.record(play(ranked.getId(), PlayEndType.completed).cuts(new byte[] { 1 }).build());
+        playRepository.record(play(ranked.getId(), PlayEndType.completed).endedAt(ENDED.minusSeconds(600))
+                .cuts(new byte[] { 2 }).build());
+        playRepository.record(play(ranked.getId(), PlayEndType.quit).endedAt(ENDED.minusSeconds(60)).build());
+        playRepository.record(play(campaign.getId(), PlayEndType.completed).endedAt(ENDED.minusSeconds(90)).build());
+
+        assertThat(playRepository.findRecentCuts(1L, null, ENDED.minusSeconds(3600), PageRequest.of(0, 5)))
+                .containsExactly(new byte[] { 1 }, new byte[] { 2 });
+        assertThat(playRepository.findRecentCuts(1L, null, ENDED.minusSeconds(100), PageRequest.of(0, 5))).hasSize(1);
+        assertThat(playRepository.findRecentCuts(1L, UUID.randomUUID(), ENDED.minusSeconds(3600),
+                PageRequest.of(0, 5))).isEmpty();
+        assertThat(playRepository.findPbPlayTimes(1L, null, WINDOW, PageRequest.of(0, 5))).containsExactly(ENDED);
+    }
+
+    @Test
+    void worstSectionReadsOnePlayPerPlayer() {
+        entityManager.persist(User.builder().id(1L).name("player").country("ES").build());
+        entityManager.persist(User.builder().id(2L).name("other").country("ES").build());
+        UUID map = difficulty("a", MapDifficultyStatus.RANKED).getId();
+        entityManager.flush();
+        playRepository.record(play(map, PlayEndType.completed).cuts(new byte[] { 1 }).build());
+        playRepository.record(play(map, PlayEndType.completed).endedAt(ENDED.minusSeconds(60))
+                .cuts(new byte[] { 2 }).build());
+        playRepository.record(play(map, PlayEndType.quit).userId(2L).cuts(new byte[] { 3 }).build());
+        playRepository.record(play(map, PlayEndType.completed).userId(2L).endedAt(ENDED.minusSeconds(60))
+                .cuts(new byte[] { 4 }).build());
+
+        assertThat(playRepository.findLatestCutsPerPlayer(map, 10))
+                .containsExactly(new byte[] { 1 }, new byte[] { 4 });
+        assertThat(playRepository.findLatestCutsPerPlayer(map, 1)).hasSize(1);
+    }
+
+    @Test
+    void onlyPlayersWithARecentPlayCountAsRecording() {
+        for (long id = 1; id <= 3; id++) {
+            entityManager.persist(User.builder().id(id).name("player " + id).country("ES").build());
+        }
+        MapDifficulty map = difficulty("a", MapDifficultyStatus.RANKED);
+        entityManager.flush();
+        playRepository.record(play(map.getId(), PlayEndType.completed).build());
+        playRepository.record(play(map.getId(), PlayEndType.quit).endedAt(ENDED.minusSeconds(60)).build());
+        playRepository.record(play(map.getId(), PlayEndType.quit).userId(2L).endedAt(ENDED.minusSeconds(900)).build());
+        playRepository.record(play(map.getId(), PlayEndType.quit).userId(3L).build());
+
+        assertThat(playRepository.countPlayersSince(List.of(1L, 2L), ENDED.minusSeconds(600))).isEqualTo(1);
     }
 
     private List<PlayEndType> endTypes(UUID difficultyId, boolean everyPlay) {

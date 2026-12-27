@@ -15,15 +15,12 @@ public record MissionAssignmentContext(
         List<Category> activeCategories,
         Map<UUID, UserCategorySkill> skillByCategoryId,
         Map<UUID, Long> rankedPlaysByCategoryId,
-        Double rollingDailyXp,
         Map<ComplexityBandKey, Optional<Double>> normalizedApByComplexityBand,
         Map<StreakBandKey, Integer> streakAbilityByComplexityBand) {
 
     public MissionAssignmentContext(Long userId, List<Category> activeCategories,
-            Map<UUID, UserCategorySkill> skillByCategoryId, Map<UUID, Long> rankedPlaysByCategoryId,
-            Double rollingDailyXp) {
-        this(userId, activeCategories, skillByCategoryId, rankedPlaysByCategoryId, rollingDailyXp,
-                new HashMap<>(), new HashMap<>());
+            Map<UUID, UserCategorySkill> skillByCategoryId, Map<UUID, Long> rankedPlaysByCategoryId) {
+        this(userId, activeCategories, skillByCategoryId, rankedPlaysByCategoryId, new HashMap<>(), new HashMap<>());
     }
 
     public record ComplexityBandKey(UUID categoryId, int bandIndex) {

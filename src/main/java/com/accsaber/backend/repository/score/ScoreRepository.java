@@ -18,6 +18,7 @@ import com.accsaber.backend.model.dto.projection.SimulationScoreRow;
 import com.accsaber.backend.model.entity.map.Difficulty;
 import com.accsaber.backend.model.entity.map.MapDifficultyStatus;
 import com.accsaber.backend.model.entity.score.Score;
+import com.accsaber.backend.model.entity.user.User;
 
 public interface ScoreRepository extends JpaRepository<Score, UUID> {
 
@@ -712,6 +713,167 @@ public interface ScoreRepository extends JpaRepository<Score, UUID> {
                         @Param("mapDifficultyId") UUID mapDifficultyId,
                         @Param("rivalIds") Collection<Long> rivalIds,
                         @Param("score") Integer score);
+
+        @Query("""
+                        SELECT COUNT(s) > 0 FROM Score s
+                        WHERE s.user.id = :userId
+                          AND s.mapDifficulty.id = :mapDifficultyId
+                          AND s.id <> :scoreId
+                          AND COALESCE(s.timeSet, s.createdAt) < :playedAt
+                          AND (s.supersedesReason IS NULL OR s.supersedesReason <> 'Campaign attempt')
+                          AND ((COALESCE(s.timeSet, s.createdAt) >= :pbSince
+                                AND (s.supersedesReason IS NULL
+                                     OR s.supersedesReason NOT IN ('Worse score', 'Partial attempt')))
+                               OR (COALESCE(s.timeSet, s.createdAt) >= :playSince AND s.ap >= :minAp))
+                        """)
+        boolean hasPbOrQualifyingPlaySince(
+                        @Param("userId") Long userId,
+                        @Param("mapDifficultyId") UUID mapDifficultyId,
+                        @Param("scoreId") UUID scoreId,
+                        @Param("playedAt") Instant playedAt,
+                        @Param("pbSince") Instant pbSince,
+                        @Param("playSince") Instant playSince,
+                        @Param("minAp") double minAp);
+
+        @Query("""
+                        SELECT COUNT(t) > 0 FROM Score mine
+                        JOIN Score t ON t.mapDifficulty = mine.mapDifficulty AND t.active = true
+                        LEFT JOIN mine.supersedes previous
+                        WHERE mine.id = :scoreId
+                          AND t.user.id IN :playerIds
+                          AND t.score < mine.score
+                          AND (previous.id IS NULL OR previous.score <= t.score)
+                        """)
+        boolean passesAnyPlayer(@Param("scoreId") UUID scoreId, @Param("playerIds") Collection<Long> playerIds);
+
+        @Query("""
+                        SELECT COUNT(earlier) > 0 FROM Score mine
+                        JOIN Score earlier ON earlier.mapDifficulty = mine.mapDifficulty
+                        JOIN ClanMember member ON member.user = earlier.user
+                        WHERE mine.id = :scoreId
+                          AND member.clan.id = :clanId
+                          AND member.leftAt IS NULL
+                          AND earlier.createdAt < mine.createdAt
+                          AND COALESCE(earlier.timeSet, earlier.createdAt) >= :since
+                          AND (earlier.supersedesReason IS NULL
+                               OR earlier.supersedesReason NOT IN ('Partial attempt', 'Campaign attempt'))
+                        """)
+        boolean hasEarlierClanScoreOnMap(@Param("scoreId") UUID scoreId, @Param("clanId") UUID clanId,
+                        @Param("since") Instant since);
+
+        @Query(value = """
+                        SELECT s.map_difficulty_id
+                        FROM user_category_statistics ucs
+                        JOIN categories overall ON overall.id = ucs.category_id AND overall.code = 'overall'
+                        JOIN scores s ON s.user_id = ucs.user_id
+                            AND COALESCE(s.time_set, s.created_at) >= :since
+                            AND s.supersedes_reason IS DISTINCT FROM 'Campaign attempt'
+                        JOIN map_difficulties d ON d.id = s.map_difficulty_id
+                            AND d.category_id = :categoryId
+                            AND d.status = 'ranked'
+                            AND d.active = true
+                        WHERE ucs.active = true
+                          AND ucs.ranking <= :topPlayers
+                        GROUP BY s.map_difficulty_id
+                        ORDER BY COUNT(DISTINCT s.user_id) DESC, MAX(COALESCE(s.time_set, s.created_at)) DESC
+                        LIMIT 1
+                        """, nativeQuery = true)
+        UUID findMostPlayedMapId(@Param("categoryId") UUID categoryId, @Param("topPlayers") int topPlayers,
+                        @Param("since") Instant since);
+
+        @Query("""
+                        SELECT u FROM User u
+                        WHERE u.id IN :candidateIds
+                          AND (SELECT COUNT(t) FROM Score t
+                               JOIN t.mapDifficulty d
+                               JOIN Score mine ON mine.mapDifficulty = d AND mine.active = true
+                                              AND mine.user.id = :userId
+                               WHERE t.user.id = u.id
+                                 AND t.active = true
+                                 AND d.active = true
+                                 AND d.category.id = :categoryId
+                                 AND t.score > mine.score) >= :maps
+                        ORDER BY u.id
+                        """)
+        List<User> findPlayersAheadOnMaps(
+                        @Param("userId") Long userId,
+                        @Param("categoryId") UUID categoryId,
+                        @Param("candidateIds") Collection<Long> candidateIds,
+                        @Param("maps") long maps);
+
+        @Query("""
+                        SELECT t, mine.ap FROM Score t
+                        JOIN FETCH t.user u
+                        JOIN FETCH t.mapDifficulty d
+                        JOIN FETCH d.map
+                        JOIN Score mine ON mine.mapDifficulty = d AND mine.active = true AND mine.user.id = :userId
+                        JOIN com.accsaber.backend.model.entity.user.UserCategorySkill k
+                          ON k.user = u AND k.category = d.category
+                        LEFT JOIN t.supersedes previous
+                        WHERE d.category.id = :categoryId
+                          AND d.active = true
+                          AND t.active = true
+                          AND t.timeSet >= :since
+                          AND u.id <> :userId
+                          AND u.active = true AND u.banned = false
+                          AND t.score > mine.score
+                          AND (mine.timeSet IS NULL OR mine.timeSet < t.timeSet)
+                          AND (previous.id IS NULL OR previous.score <= mine.score)
+                          AND k.skillLevel BETWEEN :skillLevel - :reach AND :skillLevel + :reach
+                        ORDER BY t.timeSet DESC, t.id
+                        """)
+        List<Object[]> findRecentPassesOnUser(
+                        @Param("userId") Long userId,
+                        @Param("categoryId") UUID categoryId,
+                        @Param("since") Instant since,
+                        @Param("skillLevel") double skillLevel,
+                        @Param("reach") double reach,
+                        Pageable pageable);
+
+        interface ScoreCycle {
+                long getPlays();
+
+                long getPbs();
+
+                double getXp();
+        }
+
+        @Query(value = """
+                        SELECT COUNT(DISTINCT (p.map_difficulty_id, p.played_at)) AS plays,
+                               COUNT(DISTINCT (p.map_difficulty_id, p.played_at)) FILTER (WHERE p.pb) AS pbs,
+                               COALESCE(SUM(p.xp_gained), 0) AS xp
+                        FROM (SELECT s.map_difficulty_id,
+                                     COALESCE(s.time_set, s.created_at) AS played_at,
+                                     s.xp_gained,
+                                     s.supersedes_reason IS NULL
+                                         OR s.supersedes_reason NOT IN ('Worse score', 'Partial attempt') AS pb
+                              FROM scores s
+                              JOIN map_difficulties d ON d.id = s.map_difficulty_id
+                              WHERE s.user_id = :userId
+                                AND COALESCE(s.time_set, s.created_at) > :since
+                                AND COALESCE(s.time_set, s.created_at) <= :until
+                                AND (CAST(:categoryId AS uuid) IS NULL OR d.category_id = CAST(:categoryId AS uuid))
+                                AND s.supersedes_reason IS DISTINCT FROM 'Campaign attempt') p
+                        GROUP BY FLOOR(EXTRACT(EPOCH FROM CAST(:until AS timestamptz) - p.played_at) / :cycleSeconds)
+                        """, nativeQuery = true)
+        List<ScoreCycle> findCycles(
+                        @Param("userId") Long userId,
+                        @Param("categoryId") UUID categoryId,
+                        @Param("since") Instant since,
+                        @Param("until") Instant until,
+                        @Param("cycleSeconds") long cycleSeconds);
+
+        @Query("""
+                        SELECT 1.0 * (s.score - previous.score) / d.maxScore FROM Score s
+                        JOIN s.supersedes previous
+                        JOIN s.mapDifficulty d
+                        WHERE s.user.id = :userId
+                          AND d.category.id = :categoryId
+                          AND s.score > previous.score
+                        ORDER BY COALESCE(s.timeSet, s.createdAt) DESC
+                        """)
+        List<Double> findRecentPbAccGains(@Param("userId") Long userId, @Param("categoryId") UUID categoryId,
+                        Pageable pageable);
 
         interface LastPlayedView {
                 Long getUserId();

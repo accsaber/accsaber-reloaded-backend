@@ -4,7 +4,7 @@ import java.util.List;
 
 import com.accsaber.backend.util.ChartNote;
 
-record RunningAccuracy(double[] accuracies, int score, int maxCombo, int[] streaks) {
+record RunningAccuracy(double[] accuracies, int score, int maxCombo, int[] streaks, int fullMultiplierFrom) {
 
     int streak115() {
         return streaks[PlayCuts.MAX_POINTS];
@@ -32,6 +32,7 @@ record RunningAccuracy(double[] accuracies, int score, int maxCombo, int[] strea
         int streak = 0;
         int streakPoints = 0;
         int[] streaks = new int[PlayCuts.MAX_POINTS + 1];
+        int fullMultiplierFrom = accuracies.length;
         for (int i = 0; i < accuracies.length; i++) {
             while (broken < comboBreaks.size() && comboBreaks.get(broken).beat() <= notes.get(i).beat()) {
                 multiplier.drop();
@@ -53,7 +54,10 @@ record RunningAccuracy(double[] accuracies, int score, int maxCombo, int[] strea
             }
             maxCombo = Math.max(maxCombo, combo);
             accuracies[i] = (double) score / maxScores[i];
+            if (multiplier.isFull()) {
+                fullMultiplierFrom = Math.min(fullMultiplierFrom, i);
+            }
         }
-        return new RunningAccuracy(accuracies, score, maxCombo, streaks);
+        return new RunningAccuracy(accuracies, score, maxCombo, streaks, fullMultiplierFrom);
     }
 }

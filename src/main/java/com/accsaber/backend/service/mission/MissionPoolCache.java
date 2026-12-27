@@ -12,5 +12,15 @@ public record MissionPoolCache(
         List<MissionTemplate> weekly,
         List<Item> poolableItems,
         Item eventCrate,
-        ConcurrentHashMap<UUID, Double> mapWrApByDifficulty) {
+        ConcurrentHashMap<UUID, Double> mapWrApByDifficulty,
+        ConcurrentHashMap<UUID, UUID> popularMapByCategory) {
+
+    public MissionPoolCache(List<MissionTemplate> daily, List<MissionTemplate> weekly, List<Item> poolableItems,
+            Item eventCrate) {
+        this(daily, weekly, poolableItems, eventCrate, new ConcurrentHashMap<>(), new ConcurrentHashMap<>());
+    }
+
+    public static MissionPoolCache empty() {
+        return new MissionPoolCache(List.of(), List.of(), List.of(), null);
+    }
 }

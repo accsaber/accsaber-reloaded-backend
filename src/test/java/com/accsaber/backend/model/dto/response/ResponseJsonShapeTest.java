@@ -3,6 +3,7 @@ package com.accsaber.backend.model.dto.response;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
@@ -16,6 +17,7 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import com.accsaber.backend.config.ComplexityRaterProperties;
 import com.accsaber.backend.model.dto.request.map.ComplexityRaterSpec;
 import com.accsaber.backend.model.dto.request.score.PluginNote.ScoreType;
+import com.accsaber.backend.model.dto.EventMissionTargets;
 import com.accsaber.backend.model.dto.response.ModifierResponse;
 import com.accsaber.backend.model.dto.response.admin.ComplexityComparisonResponse;
 import com.accsaber.backend.config.PlainDoubleJackson2Module;
@@ -59,6 +61,8 @@ import com.accsaber.backend.model.dto.response.milestone.MilestoneCompletedRespo
 import com.accsaber.backend.model.dto.response.milestone.MilestoneCompletionResponse;
 import com.accsaber.backend.model.dto.response.milestone.MilestoneHolderResponse;
 import com.accsaber.backend.model.dto.response.player.UserRelationResponse;
+import com.accsaber.backend.model.dto.response.mission.MapOfTheDayResponse;
+import com.accsaber.backend.model.dto.response.mission.MapOfTheDayScoreResponse;
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse;
 import com.accsaber.backend.model.dto.response.score.PlayNoteResponse;
 import com.accsaber.backend.model.dto.response.score.PlayResponse;
@@ -76,8 +80,14 @@ import com.accsaber.backend.model.entity.clan.war.ClanWarStatus;
 import com.accsaber.backend.model.entity.clan.war.ClanWarTeam;
 import com.accsaber.backend.model.entity.map.BatchStatus;
 import com.accsaber.backend.model.entity.map.Difficulty;
+import com.accsaber.backend.model.entity.mission.MissionPool;
+import com.accsaber.backend.model.entity.mission.MissionStatus;
+import com.accsaber.backend.model.entity.mission.MissionTemplate;
+import com.accsaber.backend.model.entity.mission.MissionType;
+import com.accsaber.backend.model.entity.mission.UserMission;
 import com.accsaber.backend.model.entity.score.PlayEndType;
 import com.accsaber.backend.model.entity.staff.StaffRole;
+import com.accsaber.backend.service.mission.MissionMapper;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -564,6 +574,20 @@ class ResponseJsonShapeTest {
     }
 
     @Test
+    void rankedWindowMissionsSendBothDatesToThePlugin() {
+        Instant until = T1.plusSeconds(60);
+        MissionTemplate template = MissionTemplate.builder().type(MissionType.PB_RANKED_BEFORE_N)
+                .pool(MissionPool.event)
+                .eventTargets(EventMissionTargets.builder().count(5).rankedAfter(T1).rankedBefore(until).build())
+                .build();
+        JsonNode mission = json(MissionMapper.from(UserMission.builder().id(UUID.randomUUID()).template(template)
+                .pool(MissionPool.event).status(MissionStatus.active).targetRankedBefore(until).build()));
+
+        assertThat(mission.get("targetRankedAfter").asString()).isEqualTo(T1.toString());
+        assertThat(mission.get("targetRankedBefore").asString()).isEqualTo(until.toString());
+    }
+
+    @Test
     void clanMembershipSaysWhetherTheMemberIsInWars() {
         JsonNode membership = json(new ClanMembershipResponse(null, T1, T1, true, T1, 0.5, 40.0, 12.0, 3, 1, false));
 
@@ -591,6 +615,18 @@ class ResponseJsonShapeTest {
 
         assertNestedPlayer(holder);
         assertThat(holder.get("completedAt").asString()).isEqualTo("2026-01-02T03:04:05Z");
+    }
+
+    @Test
+    void mapOfTheDayNestsTheMapAndLeavesOutWhatItDoesNotKnow() {
+        JsonNode scheduled = json(new MapOfTheDayResponse(LocalDate.of(2026, 1, 2), null, null, null, null, null,
+                null));
+        assertThat(scheduled.get("day").asString()).isEqualTo("2026-01-02");
+        assertThat(scheduled.has("finished")).isFalse();
+
+        JsonNode entry = json(new MapOfTheDayScoreResponse(1, PLAYER, A, 950_000, 0.95, T1));
+        assertNestedPlayer(entry);
+        assertThat(entry.get("accuracy").asDouble()).isEqualTo(0.95);
     }
 
     @Test
