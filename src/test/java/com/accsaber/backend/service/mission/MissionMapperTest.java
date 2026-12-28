@@ -8,6 +8,8 @@ import java.util.Map;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import com.accsaber.backend.model.dto.EventMissionTargets;
 import com.accsaber.backend.model.dto.MissionNoteTarget;
@@ -214,18 +216,18 @@ class MissionMapperTest {
         assertThat(response.getTargetCount()).isEqualTo(5);
     }
 
-    @Test
-    void aTopPlayMissionNamesItsDepthButSendsNoCountForThePluginToDrawABarWith() {
+    @ParameterizedTest(name = "top {0} on {1} -> {2}")
+    @CsvSource({ "10, 1, Get a new top 10 score on 1 map.", "1, 5, Get a new top 1 score on 5 maps." })
+    void aNewTopMissionNamesTheRankAndCountsTheMaps(int rank, int maps, String description) {
         UserMission mission = mission(MissionType.NEW_TOP_PLAY_N);
-        mission.getTemplate().setDescription("Set a score that makes it into your top {count}.");
-        mission.setTargetCount(20);
-        mission.setTargetThresholdAp(912.0);
+        mission.getTemplate().setDescription("Get a new top {rank} score on {count} map{s}.");
+        mission.setTargetRank(rank);
+        mission.setTargetCount(maps);
 
         MissionResponse response = MissionMapper.from(mission);
 
-        assertThat(response.getDescription()).isEqualTo("Set a score that makes it into your top 20.");
-        assertThat(response.getTargetThresholdAp()).isEqualTo(912.0);
-        assertThat(response.getTargetCount()).isNull();
+        assertThat(response.getDescription()).isEqualTo(description);
+        assertThat(response.getTargetValue()).isEqualTo(maps);
     }
 
     @Test

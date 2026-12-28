@@ -38,4 +38,8 @@ record MissionRequest(MissionDraw draw, MissionTemplate template, Category categ
     int minCount() {
         return template.getTargetCountMin() != null ? template.getTargetCountMin() : 1;
     }
+
+    int maxCount() {
+        return template.getTargetCountMax() != null ? template.getTargetCountMax() : Integer.MAX_VALUE;
+    }
 }

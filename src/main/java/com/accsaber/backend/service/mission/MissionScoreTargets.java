@@ -2,10 +2,12 @@ package com.accsaber.backend.service.mission;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -20,6 +22,7 @@ import com.accsaber.backend.model.entity.user.User;
 import com.accsaber.backend.model.entity.user.UserCategorySkill;
 import com.accsaber.backend.repository.score.ScoreRepository;
 import com.accsaber.backend.repository.score.ScoreRepository.PassCount;
+import com.accsaber.backend.repository.score.ScoreRepository.PlayedRank;
 import com.accsaber.backend.repository.user.UserCategorySkillRepository;
 import com.accsaber.backend.service.clan.ClanRefCache;
 import com.accsaber.backend.service.score.APCalculationService;
@@ -37,6 +40,7 @@ class MissionScoreTargets {
     private static final int PASS_DAYS = 30;
     private static final double PASS_REACH = 12.0;
     private static final double CLANMATE_REACH = 18.0;
+    private static final int MAX_RANK = 500;
     private static final int COMEBACK_DAYS = 365;
     private static final double MIN_ACC_STEP = 0.0005;
     private static final Pageable CANDIDATES = PageRequest.of(0, 25);
@@ -81,31 +85,30 @@ class MissionScoreTargets {
     }
 
     MissionTarget newTopPlay(MissionRequest request) {
-        List<Double> aps = scoreRepository.findActiveApsByUserAndCategoryOrderByApDesc(request.userId(),
-                request.category().getId());
-        if (aps.size() < MIN_SCORES * 2)
-            return MissionBuilderService.failBuild("too-few-scores-in-category");
-        int spot = Math.max(1, usualSpot(request, aps));
-        return MissionTarget.of(request.band(),
-                mission -> mission.targetCount(spot).targetThresholdAp(Math.ceil(aps.get(spot - 1))));
+        Collection<List<PlayedRank>> weeks = scoreRepository.findPlayedRanks(request.userId(),
+                request.category().getId(), daysAgo(7 * MissionPace.WEEKS_BACK)).stream()
+                .collect(Collectors.groupingBy(PlayedRank::getWeek)).values();
+        if (weeks.size() < MissionPace.MIN_WEEKS_BACK)
+            return MissionBuilderService.failBuild("too-few-active-weeks");
+        double share = switch (request.band()) {
+            case easy -> 0.75;
+            case medium -> 0.55;
+            case hard -> 0.30;
+            case extreme -> 0.05;
+        };
+        return IntStream.iterate(1, rank -> rank <= MAX_RANK, rank -> rank + (rank < 10 ? 1 : rank < 100 ? 5 : 25))
+                .filter(rank -> usualNewTops(weeks, rank, share) > 0)
+                .mapToObj(rank -> MissionTarget.of(request.band(),
+                        mission -> mission.targetRank(rank).targetCount(usualNewTops(weeks, rank, share))))
+                .findFirst()
+                .orElseGet(() -> MissionBuilderService.failBuild("no-rank-you-usually-reach"));
     }
 
-    private int usualSpot(MissionRequest request, List<Double> aps) {
-        List<Double> weeklyBests = scoreRepository.findWeeklyBestAps(request.userId(), request.category().getId(),
-                daysAgo(7 * MissionPace.WEEKS_BACK));
-        if (weeklyBests.size() < MissionPace.MIN_WEEKS_BACK)
-            return (int) Math.round(aps.size() * switch (request.band()) {
-                case easy -> 0.40;
-                case medium -> 0.20;
-                case hard -> 0.07;
-                case extreme -> 0.02;
-            });
-        return aps.indexOf(MissionPace.reachedIn(switch (request.band()) {
-            case easy -> 0.75;
-            case medium -> 0.50;
-            case hard -> 0.25;
-            case extreme -> 0.05;
-        }, weeklyBests)) + 1;
+    private static int usualNewTops(Collection<List<PlayedRank>> weeks, int rank, double share) {
+        return MissionPace.reachedIn(share, weeks.stream()
+                .map(week -> (int) week.stream().filter(played -> played.isNewTop(rank)).count())
+                .sorted(Comparator.reverseOrder())
+                .toList());
     }
 
     MissionTarget pbAccGain(MissionRequest request) {

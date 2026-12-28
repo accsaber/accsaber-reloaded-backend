@@ -120,13 +120,23 @@ public class MissionPlayTargets {
             return null;
         MissionSection section = request.settings().section();
         MissionNoteTarget target = switch (section) {
-            case first -> lowestCutBetween(pb, 0, OPENING_NOTES, request.band()).build();
+            case first -> lowestCutBetween(pb, 0, OPENING_NOTES, request.band().ordinal()).build();
             case last -> {
                 int notes = 10 * (1 + request.rng().nextInt(3));
-                yield lowestCutBetween(pb, pb.size() - notes, pb.size(), request.band()).build();
+                yield lowestCutBetween(pb, pb.size() - notes, pb.size(), switch (request.band()) {
+                    case easy -> 0;
+                    case medium -> 1;
+                    case hard -> 3;
+                    case extreme -> 4;
+                }).build();
             }
             case worst -> worstSection(pb, request.band());
-            case whole -> lowestCutBetween(pb, 0, pb.size(), request.band()).build();
+            case whole -> lowestCutBetween(pb, 0, pb.size(), switch (request.band()) {
+                case easy -> 1;
+                case medium -> 2;
+                case hard -> 3;
+                case extreme -> 5;
+            }).build();
         };
         return target == null ? null : onMap(request.band(), pb, target);
     }
@@ -169,9 +179,11 @@ public class MissionPlayTargets {
         PbPlay pb = pickPb(request);
         if (pb == null)
             return null;
+        if (pb.notes().halftimeAccuracy() >= pb.notes().accuracy())
+            return MissionBuilderService.failBuild("pb-was-ahead-at-halftime");
         return MissionTarget.of(request.band(), mission -> mission
                 .targetMapDifficulty(pb.difficulty())
-                .targetAcc(Rounding.round(pb.notes().halftimeAccuracy(), 4)));
+                .targetAcc(Rounding.round(pb.notes().accuracy(), 4)));
     }
 
     MissionTarget weakSpot(MissionRequest request) {
@@ -238,7 +250,7 @@ public class MissionPlayTargets {
                 .mapToLong(i -> players.stream().mapToLong(points -> points[i]).sum())
                 .toArray());
         int to = from + WORST_SECTION_NOTES;
-        return lowestCutBetween(pb, from, to, band)
+        return lowestCutBetween(pb, from, to, band.ordinal())
                 .startsAt(chart.tempo().secondsAt(pb.chart().get(from).beat()))
                 .endsAt(chart.tempo().secondsAt(pb.chart().get(to - 1).beat()))
                 .build();
@@ -259,10 +271,10 @@ public class MissionPlayTargets {
     }
 
     private static MissionNoteTarget.MissionNoteTargetBuilder lowestCutBetween(PbPlay pb, int from, int to,
-            MissionBand band) {
+            int skipped) {
         int[] cuts = Arrays.stream(pb.notes().points(), from, to).sorted().toArray();
         return MissionNoteTarget.builder().from(from).to(to)
-                .cut(Math.clamp(cuts[band.ordinal()], LOWEST_CUT_ASKED, HIGHEST_CUT_ASKED));
+                .cut(Math.clamp(cuts[skipped], LOWEST_CUT_ASKED, HIGHEST_CUT_ASKED));
     }
 
     private static double average(PbPlay pb, IntPredicate counts) {

@@ -53,8 +53,9 @@ class MissionPlayTargetsTest {
 
     @ParameterizedTest(name = "{0} -> {1}")
     @CsvSource({ "easy, 100", "medium, 104", "hard, 106", "extreme, 108" })
-    void wholeMapAsksForTheNextLowestCutOfThePb(MissionBand band, int cut) {
-        givenPb(i -> i == 5 ? 98 : i == 30 ? 104 : i == 50 ? 106 : i == 70 ? 108 : 112);
+    void wholeMapAsksForASecondToSixthLowestCutOfThePb(MissionBand band, int cut) {
+        int[] lowest = { 95, 98, 104, 106, 107, 108 };
+        givenPb(i -> i < lowest.length ? lowest[i] : 112);
 
         MissionNoteTarget target = note(targets.minCut(request(band, MissionSection.whole)));
 
@@ -123,11 +124,26 @@ class MissionPlayTargetsTest {
     }
 
     @Test
-    void trailingIsOnlyExtremeAndAsksForLessThanThePbHadAtHalftime() {
+    void trailingIsOnlyExtremeAndAsksForLessThanTheWholePb() {
+        givenPb(i -> i < 40 ? 100 : 115);
+
+        assertThat(mission(targets.trailingPb(request(MissionBand.extreme, null))).getTargetAcc()).isEqualTo(0.9419);
+        assertThat(targets.trailingPb(request(MissionBand.hard, null))).isNull();
+    }
+
+    @Test
+    void aPbThatWasAheadAtHalftimeIsNoTrailingMission() {
         givenPb(i -> i < 40 ? 115 : 100);
 
-        assertThat(mission(targets.trailingPb(request(MissionBand.extreme, null))).getTargetAcc()).isEqualTo(1.0);
-        assertThat(targets.trailingPb(request(MissionBand.hard, null))).isNull();
+        assertThat(targets.trailingPb(request(MissionBand.extreme, null))).isNull();
+    }
+
+    @ParameterizedTest(name = "{0} -> {1}")
+    @CsvSource({ "easy, 101", "medium, 102", "hard, 104", "extreme, 105" })
+    void lastNotesSkipAStepBetweenMediumAndHard(MissionBand band, int cut) {
+        givenPb(i -> i >= 70 ? 101 + i - 70 : 115);
+
+        assertThat(note(targets.minCut(request(band, MissionSection.last))).cut()).isEqualTo(cut);
     }
 
     @Test

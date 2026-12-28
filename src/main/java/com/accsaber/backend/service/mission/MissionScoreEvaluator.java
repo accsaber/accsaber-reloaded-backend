@@ -227,8 +227,10 @@ class MissionScoreEvaluator {
     private double evalNewTopPlay(UserMission mission, ScoreResponse score) {
         if (!isInScope(mission, score.getCategoryId()) || !score.isActive())
             return 0;
-        return mission.getTargetThresholdAp() != null
-                && score.getAp() >= mission.getTargetThresholdAp() ? 1 : 0;
+        if (score.getRankWhenSet() > mission.getTargetRank())
+            return 0;
+        Score previousPb = previousPb(score);
+        return previousPb == null || previousPb.getRank() > mission.getTargetRank() ? 1 : 0;
     }
 
     private double evalPbAccGain(UserMission mission, ScoreResponse score) {

@@ -27,7 +27,7 @@ Then `MissionBuilderService` makes the mission:
 4. that class gives back a `MissionTarget` with the final band, the XP boost and the target fields
 5. you get a `UserMission`, or `null` with the reason in `LAST_FAIL_REASON` (only logged at debug) and another template gets a try
 
-`MissionPoolCache` gets loaded once per rollout and everyone shares it: templates, poolable items, the WR per map and the popular map per category. Don't query templates or items from inside a build method.
+`MissionPoolCache` gets loaded once per rollout and everyone shares it: templates, poolable items, the WR per map and the most and least played map per category. Don't query templates or items from inside a build method.
 
 What a build can read from the context:
 
@@ -48,6 +48,7 @@ Anything that's just a count (play n, scores n, no pause, latest batch, 115s, pl
 - "usually" is the median of your days with something on them, out of the last 30. Weeklies use weeks, out of the last 4. The current one is left out as it isn't over yet
 - everything is read from your own history: score rows for plays, PBs and XP, recorded plays for the rest
 - with less than 2 of those days you just get the template minimum
+- plays, 115s and playtime only count your usual up to half of `target_count_max`, so extreme tops out right at the max and the other bands stay under it. The weeklies stop at 9/14/23/35 plays in a category, that's like 2 hours on extreme. We don't wanna overwhelm people, and someone doing 5 hours of tech a week could've been asked for 10
 - `target_count_min` and `target_count_max` are just the limits. For 115s they count plays and for playtime they're minutes
 - "Everyone sets scores", the clan one, does this per member too, always on easy or medium
 
@@ -61,7 +62,8 @@ We went for about 75/55/35/15% of the people who played that day or week finishi
 
 - **ACC_ON_MAP / AP_ON_MAP** - the full map pipeline (next section). The acc one turns the AP into an accuracy at the end, the AP one keeps it.
 - **PB_SPECIFIC_MAP** - same pipeline, plus up to 30% more XP if the PB you have to beat is recent (`pbFreshnessBoost`, gone after 180 days). With no score on the map, the target, the caps and the XP all use easy. The map was still picked with the rolled band, so you can get a strong map with a chill ask.
-  - with `popular` it skips the pipeline and uses the ranked map that the most top 400 overall players set a score on in the last 7 days, one per category. It counts players, as with plays it'd always be the same old farm maps.
+  - with `popular` true it skips the pipeline and uses the ranked map that the most top 400 overall players set a score on in the last 7 days, one per category. It counts players, as with plays it'd always be the same old farm maps.
+  - with `popular` false it's the one those same players haven't touched in the longest. In a normal week 50 to 100 maps per category get nothing from them, going by player count would just be a giant tie. A map that just got ranked counts as played that day, or new ones would get picked right away.
 - **COMEBACK_PB** - a random score of yours older than a year, just get a new PB on it. No target AP and no pipeline. The band only decides the XP and comes from `rawApForOneGain` (under 600 easy, under 950 medium, hard above that).
 - **NEAR_PB_ON_MAP** - get close to a PB from your best 100 that's at least `days` old. How close is a share of what the PB missed (25/15/10/7%, never under 0.05%), so on a 96% PB that's 1% on easy and 0.28% on extreme. On prod, half of all full runs that weren't a PB were within 8% (56 runs from 12 players, December 2026).
 - **SNIPE_PLAYER_ON_MAP** - has its own section below. With `days` set it turns into the take it back mission: someone near your skill went over your score in that many days, and you get their score as it is with no calibration.
@@ -82,11 +84,15 @@ We went for about 75/55/35/15% of the people who played that day or week finishi
   - a map only counts once. A recent PB rules it out, and so does an earlier play over the line since you got the mission
   - with `requirePb` (the clan one) only the PB check stays, or your own tries before the PB would use the map up
 - **NO_PAUSE_N** - n plays with 0 pauses. ScoreSaber doesn't send pauses, so if its copy of the play gets here first we only find out later. `ScorePausesKnownEvent` is for that and only this type listens to it. The play has to be newer than the mission, as an import can fill in the pauses of a play from last year.
-- **SNIPE_PLAYER_N_MAPS** - pass one player on n maps. They're one of the 25 closest to you in skill and have to be ahead of you on at least 6 maps. `clanmate` keeps it inside your clan. Only the PB that goes over them counts, improving a map you already lead does nothing.
-  - who and how many comes from the same place. For each of those 25 we look at how many maps you passed them on in each of your last 12 weeks (last 30 days on the daily), and n is what you'd reach in 75/50/20/5% of them
+- **SNIPE_PLAYER_N_MAPS** - snipe one player on n maps. They're one of the 25 closest to you in skill and have to be ahead of you on at least 6 maps. `clanmate` keeps it inside your clan. Only the PB that goes over them counts, improving a map you already lead does nothing.
+  - who and how many comes from the same place. For each of those 25 we look at how many maps you sniped them on in each of your last 12 weeks (last 30 days on the daily), and n is what you'd reach in 75/50/20/5% of them
   - anyone where that's 0 is out, and if that's everyone you get another mission. Easy is the picky one, only about 6 in 10 rolls find somebody
-  - it was 1/1/2/3 maps on a random one of them, and whoever got someone they never pass just had a dead mission for the week
-- **NEW_TOP_PLAY_N** - a score that lands in your top n of the category, any spot in there counts. The n comes from you: it takes your best PB of each of your last 12 weeks and where it sits in your scores now, and asks for a spot you'd reach in 75/50/25/5% of those weeks. Under 3 active weeks it's your top 40/20/7/2% instead. It can go all the way to a new #1, for the best players a top 3 on their best category is a normal week. The AP of that spot is frozen when you get the mission. `targetCount` is only there for the description and we keep it off the response, as the plugin would draw a 0/20 bar.
+  - it was 1/1/2/3 maps on a random one of them, and whoever got someone they never snipe just had a dead mission for the week
+- **NEW_TOP_PLAY_N** - get a PB into the top n of a map's leaderboard, any map of the category. You can't be in that top n already, going from 8th to 7th isn't a new top 10. First scores count.
+  - n comes from your last 12 weeks. For every spot we count the weeks where you got a new score in there, and you get the best one you'd reach in 75/55/30/5% of them. AP isn't part of this at all
+  - `targetRank` is that n and `targetCount` is how many maps, which is nearly always one. People who take a #1 every week can't go any higher, so they get more maps instead (with just one, 73% of them had extreme done)
+  - under 3 active weeks you get another mission, and same if you'd need to go past the top 500. On easy that's about 1 in 5 rolls
+  - 68/53/30/19% would've finished it on old scores. The first version wanted a spot in your own top plays, basically the AP missions again
 - **PB_ACC_GAIN** - beat any PB by a step of accuracy. It comes from the last 50 times you improved a PB in that category: 75/50/25/10% of those were at least that big. Never under 0.05%, and you need 5 of them. `targetAcc` is that step here.
 - **PB_ABOVE_THRESHOLD** - retired in V229, `STALE_PB_N` took over. The type stays for the rows that were open and for the old stats, but nothing rolls it anymore.
 
@@ -97,15 +103,17 @@ These use the `plays` that plugin v1.2.3+ sends, so quits and restarts are in th
 `PluginSubmitService.submit` publishes a `PlaySubmittedEvent` after the score step, `MissionPlayListener` gets it on `taskExecutor` and `MissionPlayEvaluator` says what the play is worth. A play the plugin sends twice is stored and announced once. The listener locks your open play missions first, because queued plays can all come in at the same time.
 
 - **CUTS_115_N** - 115s over every play, quits included. The target is your median 115s per completed play in the last 14 days times the plays you'd be asked for on your pace, rounded to 10. Needs 3 plays.
-- **PLAYTIME_IN_WINDOW** - minutes on the daily/weekly template and on the response, seconds on the row. `MissionMapper` converts it back. A play adds how far you got, capped at the length of the map.
+- **PLAYTIME_IN_WINDOW** - minutes on the daily/weekly template and on the response, seconds on the row. `MissionMapper` converts it back. A play adds how far you got, capped at the length of the map. Stops at 30/50/80/120 minutes, daily and weekly. It asked someone for 340 minutes of tech in a week once, and half the people play under 15 in a category.
 - **NO_RESTART_STREAK_N** - n completed plays in a row. The pace here is your longest run of the day. Anything that isn't a completion puts it back to 0, except a play with no `endType`, that one does nothing.
 - **MIN_CUT_ON_MAP** - nothing under a cut on some part of a map. `section` says which part:
-  - `whole`, `first` and `last` - the cut is your PB's lowest in there, or the 2nd, 3rd or 4th lowest the harder the band is. `first` is 10 notes, `last` is 10, 20 or 30
-  - `worst` - the 20 notes in a row that people cut the worst, from the latest completed play of up to 100 players. Same cut as above. Needs 5 of those players and a known tempo, because the description tells you when it starts and ends
+  - `whole` - the 2nd, 3rd, 4th or 6th lowest cut of your PB. It was the lowest up to the 4th before, and more than 1 in 3 of the best players got extreme within three tries
+  - `first` - the first 10 notes, with the lowest cut in there or the 2nd, 3rd or 4th
+  - `last` - the last 10, 20 or 30 notes, with the lowest cut or the 2nd, 4th or 5th. No 6th here, you have to go through the whole map every try just to reach the part that matters
+  - `worst` - the 20 notes in a row that people cut the worst, from the latest completed play of up to 100 players. Same cut as `first`. Needs 5 of those players and a known tempo, because the description tells you when it starts and ends
   - the cut is always between 100 and 114
 - **ACC_FLOOR_ON_MAP** - never go under an accuracy. It only counts from full multiplier on, or your first few cuts would decide it. The floor is your PB minus 12/5/0% of what it missed, and on extreme it's 8% over your PB. It was 60/40/25/10% under and pretty much everyone got it, even on extreme it was 8 in 10 within three tries.
 - **HALF_PB_ON_MAP** - beat your PB's average cut on one half. Easy and medium get your weaker half, hard and extreme the better one.
-- **TRAILING_PB_ON_MAP** - be behind your PB at halftime and still beat it. Only on extreme, 1 in 10 runs did it.
+- **TRAILING_PB_ON_MAP** - be under the final acc of your PB at halftime and still beat it. If your PB is a 99.18 you need 99.17 or less there. We used to ask for less than what the PB had at halftime, but that can be way over the 99.18 and then you were never really behind. Only on extreme, and only on maps where your PB was behind at halftime too. 17% of the PBs on those do it, on the rest it's 2%.
 - **NOTE_GROUP_ACC_ON_MAP** - your average on one of your 3 weakest patterns of the map, from `WEAK_SPOT_PATTERNS`. They're the same patterns coACCh reads (`ChartPattern`). Weak means you lose more on it than on your other notes, after taking off what the map makes hard for everyone, and the order is by how much it cost you in total. Needs 15+ notes with the pattern, 15+ without it and a known tempo. If nothing on your PB is weak the build fails too, which happens a lot on true acc. Streams, resets and odd rhythms aren't in it cause doing bad on those is mostly luck.
 
 Everything from `MIN_CUT_ON_MAP` down needs a PB you set with a plugin version that sends plays. If you have none the build fails and you get another template. The notes, pattern, cut and average are in `user_missions.note_target` and get sent as `noteTarget`, the acc floor and halftime ones use `targetAcc`. `MissionType.isRolledOnly` keeps the ones a template can't have fixed in daily and weekly.
@@ -184,7 +192,7 @@ It's there because Marathon in Alpha's End (20 plays for 200 XP and a tradeable 
 
 ### Descriptions
 
-The text only says what you have to do. A number that just helps (the AP of your top n, your PB's average, the acc at halftime) gets sent as a field and the site puts it on hover. `NEW_TOP_PLAY_N` has it in `targetThresholdAp`, `TRAILING_PB_ON_MAP` in `targetAcc` and the note ones in `noteTarget`.
+The text only says what you have to do. A number that just helps (your PB's average, the acc you have to be under at halftime) gets sent as a field and the site puts it on hover. `TRAILING_PB_ON_MAP` has it in `targetAcc` and the note ones in `noteTarget`.
 
 ### Progress bars
 
@@ -201,9 +209,9 @@ Use `progressValue` / `targetValue`. The raw columns depend on the type (`progre
 - `MissionAssignmentService` - cron, rollout, login, the context
 - `MissionBuilderService` - template pick, bands, item rolls, building the row
 - `MissionTargets` - which class makes the target of each type
-- `MissionMapTargets` - acc, AP and PB on a map, and the popular map
+- `MissionMapTargets` - acc, AP and PB on a map, and the most and least played maps
 - `MissionSnipeTargets`, `MissionStreakTargets` - who to snipe, how long a streak
-- `MissionScoreTargets` - the ones that come out of your scores (stale, near PB, top play, acc gain, pass a player, take it back, comeback)
+- `MissionScoreTargets` - the ones that come out of your scores (stale, near PB, new top n, acc gain, snipe a player, take it back, comeback)
 - `MissionPlayTargets` - the ones that come out of your plays, note by note
 - `MissionTargetService` - math against the map and its leaderboard
 - `MissionSkillService` - math against your skill (cross-category lift, streaks, old scores)
@@ -233,7 +241,7 @@ Use `progressValue` / `targetValue`. The raw columns depend on the type (`progre
 - **`pickBand` (30/40/25/5)** - past 10% extreme people get visibly frustrated in the feedback channel.
 - **the shares in `MissionPace` (0.5/0.8/1.3/2)** - how much of your usual day or week a count asks for. All of the count types and the stale PBs move with them.
 - **the shares in `ClanPace` (0.8 for most, 0.4 for clanmate snipes)** - how much of the clan's usual week a clan mission asks for.
-- **daily weights** - the second daily names a map 40 to 48% of the time with these. It was over 80% before, and only like 1 in 10 active players actually goes and plays the map we name.
+- **daily weights** - the second daily names a map 40 to 48% of the time with these, a bit less if you're in a clan. It was over 80% before, and only like 1 in 10 active players actually goes and plays the map we name. The clanmate snipe is at 40, which should be around every 11 days. At 10 it was more like every 40 and it's a fun one.
 - **`xp_multiplier` on the ones that name a map** - 1.60 on dailies, 1.45 on snipes and weeklies (the weekly snipe stays at 1.25, it was already there). That's around 50% more than a count mission gives. The daily map of the day stays at 0.80 because the map already gives XP by itself.
 - **your streak**, in `MissionSkillService` - the one 30% down your top 30, never higher than your 5th best. We used to read a top 10, and that was always a streak you'd hit a handful of times ever. If your best is over 1.5x the median of your top 10 that's a fluke, and we use the median times 0.80/0.90/1.05/1.30.
 - **`streakTarget` (0.5/0.7/0.9/1.0)** - how much of the reference `STREAK_ON_MAP` asks for. At 90+ skill hard asks for all of it and extreme for one more.

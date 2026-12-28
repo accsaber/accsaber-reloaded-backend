@@ -139,9 +139,6 @@ public final class MissionMapper {
     }
 
     private static Integer countTarget(MissionType type, Integer targetCount, Double targetAp) {
-        if (type.getAxis() == MissionProgressAxis.BINARY) {
-            return null;
-        }
         if (type.getAxis() != MissionProgressAxis.AP || targetCount != null || targetAp == null) {
             return displayedCount(type, targetCount);
         }
@@ -205,7 +202,8 @@ public final class MissionMapper {
         }
         return MissionDescriptionRenderer.render(m.getTemplate().getDescription(),
                 new MissionDescriptionRenderer.Values(
-                        displayedCount(m.getTemplate().getType(), m.getTargetCount()), m.getTargetXp(),
+                        displayedCount(m.getTemplate().getType(), m.getTargetCount()), m.getTargetRank(),
+                        m.getTargetXp(),
                         m.getTargetAcc(), m.getTargetAp(),
                         m.getTargetScore(), m.getTargetThresholdAp(), m.getTargetStreak(),
                         m.getTemplate().getEventTargets() != null ? m.getTemplate().getEventTargets().days() : null,
@@ -220,6 +218,7 @@ public final class MissionMapper {
         return MissionDescriptionRenderer.render(t.getDescription(),
                 new MissionDescriptionRenderer.Values(
                         targets != null ? displayedCount(t.getType(), targets.count()) : null,
+                        null,
                         targets != null ? targets.xp() : null,
                         targets != null ? targets.acc() : null,
                         targets != null ? targets.ap() : null,

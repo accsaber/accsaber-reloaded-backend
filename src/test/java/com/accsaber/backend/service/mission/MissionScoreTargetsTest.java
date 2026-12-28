@@ -29,6 +29,7 @@ import com.accsaber.backend.model.entity.score.Score;
 import com.accsaber.backend.model.entity.user.User;
 import com.accsaber.backend.repository.score.ScoreRepository;
 import com.accsaber.backend.repository.score.ScoreRepository.PassCount;
+import com.accsaber.backend.repository.score.ScoreRepository.PlayedRank;
 import com.accsaber.backend.repository.user.UserCategorySkillRepository;
 
 class MissionScoreTargetsTest {
@@ -78,20 +79,40 @@ class MissionScoreTargetsTest {
         assertThat(mission.getTargetAcc()).isEqualTo(acc);
     }
 
-    @ParameterizedTest(name = "{0} active weeks on {1} -> top {2}, {3}+ AP")
-    @CsvSource({ "4, easy, 40, 961", "4, medium, 20, 981", "4, extreme, 1, 1000", "2, easy, 40, 961",
-            "2, extreme, 2, 999" })
-    void topPlaySpotComesFromYourWeeksOrYourNumberOfScores(int weeks, MissionBand band, int depth,
-            double threshold) {
-        when(scoreRepository.findActiveApsByUserAndCategoryOrderByApDesc(USER_ID, category.getId()))
-                .thenReturn(IntStream.range(0, 100).mapToObj(i -> 999.6 - i).toList());
-        when(scoreRepository.findWeeklyBestAps(eq(USER_ID), eq(category.getId()), any()))
-                .thenReturn(IntStream.of(0, 19, 39, 59).limit(weeks).mapToObj(i -> 999.6 - i).toList());
+    private record Played(int getWeek, Integer getRank, Integer getPreviousRank) implements PlayedRank {
+    }
+
+    @ParameterizedTest(name = "{0} -> top {1}")
+    @CsvSource({ "easy, 50", "medium, 15", "hard, 8", "extreme, 3" })
+    void newTopRankIsOneYouGotIntoOnAsManyOfYourWeeks(MissionBand band, int rank) {
+        stubPlayed(new Played(0, 3, null), new Played(0, 200, 300), new Played(1, 8, 60), new Played(2, 12, 60),
+                new Played(3, 47, null), new Played(4, null, null));
 
         UserMission mission = targets.newTopPlay(request(band, null)).aim().apply(UserMission.builder()).build();
 
-        assertThat(mission.getTargetCount()).isEqualTo(depth);
-        assertThat(mission.getTargetThresholdAp()).isEqualTo(threshold);
+        assertThat(mission.getTargetRank()).isEqualTo(rank);
+        assertThat(mission.getTargetCount()).isEqualTo(1);
+    }
+
+    @Test
+    void whoeverTakesFirstPlacesEveryWeekGetsSeveralMaps() {
+        stubPlayed(new Played(0, 1, 2), new Played(0, 1, null), new Played(0, 1, 5), new Played(1, 1, 3),
+                new Played(1, 1, 1), new Played(2, 1, null));
+
+        UserMission mission = targets.newTopPlay(request(MissionBand.extreme, null)).aim()
+                .apply(UserMission.builder()).build();
+
+        assertThat(mission.getTargetRank()).isEqualTo(1);
+        assertThat(mission.getTargetCount()).isEqualTo(3);
+    }
+
+    @Test
+    void noNewTopWithoutThreeWeeksOrWithoutARankYouReach() {
+        stubPlayed(new Played(0, 1, null), new Played(1, 1, null));
+        assertThat(targets.newTopPlay(request(MissionBand.extreme, null))).isNull();
+
+        stubPlayed(new Played(0, 1, null), new Played(1, null, null), new Played(2, 700, null));
+        assertThat(targets.newTopPlay(request(MissionBand.easy, null))).isNull();
     }
 
     @ParameterizedTest(name = "{0} -> {1}")
@@ -132,6 +153,10 @@ class MissionScoreTargetsTest {
         MissionDraw draw = new MissionDraw(new MissionAssignmentContext(USER_ID, List.of(), Map.of(), Map.of()),
                 Instant.EPOCH, MissionPool.weekly, new Random(1), null, null);
         return new MissionRequest(draw, template, category, band, 50.0);
+    }
+
+    private void stubPlayed(Played... played) {
+        when(scoreRepository.findPlayedRanks(eq(USER_ID), eq(category.getId()), any())).thenReturn(List.of(played));
     }
 
     private void stubOlder(List<Score> scores) {

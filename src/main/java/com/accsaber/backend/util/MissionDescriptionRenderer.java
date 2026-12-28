@@ -12,6 +12,7 @@ public final class MissionDescriptionRenderer {
 
     public record Values(
             Integer count,
+            Integer rank,
             Integer xp,
             Double acc,
             Double ap,
@@ -32,6 +33,8 @@ public final class MissionDescriptionRenderer {
         if (out.contains("{count}"))
             out = out.replace("{count}", v.count() != null ? v.count().toString() : "?")
                     .replace("{s}", Integer.valueOf(1).equals(v.count()) ? "" : "s");
+        if (out.contains("{rank}"))
+            out = out.replace("{rank}", v.rank() != null ? v.rank().toString() : "?");
         if (out.contains("{xp}"))
             out = out.replace("{xp}", v.xp() != null ? v.xp().toString() : "?");
         if (out.contains("{acc}"))

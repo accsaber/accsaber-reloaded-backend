@@ -17,7 +17,7 @@ public enum MissionType {
     NEAR_PB_ON_MAP(MissionTrigger.SCORE, MissionProgressAxis.BINARY),
     NO_PAUSE_N(MissionTrigger.SCORE, MissionProgressAxis.COUNT),
     SNIPE_PLAYER_N_MAPS(MissionTrigger.SCORE, MissionProgressAxis.COUNT),
-    NEW_TOP_PLAY_N(MissionTrigger.SCORE, MissionProgressAxis.BINARY),
+    NEW_TOP_PLAY_N(MissionTrigger.SCORE, MissionProgressAxis.COUNT),
     PB_ACC_GAIN(MissionTrigger.SCORE, MissionProgressAxis.BINARY),
     SNIPE_RIVAL_ANY_MAP(MissionTrigger.SCORE, MissionProgressAxis.COUNT),
     AP_GAIN_OVERALL(MissionTrigger.SCORE, MissionProgressAxis.AP),
@@ -65,7 +65,8 @@ public enum MissionType {
 
     public boolean isRolledOnly() {
         return switch (this) {
-            case NO_RESTART_STREAK_N, MIN_CUT_ON_MAP, HALF_PB_ON_MAP, TRAILING_PB_ON_MAP, NOTE_GROUP_ACC_ON_MAP -> true;
+            case NEW_TOP_PLAY_N, NO_RESTART_STREAK_N, MIN_CUT_ON_MAP, HALF_PB_ON_MAP, TRAILING_PB_ON_MAP,
+                    NOTE_GROUP_ACC_ON_MAP -> true;
             default -> false;
         };
     }

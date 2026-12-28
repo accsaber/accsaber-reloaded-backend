@@ -39,6 +39,7 @@ import com.accsaber.backend.model.entity.user.UserCategoryStatistics;
 import com.accsaber.backend.repository.mission.UserMissionRepository.MissionCycle;
 import com.accsaber.backend.repository.score.ScoreRepository;
 import com.accsaber.backend.repository.score.ScoreRepository.PassCount;
+import com.accsaber.backend.repository.score.ScoreRepository.PlayedRank;
 import com.accsaber.backend.repository.score.ScoreRepository.ScoreCycle;
 import com.accsaber.backend.repository.user.UserCategorySkillRepository;
 import com.accsaber.backend.util.pattern.ChartPattern;
@@ -358,18 +359,29 @@ class MissionScoreQueryTest extends PostgresQueryTest {
     }
 
     @Test
-    void weeklyBestsAreYourHighestPbOfEachWeekBestFirst() {
-        score(player, map(), 900_000, 700, 1, true);
-        score(player, map(), 900_000, 650, 2, true);
-        score(player, map(), 900_000, 990, 3, false).setSupersedesReason("Worse score");
-        score(player, map(), 900_000, 800, 10, true);
+    void playedRanksSayWhereEachPbLandedAndWhereTheOldOneWas() {
+        MapDifficulty map = map();
+        Score first = score(player, map, 900_000, 700, 80, false);
+        first.setRank(30);
+        Score better = score(player, map, 920_000, 800, 10, false);
+        better.setRankWhenSet(8);
+        better.setRank(12);
+        better.setSupersedes(first);
+        Score reweighted = score(player, map, 920_000, 780, 10, true);
+        reweighted.setRankWhenSet(8);
+        reweighted.setSupersedes(better);
+        score(player, map, 910_000, 750, 2, false).setSupersedesReason("Worse score");
+        score(player, map(), 910_000, 750, 2, false).setSupersedesReason("Campaign attempt");
         score(player, map(), 900_000, 950, 90, true);
         flush();
 
-        assertThat(scoreRepository.findWeeklyBestAps(player.getId(), category.getId(), NOW.minus(84, ChronoUnit.DAYS)))
-                .containsExactly(800.0, 700.0);
-        assertThat(scoreRepository.findWeeklyBestAps(player.getId(), UUID.randomUUID(),
-                NOW.minus(84, ChronoUnit.DAYS))).isEmpty();
+        List<PlayedRank> played = scoreRepository.findPlayedRanks(player.getId(), category.getId(),
+                NOW.minus(84, ChronoUnit.DAYS));
+
+        assertThat(played).extracting(PlayedRank::getWeek, PlayedRank::getRank, PlayedRank::getPreviousRank)
+                .containsExactlyInAnyOrder(tuple(0, 1, null), tuple(10, 8, 30), tuple(10, null, 12),
+                        tuple(11, null, null));
+        assertThat(played).filteredOn(row -> row.isNewTop(10)).hasSize(2);
     }
 
     @Test
@@ -394,6 +406,27 @@ class MissionScoreQueryTest extends PostgresQueryTest {
         assertThat(scoreRepository.findMostPlayedMapId(category.getId(), 400, NOW.minus(7, ChronoUnit.DAYS)))
                 .isEqualTo(current.getId());
         assertThat(scoreRepository.findMostPlayedMapId(category.getId(), 400, NOW.plusSeconds(60))).isNull();
+    }
+
+    @Test
+    void leastPlayedMapIsTheOneTopPlayersLeftAloneTheLongest() {
+        MapDifficulty busy = map();
+        MapDifficulty forgotten = map();
+        MapDifficulty justRanked = map();
+        List.of(busy, forgotten).forEach(map -> map.setRankedAt(NOW.minus(400, ChronoUnit.DAYS)));
+        justRanked.setRankedAt(NOW.minus(1, ChronoUnit.DAYS));
+        ranked(player, 1);
+        User outside = ranked(user(2L, 50.0), 401);
+        score(player, busy, 900_000, 800, 60, true);
+        score(player, busy, 890_000, 790, 3, false).setSupersedesReason("Worse score");
+        score(player, forgotten, 900_000, 800, 30, true);
+        score(player, forgotten, 900_000, 0, 1, false).setSupersedesReason("Campaign attempt");
+        score(outside, forgotten, 900_000, 800, 1, true);
+        score(player, justRanked, 900_000, 800, 80, true);
+        flush();
+
+        assertThat(scoreRepository.findLeastPlayedMapId(category.getId(), 400, NOW.minus(90, ChronoUnit.DAYS)))
+                .isEqualTo(forgotten.getId());
     }
 
     @Test

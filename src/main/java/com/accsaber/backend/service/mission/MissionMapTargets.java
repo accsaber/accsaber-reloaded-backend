@@ -25,8 +25,9 @@ import lombok.RequiredArgsConstructor;
 class MissionMapTargets {
 
     private static final int MAP_RETRIES = 6;
-    private static final int POPULAR_DAYS = 7;
-    private static final int POPULAR_TOP_PLAYERS = 400;
+    private static final int MOST_PLAYED_DAYS = 7;
+    private static final int LEAST_PLAYED_DAYS = 90;
+    private static final int TOP_PLAYERS = 400;
 
     private final ScoreRepository scoreRepository;
     private final MapDifficultyRepository mapDifficultyRepository;
@@ -61,8 +62,8 @@ class MissionMapTargets {
     }
 
     MissionTarget newPb(MissionRequest request) {
-        if (request.settings() != null && Boolean.TRUE.equals(request.settings().popular()))
-            return newPbOnPopularMap(request);
+        if (request.settings() != null && request.settings().popular() != null)
+            return newPbOn(request, request.settings().popular() ? mostPlayedMapId(request) : leastPlayedMapId(request));
         Picked picked = pickMap(request, pb -> pbBand(request, pb));
         return picked == null ? null
                 : new MissionTarget(picked.band(), null, skillService.pbFreshnessBoost(picked.pb().orElse(null)),
@@ -76,17 +77,26 @@ class MissionMapTargets {
                 .orElseGet(() -> MissionBuilderService.failBuild("no-map-of-the-day"));
     }
 
-    private MissionTarget newPbOnPopularMap(MissionRequest request) {
-        UUID popularId = request.draw().cache().popularMapByCategory().computeIfAbsent(request.category().getId(),
-                categoryId -> scoreRepository.findMostPlayedMapId(categoryId, POPULAR_TOP_PLAYERS,
-                        Instant.now().minus(Duration.ofDays(POPULAR_DAYS))));
-        if (popularId == null)
-            return MissionBuilderService.failBuild("nothing-played-this-week");
-        MapDifficulty popular = mapDifficultyRepository.findById(popularId).orElseThrow();
+    private UUID mostPlayedMapId(MissionRequest request) {
+        return request.draw().cache().mostPlayedMapByCategory().computeIfAbsent(request.category().getId(),
+                categoryId -> scoreRepository.findMostPlayedMapId(categoryId, TOP_PLAYERS,
+                        Instant.now().minus(Duration.ofDays(MOST_PLAYED_DAYS))));
+    }
+
+    private UUID leastPlayedMapId(MissionRequest request) {
+        return request.draw().cache().leastPlayedMapByCategory().computeIfAbsent(request.category().getId(),
+                categoryId -> scoreRepository.findLeastPlayedMapId(categoryId, TOP_PLAYERS,
+                        Instant.now().minus(Duration.ofDays(LEAST_PLAYED_DAYS))));
+    }
+
+    private MissionTarget newPbOn(MissionRequest request, UUID mapDifficultyId) {
+        if (mapDifficultyId == null)
+            return MissionBuilderService.failBuild("no-map-of-the-week");
+        MapDifficulty difficulty = mapDifficultyRepository.findById(mapDifficultyId).orElseThrow();
         Optional<Score> pb = scoreRepository.findByUser_IdAndMapDifficulty_IdAndActiveTrue(request.userId(),
-                popularId);
+                mapDifficultyId);
         return new MissionTarget(pbBand(request, pb), null, skillService.pbFreshnessBoost(pb.orElse(null)),
-                mission -> mission.targetMapDifficulty(popular));
+                mission -> mission.targetMapDifficulty(difficulty));
     }
 
     private static MissionBand pbBand(MissionRequest request, Optional<Score> pb) {

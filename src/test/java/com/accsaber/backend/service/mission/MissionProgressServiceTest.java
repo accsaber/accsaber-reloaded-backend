@@ -1153,18 +1153,22 @@ class MissionProgressServiceTest {
                         assertThat(playN.getProgressCount()).isZero();
                 }
 
-                @ParameterizedTest(name = "active {0} at {1} AP -> {2}")
-                @CsvSource({ "true, 900, completed", "true, 899, active", "false, 950, active" })
-                void aNewTopPlayHasToBeAPbAboveTheLine(boolean active, double ap, MissionStatus expected) {
+                @ParameterizedTest(name = "active {0}, {2} -> {1} -> {3}")
+                @CsvSource({ "true, 10, 11, 1", "true, 10, , 1", "true, 11, 40, 0", "true, 7, 10, 0", "false, 5, , 0" })
+                void aNewTopScoreHasToEnterTheTopOfThatMap(boolean active, int rank, Integer previousRank,
+                                int progress) {
                         UserMission m = mission(MissionType.NEW_TOP_PLAY_N);
-                        m.setTargetCount(10);
-                        m.setTargetThresholdAp(900.0);
+                        m.setTargetCount(2);
+                        m.setTargetRank(10);
                         givenMissions(m);
-                        ScoreResponse play = score(active).toBuilder().ap(ap).build();
+                        ScoreResponse play = score(active).toBuilder().rankWhenSet(rank).build();
+                        Score previous = previousRank == null ? null : Score.builder().rank(previousRank).build();
+                        lenient().when(scoreRepository.findById(play.getId()))
+                                        .thenReturn(Optional.of(Score.builder().supersedes(previous).build()));
 
                         service.onScoreSubmitted(new ScoreSubmittedEvent(play));
 
-                        assertThat(m.getStatus()).isEqualTo(expected);
+                        assertThat(m.getProgressCount()).isEqualTo(progress);
                 }
 
                 @ParameterizedTest(name = "{0} -> {1}")

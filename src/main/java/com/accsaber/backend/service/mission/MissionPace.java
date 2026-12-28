@@ -8,6 +8,7 @@ import java.util.function.ToDoubleFunction;
 
 import org.springframework.stereotype.Component;
 
+import com.accsaber.backend.model.entity.mission.MissionBand;
 import com.accsaber.backend.model.entity.mission.MissionPool;
 import com.accsaber.backend.repository.score.PlayRepository;
 import com.accsaber.backend.repository.score.PlayRepository.PlayCycle;
@@ -42,7 +43,7 @@ public class MissionPace {
     }
 
     int plays(MissionRequest request) {
-        return paced(request, usual(scoreCycles(request), ScoreCycle::getPlays));
+        return pacedUpToMax(request, usual(scoreCycles(request), ScoreCycle::getPlays));
     }
 
     int pbs(MissionRequest request) {
@@ -58,7 +59,7 @@ public class MissionPace {
     }
 
     int completedPlays(MissionRequest request) {
-        return paced(request, usual(playCycles(request), PlayCycle::getCompleted));
+        return pacedUpToMax(request, usual(playCycles(request), PlayCycle::getCompleted));
     }
 
     int playsInARow(MissionRequest request) {
@@ -66,19 +67,25 @@ public class MissionPace {
     }
 
     int minutes(MissionRequest request) {
-        return paced(request, usual(playCycles(request), cycle -> cycle.getSeconds() / 60.0));
+        return pacedUpToMax(request, usual(playCycles(request), cycle -> cycle.getSeconds() / 60.0));
+    }
+
+    private static int pacedUpToMax(MissionRequest request, double usual) {
+        return paced(request, Math.min(usual, request.maxCount() / share(MissionBand.extreme)));
     }
 
     private static int paced(MissionRequest request, double usual) {
-        double share = switch (request.band()) {
+        int min = request.minCount();
+        return Math.clamp(Math.round((usual > 0 ? usual : min) * share(request.band())), min, request.maxCount());
+    }
+
+    private static double share(MissionBand band) {
+        return switch (band) {
             case easy -> 0.5;
             case medium -> 0.8;
             case hard -> 1.3;
             case extreme -> 2.0;
         };
-        int min = request.minCount();
-        Integer max = request.template().getTargetCountMax();
-        return Math.clamp(Math.round((usual > 0 ? usual : min) * share), min, max != null ? max : Integer.MAX_VALUE);
     }
 
     public static <T> double usual(List<T> cycles, ToDoubleFunction<T> amount) {

@@ -781,6 +781,27 @@ public interface ScoreRepository extends JpaRepository<Score, UUID> {
         UUID findMostPlayedMapId(@Param("categoryId") UUID categoryId, @Param("topPlayers") int topPlayers,
                         @Param("since") Instant since);
 
+        @Query(value = """
+                        SELECT d.id
+                        FROM map_difficulties d
+                        LEFT JOIN (SELECT s.map_difficulty_id, MAX(COALESCE(s.time_set, s.created_at)) AS at
+                                   FROM user_category_statistics ucs
+                                   JOIN categories overall ON overall.id = ucs.category_id AND overall.code = 'overall'
+                                   JOIN scores s ON s.user_id = ucs.user_id
+                                       AND COALESCE(s.time_set, s.created_at) >= :since
+                                       AND s.supersedes_reason IS DISTINCT FROM 'Campaign attempt'
+                                   WHERE ucs.active = true
+                                     AND ucs.ranking <= :topPlayers
+                                   GROUP BY s.map_difficulty_id) played ON played.map_difficulty_id = d.id
+                        WHERE d.category_id = :categoryId
+                          AND d.status = 'ranked'
+                          AND d.active = true
+                        ORDER BY GREATEST(d.ranked_at, played.at)
+                        LIMIT 1
+                        """, nativeQuery = true)
+        UUID findLeastPlayedMapId(@Param("categoryId") UUID categoryId, @Param("topPlayers") int topPlayers,
+                        @Param("since") Instant since);
+
         @Query("""
                         SELECT u FROM User u
                         WHERE u.id IN :candidateIds
@@ -970,18 +991,35 @@ public interface ScoreRepository extends JpaRepository<Score, UUID> {
         List<Double> findRecentPbAccGains(@Param("userId") Long userId, @Param("categoryId") UUID categoryId,
                         Pageable pageable);
 
+        interface PlayedRank {
+                int getWeek();
+
+                Integer getRank();
+
+                Integer getPreviousRank();
+
+                default boolean isNewTop(int top) {
+                        return getRank() != null && getRank() <= top
+                                        && (getPreviousRank() == null || getPreviousRank() > top);
+                }
+        }
+
         @Query(value = """
-                        SELECT MAX(s.ap) AS best
+                        SELECT CAST(FLOOR(EXTRACT(EPOCH FROM COALESCE(s.time_set, s.created_at)
+                                                             - CAST(:since AS timestamptz)) / 604800) AS integer) AS week,
+                               CASE WHEN COALESCE(s.supersedes_reason, '') NOT IN ('Worse score', 'Partial attempt')
+                                     AND (previous.id IS NULL OR s.score > previous.score)
+                                    THEN s.rank_when_set END AS rank,
+                               previous.rank AS "previousRank"
                         FROM scores s
                         JOIN map_difficulties d ON d.id = s.map_difficulty_id
+                        LEFT JOIN scores previous ON previous.id = s.supersedes_id
                         WHERE s.user_id = :userId
-                          AND s.active = true
                           AND d.category_id = :categoryId
-                          AND s.time_set >= :since
-                        GROUP BY FLOOR(EXTRACT(EPOCH FROM s.time_set - CAST(:since AS timestamptz)) / 604800)
-                        ORDER BY best DESC
+                          AND COALESCE(s.time_set, s.created_at) >= :since
+                          AND s.supersedes_reason IS DISTINCT FROM 'Campaign attempt'
                         """, nativeQuery = true)
-        List<Double> findWeeklyBestAps(@Param("userId") Long userId, @Param("categoryId") UUID categoryId,
+        List<PlayedRank> findPlayedRanks(@Param("userId") Long userId, @Param("categoryId") UUID categoryId,
                         @Param("since") Instant since);
 
         interface LastPlayedView {

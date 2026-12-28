@@ -105,11 +105,11 @@ class MissionPlayListenerTest {
                 play(PlayEndType.completed, i -> i % 2 == 0 ? 106 : 112), false)).isEqualTo(credited);
     }
 
-    @ParameterizedTest(name = "PB {0}, halftime target {1} -> {2}")
+    @ParameterizedTest(name = "PB {0}, PB accuracy {1} -> {2}")
     @CsvSource({ "true, 0.97, 1", "true, 0.95, 0", "false, 0.97, 0" })
-    void trailingNeedsAPbThatWasBehindAtHalftime(boolean pb, double pbHalftime, double credited) {
+    void trailingNeedsAPbThatWasBehindAtHalftime(boolean pb, double pbAcc, double credited) {
         UserMission mission = mission(MissionType.TRAILING_PB_ON_MAP, null);
-        mission.setTargetAcc(pbHalftime);
+        mission.setTargetAcc(pbAcc);
 
         assertThat(credit(mission, play(PlayEndType.completed, i -> i < 40 ? 110 : 115), pb)).isEqualTo(credited);
     }

@@ -93,8 +93,8 @@ class MissionMapTargetsTest {
         when(scoreRepository.findByUser_IdAndMapDifficulty_IdAndActiveTrue(USER_ID, popular.getId()))
                 .thenReturn(Optional.empty(), Optional.of(Score.builder().build()));
 
-        MissionTarget withoutPb = targets.newPb(popularRequest());
-        MissionTarget withPb = targets.newPb(popularRequest());
+        MissionTarget withoutPb = targets.newPb(request(MissionBand.hard, 0));
+        MissionTarget withPb = targets.newPb(request(MissionBand.hard, 0));
 
         assertThat(withoutPb.band()).isEqualTo(MissionBand.easy);
         assertThat(withPb.band()).isEqualTo(MissionBand.hard);
@@ -104,18 +104,29 @@ class MissionMapTargetsTest {
 
     @Test
     void aWeekWithoutPlaysHasNoPopularMap() {
-        assertThat(targets.newPb(popularRequest())).isNull();
+        assertThat(targets.newPb(request(MissionBand.hard, 0))).isNull();
     }
 
-    private MissionRequest popularRequest() {
-        return request(MissionBand.hard, 0);
+    @Test
+    void popularFalseTakesTheLeastPlayedMap() {
+        MapDifficulty forgotten = MapDifficulty.builder().id(UUID.randomUUID()).build();
+        when(scoreRepository.findLeastPlayedMapId(eq(categoryId), anyInt(), any())).thenReturn(forgotten.getId());
+        when(difficultyRepository.findById(forgotten.getId())).thenReturn(Optional.of(forgotten));
+
+        MissionTarget target = targets.newPb(request(MissionBand.hard, 0, false));
+
+        assertThat(target.aim().apply(UserMission.builder()).build().getTargetMapDifficulty()).isSameAs(forgotten);
     }
 
     private MissionRequest request(MissionBand band, double shift) {
+        return request(band, shift, true);
+    }
+
+    private MissionRequest request(MissionBand band, double shift, boolean popular) {
         Category category = Category.builder().id(categoryId)
                 .scoreCurve(Curve.builder().scale(1.0).shift(shift).build()).build();
         MissionTemplate template = MissionTemplate.builder()
-                .eventTargets(EventMissionTargets.builder().popular(true).build()).build();
+                .eventTargets(EventMissionTargets.builder().popular(popular).build()).build();
         return new MissionRequest(draw, template, category, band, 50.0);
     }
 

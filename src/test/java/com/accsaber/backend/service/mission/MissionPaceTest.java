@@ -1,6 +1,8 @@
 package com.accsaber.backend.service.mission;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -18,6 +20,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 import com.accsaber.backend.model.entity.mission.MissionBand;
 import com.accsaber.backend.model.entity.mission.MissionPool;
 import com.accsaber.backend.model.entity.mission.MissionTemplate;
+import com.accsaber.backend.repository.score.PlayRepository;
+import com.accsaber.backend.repository.score.PlayRepository.PlayCycle;
 import com.accsaber.backend.repository.score.ScoreRepository;
 import com.accsaber.backend.repository.score.ScoreRepository.ScoreCycle;
 
@@ -26,9 +30,13 @@ class MissionPaceTest {
     private static final Instant EXPIRES = Instant.parse("2026-12-28T04:00:00Z");
 
     private final ScoreRepository scoreRepository = mock(ScoreRepository.class);
-    private final MissionPace pace = new MissionPace(scoreRepository, null);
+    private final PlayRepository playRepository = mock(PlayRepository.class);
+    private final MissionPace pace = new MissionPace(scoreRepository, playRepository);
 
     private record Cycle(long getPlays, long getPbs, double getXp, long getPlayers) implements ScoreCycle {
+    }
+
+    private record PlayedCycle(long getCompleted, long getInARow, double getSeconds) implements PlayCycle {
     }
 
     @ParameterizedTest(name = "{0} -> {1}")
@@ -46,6 +54,17 @@ class MissionPaceTest {
         assertThat(pace.pbs(request(MissionPool.weekly, MissionBand.easy))).isEqualTo(3);
         assertThat(pace.pbs(request(MissionPool.weekly, MissionBand.extreme))).isEqualTo(6);
         assertThat(pace.usualXp(request(MissionPool.weekly, MissionBand.easy))).isZero();
+    }
+
+    @ParameterizedTest(name = "{0} minutes a week on {1} -> {2}")
+    @CsvSource({ "20, extreme, 40", "60, hard, 78", "260, easy, 30", "260, extreme, 120" })
+    void playtimeStopsWhereExtremeReachesTheTemplateMaximum(int minutes, MissionBand band, int expected) {
+        PlayCycle week = new PlayedCycle(1, 1, minutes * 60);
+        when(playRepository.findCycles(any(), any(), any(), any(), anyLong())).thenReturn(List.of(week, week));
+
+        assertThat(pace.minutes(new MissionRequest(request(MissionPool.weekly, band).draw(),
+                MissionTemplate.builder().targetCountMin(10).targetCountMax(120).build(), null, band, 50.0)))
+                .isEqualTo(expected);
     }
 
     private void givenPbs(MissionPool pool, long... pbs) {

@@ -90,6 +90,9 @@ public class UserMission {
     @Column(name = "target_count")
     private Integer targetCount;
 
+    @Column(name = "target_rank")
+    private Integer targetRank;
+
     @Column(name = "target_xp")
     private Integer targetXp;
 
