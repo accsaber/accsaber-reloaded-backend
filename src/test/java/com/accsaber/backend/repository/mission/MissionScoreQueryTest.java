@@ -371,7 +371,7 @@ class MissionScoreQueryTest extends PostgresQueryTest {
     }
 
     @Test
-    void playedRanksSayWhereEachPbLandedAndWhereTheOldOneWas() {
+    void playedRanksNeverBeatTheRankYourPbHasNow() {
         MapDifficulty map = map();
         Score first = score(player, map, 900_000, 700, 80, false);
         first.setRank(30);
@@ -381,6 +381,7 @@ class MissionScoreQueryTest extends PostgresQueryTest {
         better.setSupersedes(first);
         Score reweighted = score(player, map, 920_000, 780, 10, true);
         reweighted.setRankWhenSet(8);
+        reweighted.setRank(15);
         reweighted.setSupersedes(better);
         score(player, map, 910_000, 750, 2, false).setSupersedesReason("Worse score");
         score(player, map(), 910_000, 750, 2, false).setSupersedesReason("Campaign attempt");
@@ -391,9 +392,9 @@ class MissionScoreQueryTest extends PostgresQueryTest {
                 NOW.minus(84, ChronoUnit.DAYS));
 
         assertThat(played).extracting(PlayedRank::getWeek, PlayedRank::getRank, PlayedRank::getPreviousRank)
-                .containsExactlyInAnyOrder(tuple(0, 1, null), tuple(10, 8, 30), tuple(10, null, 12),
+                .containsExactlyInAnyOrder(tuple(0, 15, null), tuple(10, 15, 30), tuple(10, null, 12),
                         tuple(11, null, null));
-        assertThat(played).filteredOn(row -> row.isNewTop(10)).hasSize(2);
+        assertThat(played).filteredOn(row -> row.isNewTop(10)).isEmpty();
     }
 
     @Test

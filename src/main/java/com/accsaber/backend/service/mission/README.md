@@ -95,7 +95,6 @@ We went for about 75/55/35/15% of the people who played that day or week finishi
   - n comes from your last 12 weeks. For every spot we count the weeks where you got a new score in there, and you get the best one you'd reach in 75/55/30/5% of them. AP isn't part of this at all
   - `targetRank` is that n and `targetCount` is how many maps, which is nearly always one. People who take a #1 every week can't go any higher, so they get more maps instead (with just one, 73% of them had extreme done)
   - under 3 active weeks you get another mission, and same if you'd need to go past the top 500. On easy that's about 1 in 5 rolls
-  - 68/53/30/19% would've finished it on old scores. The first version wanted a spot in your own top plays, basically the AP missions again
 - **PB_ACC_GAIN** - beat any PB by a step of accuracy. It comes from the last 50 times you improved a PB in that category: 75/50/25/10% of those were at least that big. Never under 0.05%, and you need 5 of them. `targetAcc` is that step here.
 - **PB_ABOVE_THRESHOLD** - retired in V229, `STALE_PB_N` took over. The type stays for the rows that were open and for the old stats, but nothing rolls it anymore.
 

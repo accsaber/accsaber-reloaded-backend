@@ -1022,11 +1022,13 @@ public interface ScoreRepository extends JpaRepository<Score, UUID> {
                                                              - CAST(:since AS timestamptz)) / 604800) AS integer) AS week,
                                CASE WHEN COALESCE(s.supersedes_reason, '') NOT IN ('Worse score', 'Partial attempt')
                                      AND (previous.id IS NULL OR s.score > previous.score)
-                                    THEN s.rank_when_set END AS rank,
+                                    THEN GREATEST(s.rank_when_set, pb.rank) END AS rank,
                                previous.rank AS "previousRank"
                         FROM scores s
                         JOIN map_difficulties d ON d.id = s.map_difficulty_id
                         LEFT JOIN scores previous ON previous.id = s.supersedes_id
+                        LEFT JOIN scores pb ON pb.user_id = s.user_id AND pb.map_difficulty_id = s.map_difficulty_id
+                            AND pb.active = true
                         WHERE s.user_id = :userId
                           AND d.category_id = :categoryId
                           AND COALESCE(s.time_set, s.created_at) >= :since
