@@ -206,7 +206,7 @@ public final class MissionMapper {
                         m.getTargetXp(),
                         m.getTargetAcc(), m.getTargetAp(),
                         m.getTargetScore(), m.getTargetThresholdAp(), m.getTargetStreak(),
-                        m.getTemplate().getEventTargets() != null ? m.getTemplate().getEventTargets().days() : null,
+                        m.getDays(),
                         MissionDescriptionRenderer.formatMap(m.getTargetMapDifficulty()),
                         m.getTargetPlayer() != null ? m.getTargetPlayer().getName() : null,
                         m.getCategory() != null ? m.getCategory().getName() : null,

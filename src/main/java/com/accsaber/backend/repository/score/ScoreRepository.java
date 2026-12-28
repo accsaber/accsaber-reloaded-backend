@@ -736,6 +736,19 @@ public interface ScoreRepository extends JpaRepository<Score, UUID> {
                         @Param("minAp") double minAp);
 
         @Query("""
+                        SELECT COUNT(s) > 0 FROM Score s
+                        WHERE s.user.id = :userId
+                          AND s.mapDifficulty.id = :mapDifficultyId
+                          AND COALESCE(s.timeSet, s.createdAt) < :before
+                          AND (s.supersedesReason IS NULL
+                               OR s.supersedesReason NOT IN ('Worse score', 'Partial attempt', 'Campaign attempt'))
+                        """)
+        boolean hasPbBefore(
+                        @Param("userId") Long userId,
+                        @Param("mapDifficultyId") UUID mapDifficultyId,
+                        @Param("before") Instant before);
+
+        @Query("""
                         SELECT COUNT(t) > 0 FROM Score mine
                         JOIN Score t ON t.mapDifficulty = mine.mapDifficulty AND t.active = true
                         LEFT JOIN mine.supersedes previous

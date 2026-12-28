@@ -36,6 +36,7 @@ class MissionScoreTargets {
 
     private static final int TOP_SCORES = 100;
     private static final int MIN_SCORES = 5;
+    private static final int OLD_SCORES = 30;
     private static final int MIN_MAPS_AHEAD = 6;
     private static final int PASS_DAYS = 30;
     private static final double PASS_REACH = 12.0;
@@ -51,7 +52,9 @@ class MissionScoreTargets {
     private final MissionPace pace;
 
     MissionTarget stalePb(MissionRequest request) {
-        List<Score> stale = bestOlderThan(request);
+        List<Score> best = bestOlderThan(request, 0);
+        int days = Math.max(request.settings().days(), daysToOldest(best));
+        List<Score> stale = best.stream().filter(score -> !score.getTimeSet().isAfter(daysAgo(days))).toList();
         if (stale.size() < MIN_SCORES)
             return MissionBuilderService.failBuild("too-few-stale-scores");
         double percentile = switch (request.band()) {
@@ -63,12 +66,23 @@ class MissionScoreTargets {
         int anchor = Math.min(stale.size() - 1, (int) Math.round(stale.size() * percentile));
         int count = pace.pbs(request);
         return MissionTarget.of(request.band(), mission -> mission
+                .targetDays(days)
                 .targetThresholdAp(Math.floor(stale.get(anchor).getAp()))
                 .targetCount(Math.min(count, anchor + 1)));
     }
 
+    private static int daysToOldest(List<Score> scores) {
+        return scores.stream()
+                .map(Score::getTimeSet)
+                .sorted()
+                .limit(OLD_SCORES)
+                .reduce((older, newer) -> newer)
+                .map(timeSet -> (int) Duration.between(timeSet, Instant.now()).toDays())
+                .orElse(0);
+    }
+
     MissionTarget nearPb(MissionRequest request) {
-        List<Score> best = bestOlderThan(request);
+        List<Score> best = bestOlderThan(request, request.settings().days());
         if (best.isEmpty())
             return MissionBuilderService.failBuild("no-older-scores");
         Score pb = best.get(request.rng().nextInt(best.size()));
@@ -208,10 +222,9 @@ class MissionScoreTargets {
         };
     }
 
-    private List<Score> bestOlderThan(MissionRequest request) {
+    private List<Score> bestOlderThan(MissionRequest request, int days) {
         return scoreRepository
-                .findActiveByUserAndCategoryOlderThan(request.userId(), request.category().getId(),
-                        daysAgo(request.settings().days()))
+                .findActiveByUserAndCategoryOlderThan(request.userId(), request.category().getId(), daysAgo(days))
                 .stream()
                 .sorted(Comparator.comparingDouble(Score::getAp).reversed())
                 .limit(TOP_SCORES)

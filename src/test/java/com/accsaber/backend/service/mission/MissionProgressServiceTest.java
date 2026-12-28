@@ -1087,7 +1087,8 @@ class MissionProgressServiceTest {
 
                 private UserMission staleMission() {
                         UserMission m = mission(MissionType.STALE_PB_N);
-                        m.getTemplate().setEventTargets(EventMissionTargets.builder().days(30).build());
+                        m.getTemplate().setEventTargets(EventMissionTargets.builder().days(14).build());
+                        m.setTargetDays(45);
                         m.setTargetCount(2);
                         m.setTargetThresholdAp(900.0);
                         m.setAssignedAt(Instant.now().minusSeconds(3600));
@@ -1095,14 +1096,16 @@ class MissionProgressServiceTest {
                         return m;
                 }
 
-                @ParameterizedTest(name = "{0} AP, map already used up: {1} -> {2}")
-                @CsvSource({ "900, false, 1", "899.9, false, 0", "950, true, 0" })
-                void aStaleMapCountsWithoutAPbUnlessItWasPbdOrCreditedRecently(double ap, boolean usedUp, int progress) {
+                @ParameterizedTest(name = "{0} AP, has an old PB: {1}, map already used up: {2} -> {3}")
+                @CsvSource({ "900, true, false, 1", "899.9, true, false, 0", "950, true, true, 0", "950, false, false, 0" })
+                void aStaleMapNeedsAnOldPbAndIsUsedUpByARecentOneOrACreditedPlay(double ap, boolean oldPb, boolean usedUp,
+                                int progress) {
                         UserMission m = staleMission();
                         ScoreResponse play = score(false).toBuilder().ap(ap).build();
+                        Instant oldBefore = play.getTimeSet().minus(Duration.ofDays(45));
+                        lenient().when(scoreRepository.hasPbBefore(USER_ID, mapDifficultyId, oldBefore)).thenReturn(oldPb);
                         lenient().when(scoreRepository.hasPbOrQualifyingPlaySince(USER_ID, mapDifficultyId, play.getId(),
-                                        play.getTimeSet(), play.getTimeSet().minus(Duration.ofDays(30)), m.getAssignedAt(),
-                                        900.0)).thenReturn(usedUp);
+                                        play.getTimeSet(), oldBefore, m.getAssignedAt(), 900.0)).thenReturn(usedUp);
 
                         service.onScoreSubmitted(new ScoreSubmittedEvent(play));
 

@@ -185,9 +185,13 @@ class MissionScoreEvaluator {
             return 0;
         EventMissionTargets targets = mission.getTemplate().getEventTargets();
         Instant playedAt = playedAt(score);
-        Instant creditedSince = Boolean.TRUE.equals(targets.requirePb()) ? playedAt : mission.getAssignedAt();
-        return scoreRepository.hasPbOrQualifyingPlaySince(Long.valueOf(score.getUserId()), score.getMapDifficultyId(),
-                score.getId(), playedAt, lookbackStart(mission, playedAt), creditedSince, minAp) ? 0 : 1;
+        boolean requirePb = Boolean.TRUE.equals(targets.requirePb());
+        Instant oldBefore = lookbackStart(mission, playedAt);
+        Long userId = Long.valueOf(score.getUserId());
+        if (!requirePb && !scoreRepository.hasPbBefore(userId, score.getMapDifficultyId(), oldBefore))
+            return 0;
+        return scoreRepository.hasPbOrQualifyingPlaySince(userId, score.getMapDifficultyId(), score.getId(), playedAt,
+                oldBefore, requirePb ? playedAt : mission.getAssignedAt(), minAp) ? 0 : 1;
     }
 
     private double evalDistinctMap(UserMission mission, ScoreResponse score) {
@@ -198,7 +202,7 @@ class MissionScoreEvaluator {
     }
 
     private static Instant lookbackStart(UserMission mission, Instant playedAt) {
-        return playedAt.minus(Duration.ofDays(mission.getTemplate().getEventTargets().days()));
+        return playedAt.minus(Duration.ofDays(mission.getDays()));
     }
 
     private static Instant playedAt(ScoreResponse score) {

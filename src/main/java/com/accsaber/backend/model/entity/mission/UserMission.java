@@ -8,6 +8,7 @@ import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import com.accsaber.backend.model.dto.EventMissionTargets;
 import com.accsaber.backend.model.dto.MissionNoteTarget;
 import com.accsaber.backend.model.entity.Category;
 import com.accsaber.backend.model.entity.clan.Clan;
@@ -102,6 +103,9 @@ public class UserMission {
     @Column(name = "target_streak")
     private Integer targetStreak;
 
+    @Column(name = "target_days")
+    private Integer targetDays;
+
     @Column(name = "target_ranked_before")
     private Instant targetRankedBefore;
 
@@ -160,6 +164,11 @@ public class UserMission {
 
     @Column(name = "completed_at")
     private Instant completedAt;
+
+    public Integer getDays() {
+        EventMissionTargets targets = template.getEventTargets();
+        return targetDays != null || targets == null ? targetDays : targets.days();
+    }
 
     public boolean isCommunity() {
         return pool == MissionPool.community;

@@ -39,7 +39,7 @@ What a build can read from the context:
 - `pickBand` rolls 30/40/25/5 (easy/medium/hard/extreme), for dailies and for the weekly slots that aren't forced.
 - `XP_IN_WINDOW` goes to easy or medium, coin flip. The map of the day is always easy and `TRAILING_PB_ON_MAP` only gets built on extreme.
 - `ACC_ON_MAP` and `AP_ON_MAP` mix the rolled band with one that comes from how much your score on that map is worth to you (`weightedAp / maxWeightedAp`), 60% rolled and 40% yours. This stops "you 99%'d this map, here's an extreme for +2 AP". A forced band never gets mixed.
-- `PB_SPECIFIC_MAP` drops to easy when you have no score on the map, as any score finishes it.
+- `PB_SPECIFIC_MAP` drops to easy when you have no score on the map, as just completing it is already a PB.
 
 ### Your pace
 
@@ -65,7 +65,7 @@ We went for about 75/55/35/15% of the people who played that day or week finishi
   - with `popular` true it skips the pipeline and uses the ranked map that the most top 400 overall players set a score on in the last 7 days, one per category. It counts players, as with plays it'd always be the same old farm maps.
   - with `popular` false it's the one those same players haven't touched in the longest. In a normal week 50 to 100 maps per category get nothing from them, going by player count would just be a giant tie. A map that just got ranked counts as played that day, or new ones would get picked right away.
 - **COMEBACK_PB** - a random score of yours older than a year, just get a new PB on it. No target AP and no pipeline. The band only decides the XP and comes from `rawApForOneGain` (under 600 easy, under 950 medium, hard above that).
-- **NEAR_PB_ON_MAP** - get close to a PB from your best 100 that's at least `days` old. How close is a share of what the PB missed (25/15/10/7%, never under 0.05%), so on a 96% PB that's 1% on easy and 0.28% on extreme. On prod, half of all full runs that weren't a PB were within 8% (56 runs from 12 players, December 2026).
+- **NEAR_PB_ON_MAP** - get close to a PB from your best 100 that's at least `days` old. How close is a share of what the PB missed (25/15/10/7%, never under 0.05%), so on a 96% PB that's 1% on easy and 0.28% on extreme. On prod, half of the completed plays that weren't a PB were within 8% (56 plays from 12 players, December 2026).
 - **SNIPE_PLAYER_ON_MAP** - has its own section below. With `days` set it turns into the take it back mission: someone near your skill went over your score in that many days, and you get their score as it is with no calibration.
 - **STREAK_ON_MAP** - picks the map first, then looks at the 115 streaks you get on maps of that complexity (3-wide buckets, `ComplexityBand`), so your easy-map streaks don't make a hard map impossible.
   - the reference is the map's own top 5 streaks, `0.6 * avg + 0.4 * max`
@@ -75,14 +75,17 @@ We went for about 75/55/35/15% of the people who played that day or week finishi
 
 ### On anything in the category
 
-- **PLAY_N_MAPS** - just a count, no map picked. Counts partials unless you set `requirePass`.
+- **PLAY_N_MAPS** - just a count, no map picked. Partial attempts count unless you set `requirePass`.
 - **SCORES_N** - n PBs.
-- **BATCH_PLAY_N** - play maps from the latest batch. "Latest" is checked when you play, so it follows a new release, and whatever you did on the old batch stays. `requirePb` makes it PBs only, `requirePass` (the daily has it) leaves partials out.
+- **BATCH_PLAY_N** - play maps from the latest batch. "Latest" is checked when you play, so it follows a new release, and whatever you did on the old batch stays. `requirePb` makes it PBs only, `requirePass` (the daily has it) makes it passes only.
 - **XP_IN_WINDOW** - the score XP of your usual day times the band multiplier (0.50 easy, 0.75 medium), never under 100. Every XP source counts, other missions too. It used to be your total XP / 365 and that only ever goes up, so people with every map done got goals way over what they can do in a day.
 - **STREAK_N_IN_CATEGORY** - n scores with a streak, 1 to 5 of them depending on how many PBs you usually get. Then it takes your nth longest streak of each of your last 12 weeks and asks for one you'd reach in 70/40/15/5% of those. Weeks with less than n scores count as 0. Under 3 active weeks it's one score, off your category streak times 0.7/1/1.3/1.6. Nothing under a 3 streak gets built, so under 600 AP you'll barely see this one.
-- **STALE_PB_N** - n scores over an AP line on maps you haven't PB'd in `days` days (30 daily, 60 weekly). A map you never played counts and so does a score that isn't a PB. The line is a percentile (80/60/40/20) of your best 100 scores older than that, and you need 5 of those. The count follows your PB pace in that category.
+- **STALE_PB_N** - go over an AP line on n maps where your PB is at least `targetDays` old. You don't have to PB them, and maps you never played don't count.
+  - the days depend on how many old PBs you have. Out of your best 100 in the category we take the 30 oldest, and the newest of those 30 is your limit (never under `days`, which is 14). It used to be 30 and 60 for everyone with new maps in, so you had like 200 maps to choose from
+  - the line is a percentile (80/60/40/20) of those same 30, and with less than 5 you get another mission. Don't take the 30 oldest of everything, a top player's are so weak that 3 out of 4 of their recent PBs already go over the extreme line
+  - the count follows your PB pace in that category
   - a map only counts once. A recent PB rules it out, and so does an earlier play over the line since you got the mission
-  - with `requirePb` (the clan one) only the PB check stays, or your own tries before the PB would use the map up
+  - the clan one has `requirePb` and that one's still the old way: same `days` for everyone and new maps count. It only checks for PBs, or your own tries before the PB would use the map up
 - **NO_PAUSE_N** - n plays with 0 pauses. ScoreSaber doesn't send pauses, so if its copy of the play gets here first we only find out later. `ScorePausesKnownEvent` is for that and only this type listens to it. The play has to be newer than the mission, as an import can fill in the pauses of a play from last year.
 - **SNIPE_PLAYER_N_MAPS** - snipe one player on n maps. They're one of the 25 closest to you in skill and have to be ahead of you on at least 6 maps. `clanmate` keeps it inside your clan. Only the PB that goes over them counts, improving a map you already lead does nothing.
   - who and how many comes from the same place. For each of those 25 we look at how many maps you sniped them on in each of your last 12 weeks (last 30 days on the daily), and n is what you'd reach in 75/50/20/5% of them
@@ -122,15 +125,15 @@ Everything from `MIN_CUT_ON_MAP` down needs a PB you set with a plugin version t
 
 These never get rolled. The target is fixed in `event_targets` and none of the skill math runs, so they only go in the event, community and clan pools (`chk_mission_templates_fixed_target_types`). If you want one as a daily, take it off that constraint and off `MissionType.hasFixedTarget`, then give it a target in `targetFor`.
 
-- **STREAK_SUM_N** - adds up the 115 streak of every score, partials too. You can grind it on one easy map, which is fine for an event but a daily would need a cap per map.
+- **STREAK_SUM_N** - adds up the 115 streak of every score, partial attempts too. You can grind it on one easy map, which is fine for an event but a daily would need a cap per map.
 - **SNIPE_RIVAL_ANY_MAP** - a PB that's above any of your rivals on that map. It doesn't check that you were below them before, so a weak rival makes it free.
 - **AP_GAIN_OVERALL** - overall AP gained, in `progressAp`. Do not take out the `isActive()` check! A worse score still fires the event but recalculates nothing, so we'd read the last gain again and credit it again, forever. Reweights don't count, they never fire it. There's no "AP for one gain" on overall, so a daily one would need something else to calibrate on.
 - **PB_RANKED_BEFORE_N** - PBs on maps ranked before a date, plus `rankedAfter` if you want a window ("ranked in 2026"). It's the date we ranked it, we don't store when it went up on BeatSaver. It's also a bit noisy on really old rows. The plugin makes its playlist out of `targetRankedAfter` and `targetRankedBefore`, though the version that's out right now (December 2026) only reads the before one.
 - **CAMPAIGN_COMPLETE_N** - comes from `CampaignCompletedEvent`, `curatedOnly` for curated ones only. A campaign can go back to in progress when its requirements change, so the same person can complete it twice and that's fine.
 - **MISSIONS_COMPLETE_N** - your own daily and weekly clears. No other pool counts, or it'd feed itself.
-- **DISTINCT_MAPS_N** - clan only. A finished play on a map nobody in the clan set a score on in `days` days, PB or not. If two of you play it, the first one we got is the one that counts (`created_at`).
+- **DISTINCT_MAPS_N** - clan only. Complete a map nobody in the clan completed in `days` days, PB or not. If two of you play it, the first one we got is the one that counts (`created_at`).
 - **SNIPE_CLANMATE_ANY_MAP** - a PB that goes over a clanmate. Going over three of them with one PB is still 1.
-- **MEMBERS_PLAY_MAP_N** - clan only. n members finish the map of the day on the same day. The counter is the clan's best day of the week, so 2 on Monday and 2 on Tuesday is still 2. It takes everyone who's in the clan right now, and whoever finished one on any day of that week gets paid.
+- **MEMBERS_PLAY_MAP_N** - clan only. n members pass the map of the day on the same day. The counter is the clan's best day of the week, so 2 on Monday and 2 on Tuesday is still 2. It takes everyone who's in the clan right now, and whoever passed one on any day of that week gets paid.
 
 ---
 
@@ -182,7 +185,7 @@ Three traps in here (the first and the last one already got us):
 
 ### requirePass
 
-`event_targets.requirePass` means no partials and no No Fail. For play types it's completed and no No Fail.
+`event_targets.requirePass` means it has to be a pass, so no partial attempts and no No Fail.
 
 It's there because Marathon in Alpha's End (20 plays for 200 XP and a tradeable Alpha Crate, no limit) could be done by quitting a map after five seconds, twenty times. No Fail is the same hole. It doesn't stop you from playing the same 90 second map twenty times or from getting a horrible acc, we thought about those and left them out.
 
@@ -308,7 +311,7 @@ XP and item both, one player per transaction. `rewarded_at` gets set before the 
 
 One map a day for everyone, from 4am to 4am. It's a community mission underneath, so the counter, the rewards and the XP rebuild are the ones above. `maps_of_the_day` has one row per day with its map and its mission, and that's how we know what was already shown.
 
-- **XP** - 50 for everyone who finishes it, plus 10 per player, up to 1000 (`fixed_xp`, `xpPerPlayer` and `maxXp` on the `map_of_the_day` template). It's worked out when the day closes, so playing early doesn't get you less. You count once a day, no partials and no No Fail.
+- **XP** - 50 for everyone who passes it, plus 10 per player, up to 1000 (`fixed_xp`, `xpPerPlayer` and `maxXp` on the `map_of_the_day` template). It's worked out when the day closes, so playing early doesn't get you less. You count once a day.
 - **The map** - the category that has waited the longest goes next, then a random ranked map from it that 10+ people played in the last 30 days. A map that was already up is a lot less likely to come back and it takes 180 days to be like new again.
 - **Set by hand** - ranking can set any day from tomorrow on, that wins over the random one. If that map gets unranked before its day, it picks a random one.
 - **`rollOver`** - closes yesterday and opens today. It runs right before the dailies roll, as `PLAY_SPECIFIC_MAP` needs the map, and again every 10 minutes in case the server was down at 4am.

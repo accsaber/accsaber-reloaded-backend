@@ -77,7 +77,7 @@ class MissionScoreQueryTest extends PostgresQueryTest {
                 "SELECT t FROM MissionTemplate t WHERE t.active = true", MissionTemplate.class).getResultList();
 
         assertThat(active).filteredOn(t -> t.getCode().equals("weekly_stale_pb")).singleElement()
-                .satisfies(t -> assertThat(t.getEventTargets().days()).isEqualTo(60));
+                .satisfies(t -> assertThat(t.getEventTargets().days()).isEqualTo(14));
         assertThat(active).filteredOn(t -> t.getCode().equals("weekly_worst_section")).singleElement()
                 .satisfies(t -> assertThat(t.getEventTargets().section()).isEqualTo(MissionSection.worst));
         assertThat(active).filteredOn(t -> t.getCode().equals("clan_missions_pooled")).singleElement()
@@ -108,6 +108,18 @@ class MissionScoreQueryTest extends PostgresQueryTest {
         assertThat(scoreRepository.hasPbOrQualifyingPlaySince(player.getId(), map.getId(), latest.getId(),
                 latest.getTimeSet(), NOW.minus(30, ChronoUnit.DAYS), NOW.minus(2, ChronoUnit.DAYS), 900.0))
                 .isEqualTo(usedUp);
+    }
+
+    @ParameterizedTest(name = "{0} {1} days ago -> {2}")
+    @CsvSource(nullValues = "-", value = { "-, 40, true", "Score improved, 40, true", "-, 20, false",
+            "Worse score, 40, false", "Partial attempt, 40, false", "Campaign attempt, 40, false" })
+    void onlyAPbFromBeforeTheLimitMakesAMapOld(String reason, int daysAgo, boolean old) {
+        MapDifficulty map = map();
+        score(player, map, 900_000, 950, daysAgo, reason == null).setSupersedesReason(reason);
+        flush();
+
+        assertThat(scoreRepository.hasPbBefore(player.getId(), map.getId(), NOW.minus(30, ChronoUnit.DAYS)))
+                .isEqualTo(old);
     }
 
     @ParameterizedTest(name = "PB {0} -> {1} against 950000: {2}")

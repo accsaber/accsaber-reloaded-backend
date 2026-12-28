@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -42,37 +43,40 @@ class MissionScoreTargetsTest {
     private final MissionScoreTargets targets = new MissionScoreTargets(scoreRepository, skillRepository, pace);
     private final Category category = Category.builder().id(UUID.randomUUID()).build();
 
-    @ParameterizedTest(name = "{0} stale scores on {1} -> {2}+ AP, {3} maps")
+    @ParameterizedTest(name = "{1} of {0} are {2} days old, {3} -> {4} days, {5}+ AP, {6} maps")
     @CsvSource({
-            "300, easy, 919, 6",
-            "300, medium, 939, 6",
-            "300, hard, 959, 6",
-            "300, extreme, 979, 6",
-            "5, extreme, 998, 2"
+            "150, 30, 110, easy, 110, 905, 8",
+            "150, 30, 110, medium, 110, 911, 8",
+            "150, 30, 110, hard, 110, 917, 8",
+            "150, 30, 110, extreme, 110, 923, 7",
+            "150, 8, 16, extreme, 14, 905, 3",
+            "5, 5, 20, extreme, 20, 998, 2"
     })
-    void staleTargetComesOffYourBestHundredAndNeverAsksForMoreMapsThanReachIt(int scores, MissionBand band,
+    void staleTargetComesOffTheThirtyOldestOfYourBestHundred(int scores, int old, int age, MissionBand band, int days,
             double threshold, int count) {
-        stubOlder(IntStream.range(0, scores).mapToObj(i -> score(999.6 - i, 960_000)).toList());
+        int best = Math.min(scores, 100);
+        stubOlder(IntStream.range(0, scores)
+                .mapToObj(i -> score(999.6 - i, 960_000, i >= best ? 2000 : i >= best - old ? age : 1)).toList());
+        when(pace.pbs(any())).thenReturn(8);
 
-        when(pace.pbs(any())).thenReturn(6);
+        UserMission mission = targets.stalePb(request(band, 14)).aim().apply(UserMission.builder()).build();
 
-        UserMission mission = targets.stalePb(request(band, 30)).aim().apply(UserMission.builder()).build();
-
+        assertThat(mission.getTargetDays()).isEqualTo(days);
         assertThat(mission.getTargetThresholdAp()).isEqualTo(threshold);
         assertThat(mission.getTargetCount()).isEqualTo(count);
     }
 
     @Test
     void fourStaleScoresAreTooFew() {
-        stubOlder(IntStream.range(0, 4).mapToObj(i -> score(900 - i, 960_000)).toList());
+        stubOlder(IntStream.range(0, 4).mapToObj(i -> score(900 - i, 960_000, 40)).toList());
 
-        assertThat(targets.stalePb(request(MissionBand.easy, 30))).isNull();
+        assertThat(targets.stalePb(request(MissionBand.easy, 14))).isNull();
     }
 
     @ParameterizedTest(name = "{0} PB on {1} -> {2}")
     @CsvSource({ "960000, easy, 0.95", "960000, extreme, 0.9572", "998000, hard, 0.9975" })
     void nearPbLeavesAShareOfWhatThePbMissedAndAtLeastAFewHundredths(int pb, MissionBand band, double acc) {
-        stubOlder(List.of(score(900, pb)));
+        stubOlder(List.of(score(900, pb, 40)));
 
         UserMission mission = targets.nearPb(request(band, 14)).aim().apply(UserMission.builder()).build();
 
@@ -164,8 +168,8 @@ class MissionScoreTargetsTest {
                 .thenReturn(scores);
     }
 
-    private static Score score(double ap, int score) {
-        return Score.builder().ap(ap).score(score).mapDifficulty(MapDifficulty.builder().maxScore(1_000_000).build())
-                .build();
+    private static Score score(double ap, int score, int daysAgo) {
+        return Score.builder().ap(ap).score(score).timeSet(Instant.now().minus(Duration.ofDays(daysAgo)))
+                .mapDifficulty(MapDifficulty.builder().maxScore(1_000_000).build()).build();
     }
 }
