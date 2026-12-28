@@ -15,6 +15,7 @@ import java.util.Optional;
 import java.util.Random;
 import java.util.UUID;
 import java.util.function.IntUnaryOperator;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -34,16 +35,19 @@ import com.accsaber.backend.model.entity.score.Play;
 import com.accsaber.backend.model.entity.score.PlayEndType;
 import com.accsaber.backend.repository.map.MapDifficultyRepository;
 import com.accsaber.backend.repository.score.PlayRepository;
+import com.accsaber.backend.service.map.NoteDifficultyService;
 import com.accsaber.backend.service.map.NoteLayoutService;
+import com.accsaber.backend.util.pattern.ChartPattern;
 
 class MissionPlayTargetsTest {
 
     private final PlayRepository playRepository = mock(PlayRepository.class);
     private final MapDifficultyRepository difficultyRepository = mock(MapDifficultyRepository.class);
     private final NoteLayoutService noteLayoutService = mock(NoteLayoutService.class);
+    private final NoteDifficultyService noteDifficultyService = mock(NoteDifficultyService.class);
     private final MissionPace pace = mock(MissionPace.class);
     private final MissionPlayTargets targets = new MissionPlayTargets(playRepository, difficultyRepository,
-            noteLayoutService, pace);
+            noteLayoutService, noteDifficultyService, pace);
     private final Category category = Category.builder().id(UUID.randomUUID()).build();
     private final MapDifficulty difficulty = RecordedPlays.difficulty();
 
@@ -91,20 +95,28 @@ class MissionPlayTargetsTest {
 
     @ParameterizedTest(name = "{0} -> {1}")
     @CsvSource({ "easy, 105.01", "extreme, 106.01" })
-    void noteGroupIsOneOfYourWeakest(MissionBand band, double average) {
+    void weakSpotIsThePatternYouLoseMoreOnThanOnYourOtherNotes(MissionBand band, double average) {
         givenPb(i -> i % 2 == 0 ? 105 : 113);
 
-        MissionNoteTarget target = note(targets.noteGroup(request(band, null)));
+        MissionNoteTarget target = note(targets.weakSpot(request(band, null)));
 
-        assertThat(RecordedPlays.CHART.notes()).filteredOn(target.group()::covers).hasSize(40)
-                .allMatch(note -> note.hand() == 0);
-        assertThat(target.pbAverage()).isEqualTo(105.0);
-        assertThat(target.average()).isEqualTo(average);
+        assertThat(target).isEqualTo(MissionNoteTarget.builder().to(RecordedPlays.NOTES)
+                .pattern(ChartPattern.OUTER_LANE).pbAverage(105.0).average(average).build());
+    }
+
+    @Test
+    void whatTheMapMakesHardForEveryoneIsNotAWeakSpot() {
+        givenPb(i -> i % 2 == 0 ? 105 : 113);
+        byte[] difficulties = new byte[RecordedPlays.NOTES];
+        IntStream.range(0, RecordedPlays.NOTES).forEach(i -> difficulties[i] = (byte) (i % 2 == 0 ? 200 : 10));
+        when(noteDifficultyService.find(difficulty.getId())).thenReturn(Optional.of(difficulties));
+
+        assertThat(targets.weakSpot(request(MissionBand.easy, null))).isNull();
     }
 
     @ParameterizedTest(name = "{0} -> {1}")
-    @CsvSource({ "easy, 0.9304", "extreme, 0.9522" })
-    void accFloorLeavesAShareOfWhatThePbMissed(MissionBand band, double acc) {
+    @CsvSource({ "easy, 0.9513", "hard, 0.9565", "extreme, 0.96" })
+    void accFloorGoesFromUnderYourPbToOverItOnExtreme(MissionBand band, double acc) {
         givenPb(i -> 110);
 
         assertThat(mission(targets.accFloor(request(band, null))).getTargetAcc()).isEqualTo(acc);

@@ -38,20 +38,4 @@ record MissionRequest(MissionDraw draw, MissionTemplate template, Category categ
     int minCount() {
         return template.getTargetCountMin() != null ? template.getTargetCountMin() : 1;
     }
-
-    int count() {
-        int min = minCount();
-        int max = template.getTargetCountMax() != null ? template.getTargetCountMax() : Math.max(min + 1, 10);
-        int spread = Math.max(1, max - min);
-        double centerFrac = switch (band) {
-            case easy -> 0.17;
-            case medium -> 0.50;
-            case hard -> 0.83;
-            case extreme -> 1.00;
-        };
-        int center = min + (int) Math.round(spread * centerFrac);
-        int jitterRange = Math.max(1, spread / 6);
-        int jitter = rng().nextInt(jitterRange * 2 + 1) - jitterRange;
-        return Math.min(max, Math.max(min, center + jitter));
-    }
 }

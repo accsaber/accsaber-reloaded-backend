@@ -1,7 +1,10 @@
 package com.accsaber.backend.controller.admin;
 
+import java.time.Instant;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -12,7 +15,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.accsaber.backend.model.dto.request.user.CountryOverrideRequest;
 import com.accsaber.backend.model.dto.response.player.UserResponse;
+import com.accsaber.backend.model.dto.response.score.CoachingResponse;
 import com.accsaber.backend.scheduler.PlayerRefreshScheduler;
+import com.accsaber.backend.service.coach.CoachService;
 import com.accsaber.backend.service.player.PlayerImportService;
 import com.accsaber.backend.service.player.UserService;
 
@@ -31,6 +36,7 @@ public class AdminUserController {
     private final UserService userService;
     private final PlayerImportService playerImportService;
     private final PlayerRefreshScheduler playerRefreshScheduler;
+    private final CoachService coachService;
 
     @Operation(summary = "Ban or unban a player", description = "banned=true takes a player off the leaderboards, "
             + "banned=false puts them back. The boards update a bit after the 202.")
@@ -51,6 +57,13 @@ public class AdminUserController {
             userService.overrideCountry(userId, request.country());
         }
         return ResponseEntity.noContent().build();
+    }
+
+    @Operation(summary = "CoACCh on anyone's play", description = "Exactly what the player would see, even on private "
+            + "plays or if they're not a supporter. endedAt is the play's own or a score's timeSet.")
+    @GetMapping("/{userId}/plays/{endedAt}/coaching")
+    public ResponseEntity<CoachingResponse> getCoaching(@PathVariable Long userId, @PathVariable Instant endedAt) {
+        return ResponseEntity.ok(coachService.coachAsPlayer(userId, endedAt));
     }
 
     @Operation(summary = "Refresh one player")

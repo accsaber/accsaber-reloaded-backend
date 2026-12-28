@@ -71,6 +71,19 @@ class EstimateSummaryQueryTest extends PostgresQueryTest {
         assertThat(estimateRepository.findSummaryRows(List.of(unpriced))).isEmpty();
     }
 
+    @Test
+    @DisplayName("the note speed comes out of the inputs, and is empty when they don't have it")
+    void noteSpeedComesOutOfTheInputs() {
+        entityManager.createQuery("SELECT e FROM MapDifficultyComplexityEstimate e WHERE e.mapDifficulty.id = :id",
+                MapDifficultyComplexityEstimate.class).setParameter("id", priced).getSingleResult()
+                .setInputs(objectMapper.createObjectNode().put("njs", 14.5));
+        entityManager.flush();
+
+        assertThat(estimateRepository.findNoteSpeed(priced)).contains(14.5);
+        assertThat(estimateRepository.findNoteSpeed(stale)).isEmpty();
+        assertThat(estimateRepository.findNoteSpeed(unpriced)).isEmpty();
+    }
+
     private UUID persistEstimate(double complexity, String version, String modelHash, Instant updatedAt) {
         UUID difficultyId = persistDifficulty();
         MapDifficultyComplexityEstimate estimate = MapDifficultyComplexityEstimate.builder()

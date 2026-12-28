@@ -18,6 +18,7 @@ import com.accsaber.backend.config.ComplexityRaterProperties;
 import com.accsaber.backend.model.dto.request.map.ComplexityRaterSpec;
 import com.accsaber.backend.model.dto.request.score.PluginNote.ScoreType;
 import com.accsaber.backend.model.dto.EventMissionTargets;
+import com.accsaber.backend.model.dto.MissionNoteTarget;
 import com.accsaber.backend.model.dto.response.ModifierResponse;
 import com.accsaber.backend.model.dto.response.admin.ComplexityComparisonResponse;
 import com.accsaber.backend.config.PlainDoubleJackson2Module;
@@ -63,6 +64,7 @@ import com.accsaber.backend.model.dto.response.milestone.MilestoneHolderResponse
 import com.accsaber.backend.model.dto.response.player.UserRelationResponse;
 import com.accsaber.backend.model.dto.response.mission.MapOfTheDayResponse;
 import com.accsaber.backend.model.dto.response.mission.MapOfTheDayScoreResponse;
+import com.accsaber.backend.model.dto.response.score.CoachingResponse;
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse;
 import com.accsaber.backend.model.dto.response.score.PlayNoteResponse;
 import com.accsaber.backend.model.dto.response.score.PlayResponse;
@@ -88,6 +90,7 @@ import com.accsaber.backend.model.entity.mission.UserMission;
 import com.accsaber.backend.model.entity.score.PlayEndType;
 import com.accsaber.backend.model.entity.staff.StaffRole;
 import com.accsaber.backend.service.mission.MissionMapper;
+import com.accsaber.backend.util.pattern.ChartPattern;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -163,6 +166,15 @@ class ResponseJsonShapeTest {
 
         assertThat(json(new PlayNoteResponse(8, 4.0, 1, 3, 2, 8, ScoreType.miss, null, null, null, null)).toString())
                 .isEqualTo("{\"beat\":8,\"time\":4,\"hand\":1,\"x\":3,\"y\":2,\"direction\":8,\"type\":\"miss\"}");
+
+        assertThat(json(new CoachingResponse(List.of("crossover"), List.of(), List.of(new CoachingResponse.Finding(
+                "crossover", CoachingResponse.Kind.problem, "CROSSOVER", null, "text", "advice", 0.21, 91.0,
+                new CoachingResponse.Peers(93, 24, 6), List.of(4), List.of(new CoachingResponse.Clip(4, 61, 62.8)),
+                null)))).toString())
+                .isEqualTo("{\"top\":[\"crossover\"],\"sections\":[],\"findings\":[{\"id\":\"crossover\","
+                        + "\"kind\":\"problem\",\"tip\":\"CROSSOVER\",\"text\":\"text\",\"try\":\"advice\","
+                        + "\"cost\":0.21,\"accuracy\":91,\"peers\":{\"accuracy\":93,\"players\":24,\"beaten\":6},"
+                        + "\"notes\":[4],\"worst\":[{\"note\":4,\"from\":61,\"to\":62.8}]}]}");
 
         JsonNode map = json(new MapPlaysResponse(5, 2, 1, 3, List.of(new MapPlaysResponse.Stop(44, null, 3))));
         assertThat(map.toString()).isEqualTo("{\"plays\":5,\"completed\":2,\"lastDay\":1,\"lastWeek\":3,"
@@ -571,6 +583,23 @@ class ResponseJsonShapeTest {
                 .xpEarned(500).itemsAwarded(1).lastCompletedAt(T1).build()));
         assertThat(json(PLAYER).get("id").asString()).isEqualTo("76561198000000001");
         assertThat(json(PLAYER).has("membership")).isFalse();
+    }
+
+    @Test
+    void noteMissionsSendTheirNumbersOnBothMappers() throws Exception {
+        MissionTemplate template = MissionTemplate.builder().type(MissionType.NOTE_GROUP_ACC_ON_MAP)
+                .pool(MissionPool.daily).build();
+        var response = MissionMapper.from(UserMission.builder().id(UUID.randomUUID()).template(template)
+                .pool(MissionPool.daily).status(MissionStatus.active)
+                .noteTarget(MissionNoteTarget.builder().to(300).pattern(ChartPattern.CROSSOVER).average(111.25)
+                        .pbAverage(110.5).build())
+                .build());
+
+        String expected = "{\"from\":0,\"to\":300,\"pattern\":\"CROSSOVER\",\"average\":111.25,\"pbAverage\":110.5}";
+        assertThat(json(response).get("noteTarget").toString()).isEqualTo(expected);
+        ObjectMapper socketMapper = PlainDoubleJackson2Module.mapper();
+        assertThat(socketMapper.readTree(socketMapper.writeValueAsString(response)).get("noteTarget").toString())
+                .isEqualTo(expected);
     }
 
     @Test

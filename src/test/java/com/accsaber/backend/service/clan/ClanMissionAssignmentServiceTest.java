@@ -17,6 +17,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
@@ -79,6 +80,8 @@ class ClanMissionAssignmentServiceTest {
     @Mock
     private MissionPlayTargets playTargets;
     @Mock
+    private ClanPace pace;
+    @Mock
     private MissionRolloverService rolloverService;
     @Mock
     private TransactionTemplate transactionTemplate;
@@ -97,7 +100,7 @@ class ClanMissionAssignmentServiceTest {
         service = new ClanMissionAssignmentService(clanRepository, memberRepository, templateRepository,
                 userMissionRepository, missionAssignmentService, builderService,
                 new ClanMissionOpener(userMissionRepository, missionAssignmentService, builderService, playTargets,
-                        rowFactory, clanProperties),
+                        rowFactory, pace, clanProperties),
                 rolloverService,
                 clanProperties, transactionTemplate, clanChatChannel, backfillExecutor);
         lenient().when(clanRepository.findByIdAndActiveTrue(clan.getId())).thenReturn(Optional.of(clan));
@@ -159,6 +162,22 @@ class ClanMissionAssignmentServiceTest {
         assertThat(saved.getValue().getTargetCount()).isEqualTo(50);
         assertThat(saved.getValue().getClan()).isSameAs(clan);
         assertThat(saved.getValue().getExpiresAt()).isEqualTo(WEEK_END);
+    }
+
+    @Test
+    void aClanWithAPaceIsSizedByItAndNotByHeadcount() {
+        MissionTemplate counter = template(counterTargets(12));
+        slots(1, counter);
+        List<Long> members = List.of(1L, 2L, 3L, 4L, 5L);
+        when(memberRepository.findOpenUserIds(clan.getId())).thenReturn(members);
+        when(pace.target(counter, members, WEEK_END)).thenReturn(OptionalInt.of(4));
+        UserMission row = UserMission.builder().template(counter).targetCount(12).build();
+        when(rowFactory.build(null, counter, null)).thenReturn(row);
+
+        service.fill(clan.getId());
+
+        assertThat(row.getTargetCount()).isEqualTo(4);
+        assertThat(row.getTargetXp()).isNull();
     }
 
     @ParameterizedTest(name = "{0} with {1} members, {2} of them recording plays -> {3}")

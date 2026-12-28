@@ -4,7 +4,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.IntPredicate;
 import java.util.function.IntSupplier;
@@ -18,16 +21,20 @@ import com.accsaber.backend.model.dto.MissionNoteTarget;
 import com.accsaber.backend.model.entity.map.MapDifficulty;
 import com.accsaber.backend.model.entity.mission.MissionBand;
 import com.accsaber.backend.model.entity.mission.MissionSection;
-import com.accsaber.backend.model.entity.mission.NoteGroup;
 import com.accsaber.backend.model.entity.score.Play;
 import com.accsaber.backend.repository.map.MapDifficultyRepository;
 import com.accsaber.backend.repository.score.PlayRepository;
+import com.accsaber.backend.service.map.NoteDifficultyService;
 import com.accsaber.backend.service.map.NoteLayoutService;
+import com.accsaber.backend.service.score.NoteLosses;
 import com.accsaber.backend.service.score.PlayNotes;
 import com.accsaber.backend.service.score.ScoreService;
 import com.accsaber.backend.util.Chart;
 import com.accsaber.backend.util.ChartNote;
 import com.accsaber.backend.util.Rounding;
+import com.accsaber.backend.util.pattern.ChartFlow;
+import com.accsaber.backend.util.pattern.ChartPattern;
+import com.accsaber.backend.util.pattern.SwingStep;
 
 import lombok.RequiredArgsConstructor;
 
@@ -44,8 +51,12 @@ public class MissionPlayTargets {
     private static final int WORST_SECTION_NOTES = 20;
     private static final int WORST_SECTION_PLAYERS = 100;
     private static final int WORST_SECTION_MIN_PLAYERS = 5;
-    private static final int MIN_GROUP_NOTES = 15;
-    private static final int WEAKEST_GROUPS = 3;
+    private static final Set<ChartPattern> WEAK_SPOT_PATTERNS = EnumSet.of(ChartPattern.OUTER_LANE,
+            ChartPattern.CROSSOVER, ChartPattern.INNER_LANE_IN, ChartPattern.INNER_LANE_OUT, ChartPattern.FACE_NOTE,
+            ChartPattern.LANE_CHANGE, ChartPattern.PALM_UP, ChartPattern.WRISTROLL, ChartPattern.DIAGONAL,
+            ChartPattern.SIDEWAYS, ChartPattern.BOTTOM_ROW_UPCUT);
+    private static final int MIN_PATTERN_NOTES = 15;
+    private static final int WEAKEST_PATTERNS = 3;
     private static final int LOWEST_CUT_ASKED = 100;
     private static final int HIGHEST_CUT_ASKED = 114;
     private static final int PERFECT_CUT = 115;
@@ -53,6 +64,7 @@ public class MissionPlayTargets {
     private final PlayRepository playRepository;
     private final MapDifficultyRepository mapDifficultyRepository;
     private final NoteLayoutService noteLayoutService;
+    private final NoteDifficultyService noteDifficultyService;
     private final MissionPace pace;
 
     private record PbPlay(MapDifficulty difficulty, PlayNotes notes) {
@@ -66,7 +78,20 @@ public class MissionPlayTargets {
         }
     }
 
-    private record GroupAverage(NoteGroup group, double average) {
+    private record WeakSpot(ChartPattern pattern, double average, double lost) {
+    }
+
+    private record PbLosses(int[] points, byte[] difficulties) implements NoteLosses {
+
+        @Override
+        public int size() {
+            return points.length;
+        }
+
+        @Override
+        public int points(int note) {
+            return points[note];
+        }
     }
 
     MissionTarget cuts115(MissionRequest request) {
@@ -111,10 +136,10 @@ public class MissionPlayTargets {
         if (pb == null)
             return null;
         double share = switch (request.band()) {
-            case easy -> 0.60;
-            case medium -> 0.40;
-            case hard -> 0.25;
-            case extreme -> 0.10;
+            case easy -> 0.12;
+            case medium -> 0.05;
+            case hard -> 0;
+            case extreme -> -0.08;
         };
         double acc = pb.notes().accuracy();
         return MissionTarget.of(request.band(), mission -> mission
@@ -149,17 +174,16 @@ public class MissionPlayTargets {
                 .targetAcc(Rounding.round(pb.notes().halftimeAccuracy(), 4)));
     }
 
-    MissionTarget noteGroup(MissionRequest request) {
+    MissionTarget weakSpot(MissionRequest request) {
         PbPlay pb = pickPb(request);
         if (pb == null)
             return null;
-        List<GroupAverage> weakest = Arrays.stream(NoteGroup.values())
-                .filter(group -> pb.chart().stream().filter(group::covers).count() >= MIN_GROUP_NOTES)
-                .map(group -> new GroupAverage(group, average(pb, i -> group.covers(pb.chart().get(i)))))
-                .sorted(Comparator.comparingDouble(GroupAverage::average))
-                .limit(WEAKEST_GROUPS)
-                .toList();
-        GroupAverage picked = weakest.get(request.rng().nextInt(weakest.size()));
+        if (!pb.notes().chart().tempo().isKnown())
+            return MissionBuilderService.failBuild("map-without-a-tempo");
+        List<WeakSpot> weakest = weakSpots(pb, request.category().getCode());
+        if (weakest.isEmpty())
+            return MissionBuilderService.failBuild("no-weak-spot");
+        WeakSpot picked = weakest.get(request.rng().nextInt(weakest.size()));
         double share = switch (request.band()) {
             case easy -> 0;
             case medium -> 0.03;
@@ -168,10 +192,33 @@ public class MissionPlayTargets {
         };
         return onMap(request.band(), pb, MissionNoteTarget.builder()
                 .to(pb.size())
-                .group(picked.group())
+                .pattern(picked.pattern())
                 .pbAverage(Rounding.round(picked.average(), 2))
                 .average(justAbove(picked.average() + share * (PERFECT_CUT - picked.average())))
                 .build());
+    }
+
+    private List<WeakSpot> weakSpots(PbPlay pb, String categoryCode) {
+        PbLosses losses = new PbLosses(pb.notes().points(),
+                noteDifficultyService.find(pb.difficulty().getId()).orElse(null));
+        List<SwingStep> steps = ChartFlow.read(pb.notes().chart());
+        return WEAK_SPOT_PATTERNS.stream()
+                .filter(pattern -> pattern.canBeOn(categoryCode))
+                .flatMap(pattern -> weakSpot(pattern, pattern.notesIn(steps), losses).stream())
+                .sorted(Comparator.comparingDouble(WeakSpot::lost).reversed())
+                .limit(WEAKEST_PATTERNS)
+                .toList();
+    }
+
+    private static Optional<WeakSpot> weakSpot(ChartPattern pattern, int[] notes, PbLosses losses) {
+        int[] hits = IntStream.of(notes).filter(losses::isHit).toArray();
+        int[] rest = NoteLosses.without(losses.hits(note -> true), hits);
+        if (hits.length < MIN_PATTERN_NOTES || rest.length < MIN_PATTERN_NOTES)
+            return Optional.empty();
+        double unexpected = losses.sample(hits).mean() - losses.sample(rest).mean() - losses.expectedGap(hits, rest);
+        return unexpected <= 0 ? Optional.empty()
+                : Optional.of(new WeakSpot(pattern, IntStream.of(notes).map(losses::points).average().orElseThrow(),
+                        unexpected * hits.length));
     }
 
     public int countPlayersRecording(List<Long> userIds) {

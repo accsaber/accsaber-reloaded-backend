@@ -24,7 +24,7 @@ final class RecordedPlays {
     static final int NOTES = 80;
     static final Instant ENDED = Instant.parse("2026-12-17T15:40:02.120Z");
     static final Chart CHART = new Chart(IntStream.range(0, NOTES)
-            .mapToObj(i -> i % 2 == 0 ? new ChartNote(i, 0, 0, 0, 1) : new ChartNote(i, 3, 2, 1, 0)).toList(),
+            .mapToObj(i -> i % 2 == 0 ? new ChartNote(i, 0, 0, 0, 1) : new ChartNote(i, 2, 2, 1, 0)).toList(),
             Tempo.of(60, Stream.of()));
     private static final int MAX_SCORE = 115 * (1 + 4 * 2 + 8 * 4 + (NOTES - 13) * 8);
 

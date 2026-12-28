@@ -3,6 +3,7 @@ package com.accsaber.backend.service.score;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -114,6 +115,18 @@ class PlayQueryServiceTest {
         assertThat(find(everything, PageRequest.of(0, 20, Sort.by("accuracy").descending())))
                 .containsExactly(perfect, middle, low, miss, restart);
         assertThat(find(everything, PageRequest.of(1, 2, Sort.by("accuracy")))).containsExactly(middle, perfect);
+    }
+
+    @Test
+    void otherMapsBringOnlyTheirNewestPlay() {
+        ended(play(ENDED, true));
+        when(playRepository.findOnOtherMapsBefore(any(), any(), any(), anyBoolean(), anyLong(), any()))
+                .thenReturn(List.of(play(ENDED.minusSeconds(100), PlayEndType.completed, true, 14, 0, 0).getPlay(),
+                        play(ENDED.minusSeconds(200), PlayEndType.completed, true, 9, 0, 0).getPlay()));
+
+        assertThat(service.findPlayedNotes(OWNER, ENDED, VIEWER).otherMaps()).singleElement()
+                .satisfies(notes -> assertThat(notes).singleElement()
+                        .satisfies(note -> assertThat(note.center()).isEqualTo(14)));
     }
 
     @Test

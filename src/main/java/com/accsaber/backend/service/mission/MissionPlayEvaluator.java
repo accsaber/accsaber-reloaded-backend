@@ -16,6 +16,7 @@ import com.accsaber.backend.service.infra.ModifierCacheService;
 import com.accsaber.backend.service.map.NoteLayoutService;
 import com.accsaber.backend.service.score.PlayNotes;
 import com.accsaber.backend.util.Chart;
+import com.accsaber.backend.util.pattern.ChartFlow;
 
 import lombok.RequiredArgsConstructor;
 
@@ -74,9 +75,9 @@ class MissionPlayEvaluator {
 
     private static IntStream targetCuts(UserMission mission, PlayNotes notes) {
         MissionNoteTarget target = mission.getNoteTarget();
-        return IntStream.range(target.from(), target.to())
-                .filter(i -> target.group() == null || target.group().covers(notes.chart().notes().get(i)))
-                .map(i -> notes.points()[i]);
+        IntStream targeted = target.pattern() == null ? IntStream.range(target.from(), target.to())
+                : IntStream.of(target.pattern().notesIn(ChartFlow.read(notes.chart())));
+        return targeted.map(i -> notes.points()[i]);
     }
 
     private static int secondsPlayed(Played played) {

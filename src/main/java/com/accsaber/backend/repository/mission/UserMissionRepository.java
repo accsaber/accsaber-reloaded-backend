@@ -316,6 +316,26 @@ public interface UserMissionRepository extends JpaRepository<UserMission, UUID> 
                         """, nativeQuery = true)
         int claimSharedCompletion(@Param("id") UUID id, @Param("now") Instant now);
 
+        interface MissionCycle {
+                long getClears();
+
+                double getXp();
+        }
+
+        @Query(value = """
+                        SELECT COUNT(*) FILTER (WHERE m.pool IN ('daily', 'weekly')) AS clears,
+                               COALESCE(SUM(m.xp_reward), 0) AS xp
+                        FROM user_missions m
+                        WHERE m.user_id IN (:userIds)
+                          AND m.status = 'completed'
+                          AND m.pool <> 'clan'
+                          AND m.completed_at > :since
+                          AND m.completed_at <= :until
+                        GROUP BY FLOOR(EXTRACT(EPOCH FROM CAST(:until AS timestamptz) - m.completed_at) / 604800)
+                        """, nativeQuery = true)
+        List<MissionCycle> findWeeklyClears(@Param("userIds") Collection<Long> userIds,
+                        @Param("since") Instant since, @Param("until") Instant until);
+
         @Query(value = """
                         SELECT COALESCE(SUM(e.xp), 0) FROM (
                             SELECT um.xp_reward AS xp

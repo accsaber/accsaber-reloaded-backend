@@ -3,6 +3,7 @@ package com.accsaber.backend.model.dto.response.mission;
 import java.time.Instant;
 import java.util.UUID;
 
+import com.accsaber.backend.model.dto.MissionNoteTarget;
 import com.accsaber.backend.model.dto.response.common.PlayerRef;
 import com.accsaber.backend.model.dto.response.item.ItemResponse;
 import com.accsaber.backend.model.dto.response.map.PublicMapDifficultyResponse;
@@ -40,6 +41,7 @@ public class MissionResponse {
     private Integer targetXp;
     private Double targetThresholdAp;
     private Integer targetStreak;
+    private MissionNoteTarget noteTarget;
     private Instant targetRankedAfter;
     private Instant targetRankedBefore;
     private Boolean targetCuratedOnly;

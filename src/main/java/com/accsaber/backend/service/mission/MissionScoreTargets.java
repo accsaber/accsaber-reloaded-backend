@@ -4,6 +4,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -11,11 +13,13 @@ import org.springframework.stereotype.Component;
 
 import com.accsaber.backend.model.entity.map.MapDifficulty;
 import com.accsaber.backend.model.entity.mission.MissionBand;
+import com.accsaber.backend.model.entity.mission.MissionPool;
 import com.accsaber.backend.model.entity.mission.UserMission.UserMissionBuilder;
 import com.accsaber.backend.model.entity.score.Score;
 import com.accsaber.backend.model.entity.user.User;
 import com.accsaber.backend.model.entity.user.UserCategorySkill;
 import com.accsaber.backend.repository.score.ScoreRepository;
+import com.accsaber.backend.repository.score.ScoreRepository.PassCount;
 import com.accsaber.backend.repository.user.UserCategorySkillRepository;
 import com.accsaber.backend.service.clan.ClanRefCache;
 import com.accsaber.backend.service.score.APCalculationService;
@@ -30,6 +34,9 @@ class MissionScoreTargets {
     private static final int TOP_SCORES = 100;
     private static final int MIN_SCORES = 5;
     private static final int MIN_MAPS_AHEAD = 6;
+    private static final int PASS_DAYS = 30;
+    private static final double PASS_REACH = 12.0;
+    private static final double CLANMATE_REACH = 18.0;
     private static final int COMEBACK_DAYS = 365;
     private static final double MIN_ACC_STEP = 0.0005;
     private static final Pageable CANDIDATES = PageRequest.of(0, 25);
@@ -78,14 +85,27 @@ class MissionScoreTargets {
                 request.category().getId());
         if (aps.size() < MIN_SCORES * 2)
             return MissionBuilderService.failBuild("too-few-scores-in-category");
-        int depth = Math.min(aps.size() / 2, switch (request.band()) {
-            case easy -> 30;
-            case medium -> 20;
-            case hard -> 10;
-            case extreme -> 5;
-        });
+        int spot = Math.max(1, usualSpot(request, aps));
         return MissionTarget.of(request.band(),
-                mission -> mission.targetCount(depth).targetThresholdAp(Math.ceil(aps.get(depth - 1))));
+                mission -> mission.targetCount(spot).targetThresholdAp(Math.ceil(aps.get(spot - 1))));
+    }
+
+    private int usualSpot(MissionRequest request, List<Double> aps) {
+        List<Double> weeklyBests = scoreRepository.findWeeklyBestAps(request.userId(), request.category().getId(),
+                daysAgo(7 * MissionPace.WEEKS_BACK));
+        if (weeklyBests.size() < MissionPace.MIN_WEEKS_BACK)
+            return (int) Math.round(aps.size() * switch (request.band()) {
+                case easy -> 0.40;
+                case medium -> 0.20;
+                case hard -> 0.07;
+                case extreme -> 0.02;
+            });
+        return aps.indexOf(MissionPace.reachedIn(switch (request.band()) {
+            case easy -> 0.75;
+            case medium -> 0.50;
+            case hard -> 0.25;
+            case extreme -> 0.05;
+        }, weeklyBests)) + 1;
     }
 
     MissionTarget pbAccGain(MissionRequest request) {
@@ -107,21 +127,32 @@ class MissionScoreTargets {
 
     MissionTarget passPlayer(MissionRequest request) {
         boolean clanmate = request.settings() != null && Boolean.TRUE.equals(request.settings().clanmate());
-        int count = switch (request.band()) {
-            case easy, medium -> 1;
-            case hard -> 2;
-            case extreme -> 3;
-        };
-        List<Long> candidates = skillRepository.findNearestUserIds(request.category().getId(), request.userId(),
-                request.skillLevel(), snipeMaxSkillDistance(request.band()), clanmate,
+        List<Long> nearest = skillRepository.findNearestUserIds(request.category().getId(), request.userId(),
+                request.skillLevel(), clanmate ? CLANMATE_REACH : PASS_REACH, clanmate,
                 ClanRefCache.clanmateIds(request.userId()), CANDIDATES);
-        List<User> ahead = candidates.isEmpty() ? List.of()
-                : scoreRepository.findPlayersAheadOnMaps(request.userId(), request.category().getId(), candidates,
-                        MIN_MAPS_AHEAD);
+        Map<Long, Integer> passes = nearest.isEmpty() ? Map.of() : usualPasses(request, nearest);
+        List<User> ahead = passes.isEmpty() ? List.of()
+                : scoreRepository.findPlayersAheadOnMaps(request.userId(), request.category().getId(),
+                        passes.keySet(), MIN_MAPS_AHEAD);
         if (ahead.isEmpty())
-            return MissionBuilderService.failBuild("no-similar-player-ahead");
+            return MissionBuilderService.failBuild("nobody-ahead-you-usually-pass");
         User target = ahead.get(request.rng().nextInt(ahead.size()));
-        return MissionTarget.of(request.band(), mission -> mission.targetPlayer(target).targetCount(count));
+        return MissionTarget.of(request.band(),
+                mission -> mission.targetPlayer(target).targetCount(passes.get(target.getId())));
+    }
+
+    private Map<Long, Integer> usualPasses(MissionRequest request, List<Long> playerIds) {
+        boolean daily = request.draw().pool() == MissionPool.daily;
+        double share = switch (request.band()) {
+            case easy -> 0.75;
+            case medium -> 0.50;
+            case hard -> 0.20;
+            case extreme -> 0.05;
+        };
+        return scoreRepository.findUsualPasses(request.userId(), request.category().getId(), playerIds,
+                daysAgo(daily ? PASS_DAYS : 7 * MissionPace.WEEKS_BACK), Duration.ofDays(daily ? 1 : 7).toSeconds(),
+                MissionPace.MIN_WEEKS_BACK, share).stream()
+                .collect(Collectors.toMap(PassCount::getUserId, PassCount::getMaps));
     }
 
     MissionTarget takeBack(MissionRequest request) {

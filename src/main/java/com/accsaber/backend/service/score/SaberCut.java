@@ -17,9 +17,7 @@ record SaberCut(float[] direction, float[] point, float[] normal) {
         double y = -Math.cos(radians);
         double[] normal = { y * blade[2], -x * blade[2], x * blade[1] - y * blade[0] };
         double length = Math.sqrt(normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]);
-        double rise = Math.clamp((playerHeight - DEFAULT_PLAYER_HEIGHT) / 2, -0.2, 0.6);
-        double[] center = { (note.x() - MIDDLE_COLUMN) * COLUMN_WIDTH, ROW_HEIGHTS[Math.clamp(note.y(), 0, 2)] + rise,
-                CUT_DEPTH };
+        double[] center = { across(note.x()), height(note.y(), playerHeight), CUT_DEPTH };
         float[] point = new float[3];
         float[] unitNormal = new float[3];
         for (int i = 0; i < 3; i++) {
@@ -27,5 +25,13 @@ record SaberCut(float[] direction, float[] point, float[] normal) {
             point[i] = (float) (center[i] + unitNormal[i] * offset);
         }
         return new SaberCut(new float[] { (float) x, (float) y, 0 }, point, unitNormal);
+    }
+
+    static double across(int column) {
+        return (column - MIDDLE_COLUMN) * COLUMN_WIDTH;
+    }
+
+    static double height(int row, double playerHeight) {
+        return ROW_HEIGHTS[Math.clamp(row, 0, 2)] + Math.clamp((playerHeight - DEFAULT_PLAYER_HEIGHT) / 2, -0.2, 0.6);
     }
 }

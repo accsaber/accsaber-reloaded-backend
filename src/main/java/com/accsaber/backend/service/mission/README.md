@@ -49,7 +49,7 @@ Anything that's just a count (play n, scores n, no pause, latest batch, 115s, pl
 - everything is read from your own history: score rows for plays, PBs and XP, recorded plays for the rest
 - with less than 2 of those days you just get the template minimum
 - `target_count_min` and `target_count_max` are just the limits. For 115s they count plays and for playtime they're minutes
-- "Everyone sets scores", the clan one, still rolls between its min and max. Clans weren't part of the December 2026 calibration
+- "Everyone sets scores", the clan one, does this per member too, always on easy or medium
 
 We went for about 75/55/35/15% of the people who played that day or week finishing it, in every tier, and checked it against old scores from prod. PBs on your own pace came out higher though, more like 85/70/50/25%.
 
@@ -77,13 +77,16 @@ We went for about 75/55/35/15% of the people who played that day or week finishi
 - **SCORES_N** - n PBs.
 - **BATCH_PLAY_N** - play maps from the latest batch. "Latest" is checked when you play, so it follows a new release, and whatever you did on the old batch stays. `requirePb` makes it PBs only, `requirePass` (the daily has it) leaves partials out.
 - **XP_IN_WINDOW** - the score XP of your usual day times the band multiplier (0.50 easy, 0.75 medium), never under 100. Every XP source counts, other missions too. It used to be your total XP / 365 and that only ever goes up, so people with every map done got goals way over what they can do in a day.
-- **STREAK_N_IN_CATEGORY** - n scores with a streak, 3 at most (V62). Uses your category streak, no buckets here.
+- **STREAK_N_IN_CATEGORY** - n scores with a streak, 1 to 5 of them depending on how many PBs you usually get. Then it takes your nth longest streak of each of your last 12 weeks and asks for one you'd reach in 70/40/15/5% of those. Weeks with less than n scores count as 0. Under 3 active weeks it's one score, off your category streak times 0.7/1/1.3/1.6. Nothing under a 3 streak gets built, so under 600 AP you'll barely see this one.
 - **STALE_PB_N** - n scores over an AP line on maps you haven't PB'd in `days` days (30 daily, 60 weekly). A map you never played counts and so does a score that isn't a PB. The line is a percentile (80/60/40/20) of your best 100 scores older than that, and you need 5 of those. The count follows your PB pace in that category.
   - a map only counts once. A recent PB rules it out, and so does an earlier play over the line since you got the mission
   - with `requirePb` (the clan one) only the PB check stays, or your own tries before the PB would use the map up
 - **NO_PAUSE_N** - n plays with 0 pauses. ScoreSaber doesn't send pauses, so if its copy of the play gets here first we only find out later. `ScorePausesKnownEvent` is for that and only this type listens to it. The play has to be newer than the mission, as an import can fill in the pauses of a play from last year.
-- **SNIPE_PLAYER_N_MAPS** - pass one player on 1/1/2/3 maps. They're one of the 25 closest to you in skill and have to be ahead of you on at least 6 maps. `clanmate` keeps it inside your clan. Only the PB that goes over them counts, improving a map you already lead does nothing.
-- **NEW_TOP_PLAY_N** - a PB that gets into your top 30/20/10/5 of the category, never deeper than half your scores. The AP of that spot is frozen when you get the mission. `targetCount` is only there for the description and we keep it off the response, as the plugin would draw a 0/20 bar.
+- **SNIPE_PLAYER_N_MAPS** - pass one player on n maps. They're one of the 25 closest to you in skill and have to be ahead of you on at least 6 maps. `clanmate` keeps it inside your clan. Only the PB that goes over them counts, improving a map you already lead does nothing.
+  - who and how many comes from the same place. For each of those 25 we look at how many maps you passed them on in each of your last 12 weeks (last 30 days on the daily), and n is what you'd reach in 75/50/20/5% of them
+  - anyone where that's 0 is out, and if that's everyone you get another mission. Easy is the picky one, only about 6 in 10 rolls find somebody
+  - it was 1/1/2/3 maps on a random one of them, and whoever got someone they never pass just had a dead mission for the week
+- **NEW_TOP_PLAY_N** - a score that lands in your top n of the category, any spot in there counts. The n comes from you: it takes your best PB of each of your last 12 weeks and where it sits in your scores now, and asks for a spot you'd reach in 75/50/25/5% of those weeks. Under 3 active weeks it's your top 40/20/7/2% instead. It can go all the way to a new #1, for the best players a top 3 on their best category is a normal week. The AP of that spot is frozen when you get the mission. `targetCount` is only there for the description and we keep it off the response, as the plugin would draw a 0/20 bar.
 - **PB_ACC_GAIN** - beat any PB by a step of accuracy. It comes from the last 50 times you improved a PB in that category: 75/50/25/10% of those were at least that big. Never under 0.05%, and you need 5 of them. `targetAcc` is that step here.
 - **PB_ABOVE_THRESHOLD** - retired in V229, `STALE_PB_N` took over. The type stays for the rows that were open and for the old stats, but nothing rolls it anymore.
 
@@ -100,12 +103,12 @@ These use the `plays` that plugin v1.2.3+ sends, so quits and restarts are in th
   - `whole`, `first` and `last` - the cut is your PB's lowest in there, or the 2nd, 3rd or 4th lowest the harder the band is. `first` is 10 notes, `last` is 10, 20 or 30
   - `worst` - the 20 notes in a row that people cut the worst, from the latest completed play of up to 100 players. Same cut as above. Needs 5 of those players and a known tempo, because the description tells you when it starts and ends
   - the cut is always between 100 and 114
-- **ACC_FLOOR_ON_MAP** - never go under an accuracy. It only counts from full multiplier on, or your first few cuts would decide it. The floor is your PB minus 60/40/25/10% of what it missed.
+- **ACC_FLOOR_ON_MAP** - never go under an accuracy. It only counts from full multiplier on, or your first few cuts would decide it. The floor is your PB minus 12/5/0% of what it missed, and on extreme it's 8% over your PB. It was 60/40/25/10% under and pretty much everyone got it, even on extreme it was 8 in 10 within three tries.
 - **HALF_PB_ON_MAP** - beat your PB's average cut on one half. Easy and medium get your weaker half, hard and extreme the better one.
 - **TRAILING_PB_ON_MAP** - be behind your PB at halftime and still beat it. Only on extreme, 1 in 10 runs did it.
-- **NOTE_GROUP_ACC_ON_MAP** - your average on one of your 3 weakest `NoteGroup`s of the map, only groups with 15+ notes. No palm ups, as the cuts we store don't say how your wrist was turned.
+- **NOTE_GROUP_ACC_ON_MAP** - your average on one of your 3 weakest patterns of the map, from `WEAK_SPOT_PATTERNS`. They're the same patterns coACCh reads (`ChartPattern`). Weak means you lose more on it than on your other notes, after taking off what the map makes hard for everyone, and the order is by how much it cost you in total. Needs 15+ notes with the pattern, 15+ without it and a known tempo. If nothing on your PB is weak the build fails too, which happens a lot on true acc. Streams, resets and odd rhythms aren't in it cause doing bad on those is mostly luck.
 
-Everything from `MIN_CUT_ON_MAP` down needs a PB you set with a plugin version that sends plays. If you have none the build fails and you get another template. The notes, group, cut and average are in `user_missions.note_target`, the acc floor and halftime ones use `targetAcc`. `MissionType.isRolledOnly` keeps the ones a template can't have fixed in daily and weekly.
+Everything from `MIN_CUT_ON_MAP` down needs a PB you set with a plugin version that sends plays. If you have none the build fails and you get another template. The notes, pattern, cut and average are in `user_missions.note_target` and get sent as `noteTarget`, the acc floor and halftime ones use `targetAcc`. `MissionType.isRolledOnly` keeps the ones a template can't have fixed in daily and weekly.
 
 ### The fixed ones
 
@@ -179,6 +182,10 @@ It's there because Marathon in Alpha's End (20 plays for 200 XP and a tradeable 
 - XP from other missions skips it, as that's not a play.
 - Any new field in `event_targets` has to be deployed before a row has it. Jackson fails on fields it doesn't know and the template won't load.
 
+### Descriptions
+
+The text only says what you have to do. A number that just helps (the AP of your top n, your PB's average, the acc at halftime) gets sent as a field and the site puts it on hover. `NEW_TOP_PLAY_N` has it in `targetThresholdAp`, `TRAILING_PB_ON_MAP` in `targetAcc` and the note ones in `noteTarget`.
+
 ### Progress bars
 
 Use `progressValue` / `targetValue`. The raw columns depend on the type (`progressCount` / `targetXp` for XP, `progressAp` / `targetAp` for AP), so a bar on `progressCount / targetCount` shows nothing for those.
@@ -209,7 +216,7 @@ Use `progressValue` / `targetValue`. The raw columns depend on the type (`progre
 - `EventService`, `EventMissionService` - events, their weeks and the bonus
 - `MissionRolloverService` - the seed and when the next rollover is
 - `MissionTemplateService`, `MissionQueryService` - template CRUD and the read APIs
-- `ClanMissionOpener` (in `service/clan`) - opens and sizes the clan ones
+- `ClanMissionOpener` and `ClanPace` (in `service/clan`) - open and size the clan ones
 
 ### Knobs you'll actually want to tune (🤤)
 
@@ -225,11 +232,11 @@ Use `progressValue` / `targetValue`. The raw columns depend on the type (`progre
 - **`slack` (1.00/1.01/1.03/1.04)** - how far over the target. Has to stay above `floorFraction` or that band can't ever get a snipe. If snipes feel too rare, touch this one or `MAP_RETRIES` and leave the floor alone. On dev, 8 tries find one 51/64/68/68% of the time, and a floor of 0.93/0.95/0.96/0.97 only got that to 53/65/70/71%. A failed snipe just turns into another mission.
 - **`pickBand` (30/40/25/5)** - past 10% extreme people get visibly frustrated in the feedback channel.
 - **the shares in `MissionPace` (0.5/0.8/1.3/2)** - how much of your usual day or week a count asks for. All of the count types and the stale PBs move with them.
-- **`MissionRequest.count` (0.17/0.50/0.83/1.00)** - where between min and max a count is, only `STREAK_N_IN_CATEGORY` uses it now.
+- **the shares in `ClanPace` (0.8 for most, 0.4 for clanmate snipes)** - how much of the clan's usual week a clan mission asks for.
 - **daily weights** - the second daily names a map 40 to 48% of the time with these. It was over 80% before, and only like 1 in 10 active players actually goes and plays the map we name.
 - **`xp_multiplier` on the ones that name a map** - 1.60 on dailies, 1.45 on snipes and weeklies (the weekly snipe stays at 1.25, it was already there). That's around 50% more than a count mission gives. The daily map of the day stays at 0.80 because the map already gives XP by itself.
 - **your streak**, in `MissionSkillService` - the one 30% down your top 30, never higher than your 5th best. We used to read a top 10, and that was always a streak you'd hit a handful of times ever. If your best is over 1.5x the median of your top 10 that's a fluke, and we use the median times 0.80/0.90/1.05/1.30.
-- **`streakTarget` (0.5/0.7/0.9/1.0)** - how much of the reference we ask for. At 90+ skill hard asks for all of it and extreme for one more.
+- **`streakTarget` (0.5/0.7/0.9/1.0)** - how much of the reference `STREAK_ON_MAP` asks for. At 90+ skill hard asks for all of it and extreme for one more.
 - **`ComplexityBand` (1 to 15, 3 wide)** - go wider and more of your scores count, but it's less precise.
 - **`WR_DENSITY_THRESHOLD` (0.85), `CLIMB_GAP_SLOPE` (0.70)** - when the dampener kicks in, and how hard on a map you have a score on. `WR_DENSITY_SLOPE` (0.40) is for when you don't.
 - **XP curves** - in `curves`, from `mission_templates.xp_curve_id`. V61 nerfed mid and high skill XP. Change the points, there's no constant for it.
@@ -280,7 +287,7 @@ The cap is `maxPerUser`, null for none. Binary types are always capped at 1. A "
 XP and item both, one player per transaction. `rewarded_at` gets set before the reward in that same transaction, so a crash halfway continues where it was and never pays twice. The hourly sweep retries whoever is left and opens the community missions whose time has come.
 
 - **Community** - everyone who contributed, in the order they joined. Level and milestone items are serialized and that order decides who gets which number.
-- **Clan** - biggest contribution first. On a pooled one you need at least half of one member's share (`minRewardedContribution`).
+- **Clan** - biggest contribution first. On a pooled one you need at least half of one member's share (`minRewardedContribution`), and less than that when the clan's target is smaller than the one on the template.
 
 `rebuildXpTotals` and `findXpTimeline` read this XP from the contributions and leave the shared row out. If you change one of them, change the other.
 
@@ -304,8 +311,14 @@ One map a day for everyone, from 4am to 4am. It's a community mission underneath
 
 3 per clan per week, opened by `ClanMissionOpener`. There's two kinds:
 
-- **pooled** - one counter for the whole clan, fixed in `event_targets`. The number on the template is for 5 members and it scales with how many you are.
-- **per member** - everyone gets their own rolled mission, and the clan needs one clear for every 5 members.
+- **pooled** - one counter for the whole clan. It asks for 80% of what the clan does in a usual week, whatever the mission counts.
+- **per member** - everyone gets their own rolled mission, and the clan needs clears from 60% of the people who usually get a PB in a week.
+
+"Usual" is the same idea as your own pace, the median of the last 4 weeks with something on them, over whoever is in the clan right now (`ClanPace`). It used to go by member count only, so a quiet clan finished "Clan scores" 1 in 4 weeks and a busy one 9 in 10. With this it's about 2 in 3 for both.
+
+- clanmate snipes are 40% of the clan's PBs in that category, not a count of past snipes
+- the map of the day one needs 30% of the people who usually play, never under 2 unless only one of you plays. This one's a guess, there's no history of who plays it yet
+- under 2 active weeks it goes by headcount. The number on the template is for 5 members, and per member ones need one clear for every 5
 
 A pooled one only counts the people who can add to it. Playtime looks at who had a recorded play in the last 14 days and doesn't open if that's nobody, and clanmate snipes need at least 2 members. The size is decided when it opens, so people joining midweek make it easier and that's okay.
 

@@ -3,7 +3,6 @@ package com.accsaber.backend.service.mission;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import java.util.OptionalDouble;
 import java.util.UUID;
 import java.util.function.ToDoubleFunction;
 
@@ -19,7 +18,10 @@ import lombok.RequiredArgsConstructor;
 
 @Component
 @RequiredArgsConstructor
-class MissionPace {
+public class MissionPace {
+
+    static final int WEEKS_BACK = 12;
+    static final int MIN_WEEKS_BACK = 3;
 
     private static final int DAYS = 30;
     private static final int WEEKS = 4;
@@ -40,30 +42,34 @@ class MissionPace {
     }
 
     int plays(MissionRequest request) {
-        return paced(request, median(scoreCycles(request), ScoreCycle::getPlays));
+        return paced(request, usual(scoreCycles(request), ScoreCycle::getPlays));
     }
 
     int pbs(MissionRequest request) {
-        return paced(request, median(scoreCycles(request), ScoreCycle::getPbs));
+        return paced(request, usualPbs(request));
+    }
+
+    double usualPbs(MissionRequest request) {
+        return usual(scoreCycles(request), ScoreCycle::getPbs);
     }
 
     double usualXp(MissionRequest request) {
-        return median(scoreCycles(request), ScoreCycle::getXp).orElse(0);
+        return usual(scoreCycles(request), ScoreCycle::getXp);
     }
 
     int completedPlays(MissionRequest request) {
-        return paced(request, median(playCycles(request), PlayCycle::getCompleted));
+        return paced(request, usual(playCycles(request), PlayCycle::getCompleted));
     }
 
     int playsInARow(MissionRequest request) {
-        return paced(request, median(playCycles(request), PlayCycle::getInARow));
+        return paced(request, usual(playCycles(request), PlayCycle::getInARow));
     }
 
     int minutes(MissionRequest request) {
-        return paced(request, median(playCycles(request), cycle -> cycle.getSeconds() / 60.0));
+        return paced(request, usual(playCycles(request), cycle -> cycle.getSeconds() / 60.0));
     }
 
-    private static int paced(MissionRequest request, OptionalDouble usual) {
+    private static int paced(MissionRequest request, double usual) {
         double share = switch (request.band()) {
             case easy -> 0.5;
             case medium -> 0.8;
@@ -72,24 +78,28 @@ class MissionPace {
         };
         int min = request.minCount();
         Integer max = request.template().getTargetCountMax();
-        return Math.clamp(Math.round(usual.orElse(min) * share), min, max != null ? max : Integer.MAX_VALUE);
+        return Math.clamp(Math.round((usual > 0 ? usual : min) * share), min, max != null ? max : Integer.MAX_VALUE);
     }
 
-    private static <T> OptionalDouble median(List<T> cycles, ToDoubleFunction<T> amount) {
+    public static <T> double usual(List<T> cycles, ToDoubleFunction<T> amount) {
         double[] active = cycles.stream().mapToDouble(amount).filter(n -> n > 0).sorted().toArray();
-        return active.length < MIN_CYCLES ? OptionalDouble.empty()
-                : OptionalDouble.of((active[(active.length - 1) / 2] + active[active.length / 2]) / 2);
+        return active.length < MIN_CYCLES ? 0
+                : (active[(active.length - 1) / 2] + active[active.length / 2]) / 2;
+    }
+
+    static <T> T reachedIn(double share, List<T> weeksBestFirst) {
+        return weeksBestFirst.get((int) Math.ceil(weeksBestFirst.size() * share) - 1);
     }
 
     private List<ScoreCycle> scoreCycles(MissionRequest request) {
         Window window = Window.of(request);
-        return scoreRepository.findCycles(request.userId(), window.categoryId(), window.since(), window.until(),
+        return scoreRepository.findCycles(List.of(request.userId()), window.categoryId(), window.since(), window.until(),
                 window.cycleSeconds());
     }
 
     private List<PlayCycle> playCycles(MissionRequest request) {
         Window window = Window.of(request);
-        return playRepository.findCycles(request.userId(), window.categoryId(), window.since(), window.until(),
+        return playRepository.findCycles(List.of(request.userId()), window.categoryId(), window.since(), window.until(),
                 window.cycleSeconds());
     }
 }

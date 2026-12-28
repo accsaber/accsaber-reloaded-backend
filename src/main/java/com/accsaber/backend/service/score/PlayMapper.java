@@ -113,10 +113,24 @@ final class PlayMapper {
                 .toList();
     }
 
+    static List<PlayNoteResponse> mirrored(List<PlayNoteResponse> notes) {
+        return notes.stream().map(PlayMapper::mirrored).toList();
+    }
+
+    private static PlayNoteResponse mirrored(PlayNoteResponse note) {
+        ChartNote other = new ChartNote((float) note.beat(), note.x(), note.y(), note.hand(), note.direction())
+                .mirrored();
+        Swing swing = note.swing();
+        return new PlayNoteResponse(note.beat(), note.time(), other.hand(), other.x(), other.y(), other.direction(),
+                note.type(), note.pre(), note.center(), note.post(),
+                swing == null ? null : new Swing(-swing.offset(), swing.angle() == null ? null : -swing.angle(),
+                        swing.preSwingAngle(), swing.postSwingAngle(), swing.timing(), swing.speed()));
+    }
+
     private static PlayNoteResponse toNote(ChartNote note, NoteCut cut, Chart chart) {
         boolean hit = cut.isHit();
         return new PlayNoteResponse(Rounding.round(note.beat(), 3),
-                chart.tempo().isKnown() ? Rounding.round(chart.tempo().secondsAt(note.beat()), 3) : null,
+                chart.tempo().isKnown() ? chart.secondsAt(note) : null,
                 note.hand(), note.x(), note.y(), note.direction(), cut.type(), hit ? cut.pre() : null,
                 hit ? cut.center() : null, hit ? cut.post() : null,
                 cut.swing() == null ? null : rounded(cut.swing(), note.direction() != DOT));

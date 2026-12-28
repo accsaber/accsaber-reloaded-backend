@@ -61,8 +61,7 @@ public final class MissionDescriptionRenderer {
                 .replace("{half}", notes.from() == 0 ? "first half" : "second half")
                 .replace("{cut}", String.valueOf(notes.cut()))
                 .replace("{average}", formatCut(notes.average()))
-                .replace("{pbAverage}", formatCut(notes.pbAverage()))
-                .replace("{group}", notes.group() != null ? notes.group().getLabel() : "?")
+                .replace("{pattern}", notes.pattern() != null ? notes.pattern().getPlural() : "your notes")
                 .replace("{from}", formatTime(notes.startsAt()))
                 .replace("{to}", formatTime(notes.endsAt()));
     }
@@ -72,8 +71,7 @@ public final class MissionDescriptionRenderer {
     }
 
     private static String formatTime(Double seconds) {
-        return seconds == null ? "?" : String.format(Locale.ROOT, "%d:%02d", seconds.intValue() / 60,
-                seconds.intValue() % 60);
+        return seconds == null ? "?" : Texts.clock(seconds);
     }
 
     public static String formatMap(MapDifficulty difficulty) {

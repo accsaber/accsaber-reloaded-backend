@@ -12,10 +12,12 @@ import com.accsaber.backend.exception.ResourceNotFoundException;
 import com.accsaber.backend.exception.TooManyRequestsException;
 import com.accsaber.backend.exception.ValidationException;
 import com.accsaber.backend.model.entity.score.Play;
+import com.accsaber.backend.repository.map.MapDifficultyComplexityEstimateRepository;
 import com.accsaber.backend.repository.score.PlayRepository;
 import com.accsaber.backend.repository.user.UserRepository;
 import com.accsaber.backend.security.PlayerUserDetails;
 import com.accsaber.backend.service.score.PlayQueryService.PlayedChart;
+import com.accsaber.backend.service.score.PlayQueryService.PlayedNotes;
 
 import lombok.RequiredArgsConstructor;
 
@@ -30,6 +32,7 @@ public class ReplayService {
     private final ReplayStore replayStore;
     private final ReplayRateLimitService rateLimitService;
     private final UserRepository userRepository;
+    private final MapDifficultyComplexityEstimateRepository estimateRepository;
 
     public void store(PlayerUserDetails principal, Instant endedAt, InputStream body) throws IOException {
         Long userId = PlayerUserDetails.requireGameSession(principal).getUserId();
@@ -55,6 +58,14 @@ public class ReplayService {
                 .orElseThrow(() -> new ResourceNotFoundException("Replay", endedAt));
         String playerName = userRepository.requireActive(play.getUserId()).getName();
         return file.write(PlayRecording.of(played, playerName, motion));
+    }
+
+    public Optional<NoteMotion> measure(PlayedNotes played) {
+        return Optional.ofNullable(played.replayId())
+                .flatMap(replayStore::read)
+                .flatMap(ReplayFormat::read)
+                .map(motion -> NoteMotion.of(played.notes(), motion,
+                        estimateRepository.findNoteSpeed(played.play().map().id()).orElse(null)));
     }
 
     private byte[] load(Optional<UUID> replayId, Instant endedAt) {

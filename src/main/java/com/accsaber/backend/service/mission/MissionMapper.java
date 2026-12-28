@@ -69,6 +69,7 @@ public final class MissionMapper {
                 .targetXp(m.getTargetXp())
                 .targetThresholdAp(roundAp(m.getTargetThresholdAp()))
                 .targetStreak(m.getTargetStreak())
+                .noteTarget(m.getNoteTarget())
                 .targetRankedAfter(template.getEventTargets() != null
                         ? template.getEventTargets().rankedAfter() : null)
                 .targetRankedBefore(m.getTargetRankedBefore())

@@ -17,6 +17,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import com.accsaber.backend.controller.user.PlayController;
 import com.accsaber.backend.model.dto.request.score.PlayFilter;
 import com.accsaber.backend.model.entity.score.PlayEndType;
+import com.accsaber.backend.service.coach.CoachService;
 import com.accsaber.backend.service.score.PlayQueryService;
 
 class PlayWireTest {
@@ -24,7 +25,7 @@ class PlayWireTest {
     @Test
     void everyPlayFilterIsOptional() throws Exception {
         PlayQueryService service = mock(PlayQueryService.class);
-        MockMvc mvc = MockMvcBuilders.standaloneSetup(new PlayController(service)).setCustomArgumentResolvers(
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(new PlayController(service, mock(CoachService.class))).setCustomArgumentResolvers(
                 new AuthenticationPrincipalArgumentResolver(), new PageableHandlerMethodArgumentResolver()).build();
 
         mvc.perform(get("/v1/users/1/plays"));

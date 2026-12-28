@@ -112,12 +112,14 @@ class ClanMissionServiceTest {
     }
 
     @Test
-    void aPooledMissionNeedsHalfOfAFiveMemberClansShareToBePaid() {
-        EventMissionTargets plays = EventMissionTargets.builder().count(37).build();
-        EventMissionTargets xp = EventMissionTargets.builder().xp(7400).build();
+    void aPooledMissionNeedsHalfOfAFiveMemberClansShareToBePaidAndLessWhenItsTargetIsSmaller() {
+        UserMission plays = targeted(MissionType.PLAY_N_MAPS, EventMissionTargets.builder().count(37).build());
+        UserMission xp = targeted(MissionType.XP_IN_WINDOW, EventMissionTargets.builder().xp(7400).build());
+        plays.setTargetCount(120);
+        xp.setTargetXp(500);
 
-        assertThat(service.minRewardedContribution(targeted(MissionType.PLAY_N_MAPS, plays))).isEqualTo(3.7);
-        assertThat(service.minRewardedContribution(targeted(MissionType.XP_IN_WINDOW, xp))).isEqualTo(740.0);
+        assertThat(service.minRewardedContribution(plays)).isEqualTo(3.7);
+        assertThat(service.minRewardedContribution(xp)).isEqualTo(50.0);
     }
 
     @Test

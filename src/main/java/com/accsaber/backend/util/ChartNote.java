@@ -20,7 +20,11 @@ public record ChartNote(float beat, int x, int y, int hand, int direction) {
     }
 
     public ChartNote mirrored() {
-        return new ChartNote(beat, 3 - x, y, 1 - hand, MIRRORED_DIRECTIONS[Math.clamp(direction, 0, 8)]);
+        return new ChartNote(beat, 3 - x, y, 1 - hand, mirrored(direction));
+    }
+
+    public static int mirrored(int direction) {
+        return MIRRORED_DIRECTIONS[Math.clamp(direction, 0, 8)];
     }
 
     private int moment() {

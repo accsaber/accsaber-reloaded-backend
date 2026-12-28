@@ -19,6 +19,13 @@ public interface MapDifficultyComplexityEstimateRepository extends JpaRepository
 
     Optional<MapDifficultyComplexityEstimate> findFirstByOrderByUpdatedAtDesc();
 
+    @Query(value = """
+            SELECT CAST(e.inputs ->> 'njs' AS double precision)
+            FROM map_difficulty_complexity_estimates e
+            WHERE e.map_difficulty_id = :mapDifficultyId
+            """, nativeQuery = true)
+    Optional<Double> findNoteSpeed(@Param("mapDifficultyId") UUID mapDifficultyId);
+
     @Query("""
             SELECT e FROM MapDifficultyComplexityEstimate e
             JOIN FETCH e.mapDifficulty d

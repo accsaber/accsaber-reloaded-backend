@@ -28,7 +28,7 @@ class MissionPaceTest {
     private final ScoreRepository scoreRepository = mock(ScoreRepository.class);
     private final MissionPace pace = new MissionPace(scoreRepository, null);
 
-    private record Cycle(long getPlays, long getPbs, double getXp) implements ScoreCycle {
+    private record Cycle(long getPlays, long getPbs, double getXp, long getPlayers) implements ScoreCycle {
     }
 
     @ParameterizedTest(name = "{0} -> {1}")
@@ -52,8 +52,8 @@ class MissionPaceTest {
         Duration cycle = Duration.ofDays(pool == MissionPool.daily ? 1 : 7);
         Instant until = EXPIRES.minus(cycle);
         Instant since = until.minus(cycle.multipliedBy(pool == MissionPool.daily ? 30 : 4));
-        when(scoreRepository.findCycles(42L, null, since, until, cycle.toSeconds()))
-                .thenReturn(LongStream.of(pbs).<ScoreCycle>mapToObj(n -> new Cycle(n, n, 0)).toList());
+        when(scoreRepository.findCycles(List.of(42L), null, since, until, cycle.toSeconds()))
+                .thenReturn(LongStream.of(pbs).<ScoreCycle>mapToObj(n -> new Cycle(n, n, 0, 1)).toList());
     }
 
     private static MissionRequest request(MissionPool pool, MissionBand band) {

@@ -3,6 +3,7 @@ package com.accsaber.backend.service.score;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -27,6 +28,8 @@ import com.accsaber.backend.model.dto.response.map.MapPlaysResponse.Stop;
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse;
 import com.accsaber.backend.model.dto.response.score.PlayNoteResponse;
 import com.accsaber.backend.model.dto.response.score.PlayResponse;
+import com.accsaber.backend.model.entity.Category;
+import com.accsaber.backend.model.entity.score.Play;
 import com.accsaber.backend.model.entity.score.PlayEndType;
 import com.accsaber.backend.model.entity.user.UserSettingKey;
 import com.accsaber.backend.repository.score.PlayRepository;
@@ -47,6 +50,18 @@ public class PlayQueryService {
 
     record PlayedChart(PlayView view, PlayResponse summary, Chart chart) {
     }
+
+    public record PlayedNotes(PlayResponse play, String categoryCode, List<PlayNoteResponse> notes, UUID replayId,
+            int[] lastTime, List<List<PlayNoteResponse>> otherMaps) {
+
+        public PlayedNotes mirrored() {
+            return new PlayedNotes(play, categoryCode, PlayMapper.mirrored(notes), replayId, lastTime,
+                    otherMaps.stream().map(PlayMapper::mirrored).toList());
+        }
+    }
+
+    private static final int OTHER_MAPS = 10;
+    private static final PageRequest OTHER_MAPS_PLAYS = PageRequest.of(0, 4 * OTHER_MAPS);
 
     private final PlayRepository playRepository;
     private final NoteLayoutService noteLayoutService;
@@ -125,6 +140,30 @@ public class PlayQueryService {
     public List<PlayNoteResponse> findNotes(Long userId, Instant endedAt, Long viewerUserId) {
         PlayView play = requireVisible(userId, endedAt, viewerUserId);
         return PlayMapper.toNotes(play.getPlay(), chartOf(play));
+    }
+
+    public PlayedNotes findPlayedNotes(Long userId, Instant endedAt, Long viewerUserId) {
+        PlayedChart played = findPlayed(userId, endedAt, viewerUserId);
+        Play play = played.view().getPlay();
+        Category category = played.view().getMapDifficulty().getCategory();
+        boolean everyPlay = seesEveryPlay(viewerUserId, play.getUserId());
+        return new PlayedNotes(played.summary(), category == null ? null : category.getCode(),
+                PlayMapper.toNotes(play, played.chart()), play.getReplayId(),
+                playRepository.findCutsBefore(play.getUserId(), play.getMapDifficultyId(), play.getEndedAt(),
+                        everyPlay, ScoreService.PLAY_MATCH_WINDOW.toSeconds())
+                        .map(PlayNotes::points).orElse(null),
+                notesOnOtherMaps(play, everyPlay));
+    }
+
+    private List<List<PlayNoteResponse>> notesOnOtherMaps(Play play, boolean everyPlay) {
+        Map<UUID, Play> newest = new LinkedHashMap<>();
+        playRepository.findOnOtherMapsBefore(play.getUserId(), play.getMapDifficultyId(), play.getEndedAt(),
+                everyPlay, ScoreService.PLAY_MATCH_WINDOW.toSeconds(), OTHER_MAPS_PLAYS)
+                .forEach(other -> newest.putIfAbsent(other.getMapDifficultyId(), other));
+        List<Play> others = newest.values().stream().limit(OTHER_MAPS).toList();
+        Map<UUID, Chart> charts = noteLayoutService.findCharts(others.stream().map(Play::getMapDifficultyId).toList());
+        return others.stream().map(other -> PlayMapper.toNotes(other, charts.get(other.getMapDifficultyId())))
+                .toList();
     }
 
     public PlayedChart findPlayed(Long userId, Instant endedAt, Long viewerUserId) {

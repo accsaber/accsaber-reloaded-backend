@@ -66,7 +66,7 @@ public class NoteLayoutService {
             ChartReader.read(zip.get(), difficulty.getCharacteristic(), difficulty.getDifficulty().getDbValue())
                     .ifPresentOrElse(
                             chart -> layoutRepository.save(new MapNoteLayout(difficulty.getId(),
-                                    NoteLayouts.encode(chart.notes()), chart.tempo().encode())),
+                                    NoteLayouts.encode(chart.notes()), chart.tempo().encode(), null)),
                             () -> skip(difficulty, "its chart is not in the zip"));
         } catch (IOException | JacksonException e) {
             skip(difficulty, e.getMessage());

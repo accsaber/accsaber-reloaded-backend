@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.OptionalInt;
 import java.util.Random;
 
 import org.springframework.stereotype.Component;
@@ -37,6 +38,7 @@ class ClanMissionOpener {
     private final MissionBuilderService builderService;
     private final MissionPlayTargets playTargets;
     private final MissionRowFactory rowFactory;
+    private final ClanPace pace;
     private final ClanProperties clanProperties;
 
     record Opening(Clan clan, MissionTemplate template, List<Long> members, Instant expiresAt, Random rng,
@@ -54,12 +56,13 @@ class ClanMissionOpener {
             return false;
         }
         double factor = headcountShare(contributors);
+        OptionalInt usual = pace.target(template, opening.members(), opening.expiresAt());
         UserMission mission = rowFactory.build(null, template, null);
         mission.setClan(opening.clan());
         mission.setItemReward(opening.reward());
         mission.setExpiresAt(opening.expiresAt());
-        mission.setTargetCount(scaled(mission.getTargetCount(), factor));
-        mission.setTargetXp(scaled(mission.getTargetXp(), factor));
+        mission.setTargetCount(sized(mission.getTargetCount(), usual, factor));
+        mission.setTargetXp(sized(mission.getTargetXp(), usual, factor));
         if (template.getType().getAxis() == MissionProgressAxis.AP && mission.getTargetAp() != null) {
             mission.setTargetAp(mission.getTargetAp() * factor);
         }
@@ -87,7 +90,8 @@ class ClanMissionOpener {
         if (rows.isEmpty()) {
             return false;
         }
-        int clears = (int) Math.ceil(clanProperties.getMissionClears() * headcountShare(opening.members().size()));
+        int clears = pace.memberClears(opening.members(), opening.expiresAt()).orElseGet(
+                () -> (int) Math.ceil(clanProperties.getMissionClears() * headcountShare(opening.members().size())));
         UserMission parent = userMissionRepository.save(UserMission.builder()
                 .template(template)
                 .pool(MissionPool.clan)
@@ -124,7 +128,7 @@ class ClanMissionOpener {
         return members / clanProperties.getRosterReferenceMembers();
     }
 
-    private static Integer scaled(Integer value, double factor) {
-        return value == null ? null : (int) Math.ceil(value * factor);
+    private static Integer sized(Integer value, OptionalInt usual, double factor) {
+        return value == null ? null : usual.orElse((int) Math.ceil(value * factor));
     }
 }

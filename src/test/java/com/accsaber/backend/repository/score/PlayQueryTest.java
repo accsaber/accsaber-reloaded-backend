@@ -16,6 +16,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 
 import com.accsaber.backend.PostgresQueryTest;
+import com.accsaber.backend.model.entity.Category;
 import com.accsaber.backend.model.entity.map.Difficulty;
 import com.accsaber.backend.model.entity.map.Map;
 import com.accsaber.backend.model.entity.map.MapDifficulty;
@@ -26,6 +27,8 @@ import com.accsaber.backend.model.entity.score.Play;
 import com.accsaber.backend.model.entity.score.PlayEndType;
 import com.accsaber.backend.model.entity.score.Score;
 import com.accsaber.backend.model.entity.user.User;
+import com.accsaber.backend.model.entity.user.UserCategorySkill;
+import com.accsaber.backend.repository.CategoryRepository;
 import com.accsaber.backend.repository.map.MapNoteLayoutRepository;
 import com.accsaber.backend.repository.score.PlayRepository.PlayCount;
 import com.accsaber.backend.repository.score.PlayRepository.PlayCycle;
@@ -46,6 +49,8 @@ class PlayQueryTest extends PostgresQueryTest {
     private ScoreRepository scoreRepository;
     @Autowired
     private MapNoteLayoutRepository layoutRepository;
+    @Autowired
+    private CategoryRepository categoryRepository;
 
     @Test
     void retriedPlayIsStoredOnce() {
@@ -82,12 +87,100 @@ class PlayQueryTest extends PostgresQueryTest {
         MapDifficulty done = difficulty("c", MapDifficultyStatus.RANKED);
         difficulty("d", MapDifficultyStatus.QUEUE);
         MapDifficulty withoutTempo = difficulty("e", MapDifficultyStatus.RANKED);
-        layoutRepository.save(new MapNoteLayout(done.getId(), new byte[] { 1 }, new byte[0]));
-        layoutRepository.save(new MapNoteLayout(withoutTempo.getId(), new byte[] { 1 }, null));
+        layoutRepository.save(new MapNoteLayout(done.getId(), new byte[] { 1 }, new byte[0], null));
+        layoutRepository.save(new MapNoteLayout(withoutTempo.getId(), new byte[] { 1 }, null, null));
         entityManager.flush();
 
         assertThat(layoutRepository.findSomeWithIncompleteLayout())
                 .containsExactlyInAnyOrder(ranked, campaign, withoutTempo);
+    }
+
+    @Test
+    void onlyPlayableLayoutsWithoutDifficultiesAreRated() {
+        MapDifficulty ranked = difficulty("a", MapDifficultyStatus.RANKED);
+        MapDifficulty rated = difficulty("b", MapDifficultyStatus.RANKED);
+        MapDifficulty queued = difficulty("c", MapDifficultyStatus.QUEUE);
+        layoutRepository.save(new MapNoteLayout(ranked.getId(), new byte[] { 1 }, new byte[0], null));
+        layoutRepository.save(new MapNoteLayout(rated.getId(), new byte[] { 1 }, new byte[0], new byte[] { 9 }));
+        layoutRepository.save(new MapNoteLayout(queued.getId(), new byte[] { 1 }, new byte[0], null));
+        entityManager.flush();
+
+        assertThat(layoutRepository.findSomeWithoutDifficulties()).singleElement().satisfies(unrated -> {
+            assertThat(unrated.getLayout().getMapDifficultyId()).isEqualTo(ranked.getId());
+            assertThat(unrated.getMapDifficulty()).isEqualTo(ranked);
+        });
+    }
+
+    @Test
+    void lastTimeIsTheCompletedPlayBeforeAndHidesWhatTheViewerCannotSee() {
+        MapDifficulty map = difficulty("a", MapDifficultyStatus.RANKED);
+        User player = User.builder().id(1L).name("player").country("ES").build();
+        entityManager.persist(player);
+        entityManager.persist(score(player, map, ENDED.minusSeconds(900)));
+        entityManager.flush();
+        playRepository.record(play(map.getId(), PlayEndType.completed).build());
+        playRepository.record(play(map.getId(), PlayEndType.quit).endedAt(ENDED.minusSeconds(300)).build());
+        playRepository.record(play(map.getId(), PlayEndType.completed).endedAt(ENDED.minusSeconds(600))
+                .cuts(new byte[] { 6 }).build());
+        playRepository.record(play(map.getId(), PlayEndType.completed).endedAt(ENDED.minusSeconds(900))
+                .cuts(new byte[] { 9 }).build());
+
+        assertThat(playRepository.findCutsBefore(1L, map.getId(), ENDED, true, WINDOW))
+                .hasValueSatisfying(cuts -> assertThat(cuts).containsExactly(6));
+        assertThat(playRepository.findCutsBefore(1L, map.getId(), ENDED, false, WINDOW))
+                .hasValueSatisfying(cuts -> assertThat(cuts).containsExactly(9));
+        assertThat(playRepository.findCutsBefore(1L, map.getId(), ENDED.minusSeconds(900), true, WINDOW)).isEmpty();
+    }
+
+    @Test
+    void playsOnOtherMapsAreTheCompletedOnesWithSwingsBeforeThisPlay() {
+        MapDifficulty map = difficulty("a", MapDifficultyStatus.RANKED);
+        MapDifficulty other = difficulty("b", MapDifficultyStatus.RANKED);
+        User player = User.builder().id(1L).name("player").country("ES").build();
+        entityManager.persist(player);
+        entityManager.persist(score(player, other, ENDED.minusSeconds(900)));
+        entityManager.flush();
+        byte[] swings = { 1 };
+        playRepository.record(play(map.getId(), PlayEndType.completed).swings(swings)
+                .endedAt(ENDED.minusSeconds(100)).build());
+        playRepository.record(play(other.getId(), PlayEndType.quit).swings(swings)
+                .endedAt(ENDED.minusSeconds(200)).build());
+        playRepository.record(play(other.getId(), PlayEndType.completed).swings(null)
+                .endedAt(ENDED.minusSeconds(300)).build());
+        playRepository.record(play(other.getId(), PlayEndType.completed).swings(swings)
+                .endedAt(ENDED.minusSeconds(600)).build());
+        playRepository.record(play(other.getId(), PlayEndType.completed).swings(swings)
+                .endedAt(ENDED.minusSeconds(900)).build());
+        playRepository.record(play(other.getId(), PlayEndType.completed).swings(swings)
+                .endedAt(ENDED.plusSeconds(100)).build());
+
+        assertThat(playRepository.findOnOtherMapsBefore(1L, map.getId(), ENDED, true, WINDOW, PageRequest.of(0, 9)))
+                .extracting(Play::getEndedAt)
+                .containsExactly(ENDED.minusSeconds(600), ENDED.minusSeconds(900));
+        assertThat(playRepository.findOnOtherMapsBefore(1L, map.getId(), ENDED, false, WINDOW, PageRequest.of(0, 9)))
+                .extracting(Play::getEndedAt).containsExactly(ENDED.minusSeconds(900));
+    }
+
+    @Test
+    void nearestPlayersComeWithTheirPb() {
+        Category tech = categoryRepository.requireActiveByCode("tech_acc");
+        MapDifficulty map = difficulty("a", MapDifficultyStatus.RANKED);
+        double[] skills = { 50, 58, 52, 70, 51 };
+        for (int i = 0; i < skills.length; i++) {
+            User player = User.builder().id(i + 1L).name("player").country("ES").banned(i == 4).build();
+            entityManager.persist(player);
+            entityManager.persist(UserCategorySkill.builder().user(player).category(tech).skillLevel(skills[i])
+                    .activePlayers(5L).build());
+            entityManager.persist(score(player, map, ENDED));
+            entityManager.flush();
+            playRepository.record(play(map.getId(), PlayEndType.completed).userId(i + 1L)
+                    .cuts(new byte[] { (byte) (i + 1) }).build());
+            playRepository.record(play(map.getId(), PlayEndType.completed).userId(i + 1L)
+                    .endedAt(ENDED.minusSeconds(300)).build());
+        }
+
+        assertThat(playRepository.findPbCutsOfNearestPlayers(map.getId(), tech.getId(), 1L, 50, 10, WINDOW,
+                PageRequest.of(0, 30))).containsExactly(new byte[] { 3 }, new byte[] { 2 });
     }
 
     @Test
@@ -152,11 +245,19 @@ class PlayQueryTest extends PostgresQueryTest {
                 .finishedTime(40f).build());
         Instant until = ENDED.plusSeconds(60);
 
-        assertThat(playRepository.findCycles(1L, null, until.minus(Duration.ofDays(30)), until, 86_400))
+        assertThat(playRepository.findCycles(List.of(1L), null, until.minus(Duration.ofDays(30)), until, 86_400))
                 .extracting(PlayCycle::getCompleted, PlayCycle::getInARow, PlayCycle::getSeconds)
                 .containsExactlyInAnyOrder(tuple(3L, 2L, 600.0), tuple(1L, 1L, 40.0));
-        assertThat(playRepository.findCycles(1L, UUID.randomUUID(), until.minus(Duration.ofDays(30)), until, 86_400))
-                .isEmpty();
+        assertThat(playRepository.findCycles(List.of(1L), UUID.randomUUID(), until.minus(Duration.ofDays(30)), until,
+                86_400)).isEmpty();
+
+        entityManager.persist(User.builder().id(2L).name("clanmate").country("ES").build());
+        entityManager.flush();
+        playRepository.record(play(map.getId(), PlayEndType.quit).userId(2L).endedAt(ENDED.plusMillis(500))
+                .finishedTime(50f).build());
+        assertThat(playRepository.findCycles(List.of(1L, 2L), null, until.minus(Duration.ofDays(1)), until, 86_400))
+                .extracting(PlayCycle::getCompleted, PlayCycle::getInARow, PlayCycle::getSeconds)
+                .containsExactly(tuple(3L, 2L, 650.0));
     }
 
     @Test

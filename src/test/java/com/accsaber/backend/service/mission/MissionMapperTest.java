@@ -22,8 +22,8 @@ import com.accsaber.backend.model.entity.mission.MissionContribution;
 import com.accsaber.backend.model.entity.user.User;
 import com.accsaber.backend.model.entity.mission.MissionTemplate;
 import com.accsaber.backend.model.entity.mission.MissionType;
-import com.accsaber.backend.model.entity.mission.NoteGroup;
 import com.accsaber.backend.model.entity.mission.UserMission;
+import com.accsaber.backend.util.pattern.ChartPattern;
 
 class MissionMapperTest {
 
@@ -135,12 +135,12 @@ class MissionMapperTest {
     @Test
     void noteMissionsNameTheirNotesAndTimes() {
         UserMission mission = mission(MissionType.MIN_CUT_ON_MAP);
-        mission.getTemplate().setDescription("{notes} notes, {cut}, {from} to {to}, {half}, {group} {average}");
+        mission.getTemplate().setDescription("{notes} notes, {cut}, {from} to {to}, {half}, {pattern} {average}");
         mission.setNoteTarget(MissionNoteTarget.builder().from(40).to(60).cut(107).startsAt(59.4).endsAt(125.9)
-                .group(NoteGroup.inverts).average(110.5).build());
+                .pattern(ChartPattern.CROSSOVER).average(110.5).build());
 
         assertThat(MissionMapper.from(mission).getDescription())
-                .isEqualTo("20 notes, 107, 0:59 to 2:05, second half, inverted 110.50");
+                .isEqualTo("20 notes, 107, 0:59 to 2:05, second half, crossovers 110.50");
     }
 
     @Test
@@ -217,13 +217,14 @@ class MissionMapperTest {
     @Test
     void aTopPlayMissionNamesItsDepthButSendsNoCountForThePluginToDrawABarWith() {
         UserMission mission = mission(MissionType.NEW_TOP_PLAY_N);
-        mission.getTemplate().setDescription("Get a new top {count} play, {threshold}+ AP gets you there.");
+        mission.getTemplate().setDescription("Set a score that makes it into your top {count}.");
         mission.setTargetCount(20);
         mission.setTargetThresholdAp(912.0);
 
         MissionResponse response = MissionMapper.from(mission);
 
-        assertThat(response.getDescription()).isEqualTo("Get a new top 20 play, 912+ AP gets you there.");
+        assertThat(response.getDescription()).isEqualTo("Set a score that makes it into your top 20.");
+        assertThat(response.getTargetThresholdAp()).isEqualTo(912.0);
         assertThat(response.getTargetCount()).isNull();
     }
 

@@ -25,4 +25,6 @@ public class MapNoteLayout {
     private byte[] notes;
 
     private byte[] tempo;
+
+    private byte[] difficulties;
 }

@@ -10,6 +10,7 @@ record ReplayMotion(boolean leftHanded, float[][] colors, boolean boostColors, f
     private static final int HEAD = 15;
     private static final int HEAD_VALUES = 7;
     private static final int LEFT_HAND = 1;
+    private static final int RIGHT_HAND = 8;
     private static final int LEFT_ROTATION = 4;
     private static final int RIGHT_ROTATION = 11;
     private static final int JUMP_DISTANCE = 22;
@@ -19,6 +20,9 @@ record ReplayMotion(boolean leftHanded, float[][] colors, boolean boostColors, f
     }
 
     record Height(float height, float time) {
+    }
+
+    private record Rotation(float x, float y, float z, float w) {
     }
 
     float[] times() {
@@ -57,12 +61,34 @@ record ReplayMotion(boolean leftHanded, float[][] colors, boolean boostColors, f
         return found >= 0 ? found : Math.max(0, -found - 2);
     }
 
+    float[] head(int frame) {
+        return position(HEAD, frame);
+    }
+
+    float[] hand(int hand, int frame) {
+        return position(hand == 0 ? LEFT_HAND : RIGHT_HAND, frame);
+    }
+
+    private float[] position(int channel, int frame) {
+        return new float[] { channels[channel][frame], channels[channel + 1][frame], channels[channel + 2][frame] };
+    }
+
+    double roll(int hand, int frame) {
+        Rotation turned = rotation(hand, frame);
+        return Math.toDegrees(Math.atan2(2 * (turned.x * turned.y + turned.w * turned.z),
+                1 - 2 * (turned.x * turned.x + turned.z * turned.z)));
+    }
+
     float[] blade(int hand, int frame) {
-        int rotation = hand == 0 ? LEFT_ROTATION : RIGHT_ROTATION;
-        float x = channels[rotation][frame];
-        float y = channels[rotation + 1][frame];
-        float z = channels[rotation + 2][frame];
-        float w = channels[rotation + 3][frame];
-        return new float[] { 2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y) };
+        Rotation turned = rotation(hand, frame);
+        return new float[] { 2 * (turned.x * turned.z + turned.w * turned.y),
+                2 * (turned.y * turned.z - turned.w * turned.x),
+                1 - 2 * (turned.x * turned.x + turned.y * turned.y) };
+    }
+
+    private Rotation rotation(int hand, int frame) {
+        int channel = hand == 0 ? LEFT_ROTATION : RIGHT_ROTATION;
+        return new Rotation(channels[channel][frame], channels[channel + 1][frame], channels[channel + 2][frame],
+                channels[channel + 3][frame]);
     }
 }

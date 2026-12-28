@@ -836,20 +836,25 @@ public interface ScoreRepository extends JpaRepository<Score, UUID> {
                 long getPbs();
 
                 double getXp();
+
+                long getPlayers();
         }
 
         @Query(value = """
-                        SELECT COUNT(DISTINCT (p.map_difficulty_id, p.played_at)) AS plays,
-                               COUNT(DISTINCT (p.map_difficulty_id, p.played_at)) FILTER (WHERE p.pb) AS pbs,
-                               COALESCE(SUM(p.xp_gained), 0) AS xp
-                        FROM (SELECT s.map_difficulty_id,
+                        SELECT COUNT(DISTINCT (p.user_id, p.map_difficulty_id, p.played_at)) AS plays,
+                               COUNT(DISTINCT (p.user_id, p.map_difficulty_id, p.played_at))
+                                   FILTER (WHERE p.pb) AS pbs,
+                               COALESCE(SUM(p.xp_gained), 0) AS xp,
+                               COUNT(DISTINCT p.user_id) FILTER (WHERE p.pb) AS players
+                        FROM (SELECT s.user_id,
+                                     s.map_difficulty_id,
                                      COALESCE(s.time_set, s.created_at) AS played_at,
                                      s.xp_gained,
                                      s.supersedes_reason IS NULL
                                          OR s.supersedes_reason NOT IN ('Worse score', 'Partial attempt') AS pb
                               FROM scores s
                               JOIN map_difficulties d ON d.id = s.map_difficulty_id
-                              WHERE s.user_id = :userId
+                              WHERE s.user_id IN (:userIds)
                                 AND COALESCE(s.time_set, s.created_at) > :since
                                 AND COALESCE(s.time_set, s.created_at) <= :until
                                 AND (CAST(:categoryId AS uuid) IS NULL OR d.category_id = CAST(:categoryId AS uuid))
@@ -857,11 +862,101 @@ public interface ScoreRepository extends JpaRepository<Score, UUID> {
                         GROUP BY FLOOR(EXTRACT(EPOCH FROM CAST(:until AS timestamptz) - p.played_at) / :cycleSeconds)
                         """, nativeQuery = true)
         List<ScoreCycle> findCycles(
-                        @Param("userId") Long userId,
+                        @Param("userIds") Collection<Long> userIds,
                         @Param("categoryId") UUID categoryId,
                         @Param("since") Instant since,
                         @Param("until") Instant until,
                         @Param("cycleSeconds") long cycleSeconds);
+
+        @Query(value = """
+                        SELECT COUNT(*)
+                        FROM (SELECT p.played_at,
+                                     LAG(p.played_at) OVER (PARTITION BY p.map_difficulty_id, p.player
+                                                            ORDER BY p.played_at) AS previous
+                              FROM (SELECT s.map_difficulty_id,
+                                           COALESCE(s.time_set, s.created_at) AS played_at,
+                                           CASE WHEN :ownPbs THEN s.user_id END AS player
+                                    FROM scores s
+                                    WHERE s.user_id IN (:userIds)
+                                      AND COALESCE(s.time_set, s.created_at)
+                                          > CAST(:since AS timestamptz) - make_interval(days => :days)
+                                      AND COALESCE(s.time_set, s.created_at) <= :until
+                                      AND (s.supersedes_reason IS NULL
+                                           OR s.supersedes_reason NOT IN ('Partial attempt', 'Campaign attempt'))
+                                      AND (NOT :ownPbs OR s.supersedes_reason IS DISTINCT FROM 'Worse score')) p) f
+                        WHERE f.played_at > :since
+                          AND (f.previous IS NULL OR f.previous < f.played_at - make_interval(days => :days))
+                        GROUP BY FLOOR(EXTRACT(EPOCH FROM CAST(:until AS timestamptz) - f.played_at) / 604800)
+                        """, nativeQuery = true)
+        List<Long> findWeeklyUntouchedMaps(
+                        @Param("userIds") Collection<Long> userIds,
+                        @Param("ownPbs") boolean ownPbs,
+                        @Param("days") int days,
+                        @Param("since") Instant since,
+                        @Param("until") Instant until);
+
+        @Query(value = """
+                        SELECT COALESCE(MAX(r.streak_115) FILTER (WHERE r.nth = :scores), 0) AS streak
+                        FROM (SELECT p.week, p.streak_115,
+                                     ROW_NUMBER() OVER (PARTITION BY p.week ORDER BY p.streak_115 DESC) AS nth
+                              FROM (SELECT s.streak_115,
+                                           FLOOR(EXTRACT(EPOCH FROM COALESCE(s.time_set, s.created_at)
+                                                                    - CAST(:since AS timestamptz)) / 604800) AS week
+                                    FROM scores s
+                                    JOIN map_difficulties d ON d.id = s.map_difficulty_id
+                                    WHERE s.user_id = :userId
+                                      AND d.category_id = :categoryId
+                                      AND s.streak_115 IS NOT NULL
+                                      AND COALESCE(s.time_set, s.created_at) >= :since
+                                      AND s.supersedes_reason IS DISTINCT FROM 'Campaign attempt') p) r
+                        GROUP BY r.week
+                        ORDER BY streak DESC
+                        """, nativeQuery = true)
+        List<Integer> findWeeklyStreaks(@Param("userId") Long userId, @Param("categoryId") UUID categoryId,
+                        @Param("since") Instant since, @Param("scores") int scores);
+
+        interface PassCount {
+                Long getUserId();
+
+                int getMaps();
+        }
+
+        @Query(value = """
+                        WITH mine AS (
+                            SELECT s.map_difficulty_id, s.score, s.time_set,
+                                   FLOOR(EXTRACT(EPOCH FROM s.time_set - CAST(:since AS timestamptz))
+                                         / :cycleSeconds) AS cycle
+                            FROM scores s
+                            JOIN map_difficulties d ON d.id = s.map_difficulty_id
+                            WHERE s.user_id = :userId
+                              AND s.active = true
+                              AND d.active = true
+                              AND d.category_id = :categoryId
+                              AND s.time_set >= :since
+                        ), passed AS (
+                            SELECT t.user_id, COUNT(*) AS maps,
+                                   ROW_NUMBER() OVER (PARTITION BY t.user_id ORDER BY COUNT(*) DESC) AS nth
+                            FROM mine m
+                            JOIN scores t ON t.map_difficulty_id = m.map_difficulty_id
+                                AND t.active = true
+                                AND t.user_id IN (:playerIds)
+                                AND t.score < m.score
+                                AND t.time_set < m.time_set
+                            GROUP BY t.user_id, m.cycle
+                        )
+                        SELECT p.user_id AS "userId", p.maps
+                        FROM passed p
+                        JOIN (SELECT COUNT(DISTINCT cycle) AS active FROM mine) c
+                            ON c.active >= :minCycles AND p.nth = CEIL(c.active * CAST(:share AS numeric))
+                        """, nativeQuery = true)
+        List<PassCount> findUsualPasses(
+                        @Param("userId") Long userId,
+                        @Param("categoryId") UUID categoryId,
+                        @Param("playerIds") Collection<Long> playerIds,
+                        @Param("since") Instant since,
+                        @Param("cycleSeconds") long cycleSeconds,
+                        @Param("minCycles") int minCycles,
+                        @Param("share") double share);
 
         @Query("""
                         SELECT 1.0 * (s.score - previous.score) / d.maxScore FROM Score s
@@ -874,6 +969,20 @@ public interface ScoreRepository extends JpaRepository<Score, UUID> {
                         """)
         List<Double> findRecentPbAccGains(@Param("userId") Long userId, @Param("categoryId") UUID categoryId,
                         Pageable pageable);
+
+        @Query(value = """
+                        SELECT MAX(s.ap) AS best
+                        FROM scores s
+                        JOIN map_difficulties d ON d.id = s.map_difficulty_id
+                        WHERE s.user_id = :userId
+                          AND s.active = true
+                          AND d.category_id = :categoryId
+                          AND s.time_set >= :since
+                        GROUP BY FLOOR(EXTRACT(EPOCH FROM s.time_set - CAST(:since AS timestamptz)) / 604800)
+                        ORDER BY best DESC
+                        """, nativeQuery = true)
+        List<Double> findWeeklyBestAps(@Param("userId") Long userId, @Param("categoryId") UUID categoryId,
+                        @Param("since") Instant since);
 
         interface LastPlayedView {
                 Long getUserId();

@@ -26,6 +26,7 @@ import com.accsaber.backend.exception.TooManyRequestsException;
 import com.accsaber.backend.exception.ValidationException;
 import com.accsaber.backend.model.entity.score.Play;
 import com.accsaber.backend.model.entity.user.User;
+import com.accsaber.backend.repository.map.MapDifficultyComplexityEstimateRepository;
 import com.accsaber.backend.repository.score.PlayRepository;
 import com.accsaber.backend.repository.score.PlayRepository.PlayView;
 import com.accsaber.backend.repository.user.UserRepository;
@@ -51,7 +52,8 @@ class ReplayServiceTest {
     @BeforeEach
     void setUp() {
         service = new ReplayService(playRepository, playQueryService, replayStore, rateLimitService,
-                mock(UserRepository.class));
+                mock(UserRepository.class),
+                mock(MapDifficultyComplexityEstimateRepository.class));
         played(null);
         when(playRepository.attachReplay(eq(OWNER), eq(ENDED), any(), anyInt())).thenReturn(1);
     }

@@ -31,15 +31,17 @@ import com.accsaber.backend.model.entity.mission.MissionSection;
 import com.accsaber.backend.model.entity.mission.MissionStatus;
 import com.accsaber.backend.model.entity.mission.MissionTemplate;
 import com.accsaber.backend.model.entity.mission.MissionType;
-import com.accsaber.backend.model.entity.mission.NoteGroup;
 import com.accsaber.backend.model.entity.mission.UserMission;
 import com.accsaber.backend.model.entity.score.Score;
 import com.accsaber.backend.model.entity.user.User;
 import com.accsaber.backend.model.entity.user.UserCategorySkill;
 import com.accsaber.backend.model.entity.user.UserCategoryStatistics;
+import com.accsaber.backend.repository.mission.UserMissionRepository.MissionCycle;
 import com.accsaber.backend.repository.score.ScoreRepository;
+import com.accsaber.backend.repository.score.ScoreRepository.PassCount;
 import com.accsaber.backend.repository.score.ScoreRepository.ScoreCycle;
 import com.accsaber.backend.repository.user.UserCategorySkillRepository;
+import com.accsaber.backend.util.pattern.ChartPattern;
 
 import jakarta.persistence.EntityManager;
 
@@ -219,13 +221,125 @@ class MissionScoreQueryTest extends PostgresQueryTest {
         score(player, map(), 900_000, 800, 40, true);
         flush();
 
-        assertThat(scoreRepository.findCycles(player.getId(), null, until.minus(30, ChronoUnit.DAYS), until, 86_400))
-                .extracting(ScoreCycle::getPlays, ScoreCycle::getPbs, ScoreCycle::getXp)
+        assertThat(scoreRepository.findCycles(List.of(player.getId()), null, until.minus(30, ChronoUnit.DAYS), until,
+                86_400)).extracting(ScoreCycle::getPlays, ScoreCycle::getPbs, ScoreCycle::getXp)
                 .containsExactlyInAnyOrder(tuple(2L, 1L, 125.0), tuple(1L, 1L, 40.0));
-        assertThat(scoreRepository.findCycles(player.getId(), category.getId(), until.minus(28, ChronoUnit.DAYS),
-                until, 604_800)).extracting(ScoreCycle::getPlays).containsExactly(3L);
-        assertThat(scoreRepository.findCycles(player.getId(), UUID.randomUUID(), until.minus(30, ChronoUnit.DAYS),
-                until, 86_400)).isEmpty();
+        assertThat(scoreRepository.findCycles(List.of(player.getId()), category.getId(),
+                until.minus(28, ChronoUnit.DAYS), until, 604_800)).extracting(ScoreCycle::getPlays)
+                .containsExactly(3L);
+        assertThat(scoreRepository.findCycles(List.of(player.getId()), UUID.randomUUID(),
+                until.minus(30, ChronoUnit.DAYS), until, 86_400)).isEmpty();
+    }
+
+    @Test
+    void aClansWeekAddsUpItsMembersAndCountsWhoGotAPb() {
+        User clanmate = user(2L, 50.0);
+        User lurker = user(3L, 50.0);
+        MapDifficulty map = map();
+        score(player, map, 900_000, 800, 1, true);
+        score(clanmate, map, 910_000, 810, 1, true);
+        score(clanmate, map(), 910_000, 810, 2, true);
+        score(lurker, map, 700_000, 400, 1, false).setSupersedesReason("Worse score");
+        flush();
+
+        assertThat(scoreRepository.findCycles(List.of(1L, 2L, 3L), null, NOW.minus(28, ChronoUnit.DAYS), NOW, 604_800))
+                .extracting(ScoreCycle::getPlays, ScoreCycle::getPbs, ScoreCycle::getPlayers)
+                .containsExactly(tuple(4L, 3L, 2L));
+    }
+
+    @Test
+    void untouchedMapsAreTheOnesNobodyPlayedOrThatYouHadNotPbdInAWhile() {
+        User clanmate = user(2L, 50.0);
+        MapDifficulty shared = map();
+        MapDifficulty returning = map();
+        score(player, shared, 900_000, 800, 5, true);
+        score(clanmate, shared, 910_000, 810, 3, true);
+        score(player, returning, 900_000, 800, 40, false);
+        score(player, returning, 890_000, 790, 4, false).setSupersedesReason("Worse score");
+        score(player, returning, 920_000, 820, 2, true);
+        score(player, map(), 900_000, 0, 1, false).setSupersedesReason("Partial attempt");
+        flush();
+        Instant since = NOW.minus(28, ChronoUnit.DAYS);
+
+        assertThat(scoreRepository.findWeeklyUntouchedMaps(List.of(1L, 2L), false, 14, since, NOW))
+                .containsExactly(2L);
+        assertThat(scoreRepository.findWeeklyUntouchedMaps(List.of(1L, 2L), true, 14, since, NOW))
+                .containsExactly(3L);
+        assertThat(scoreRepository.findWeeklyUntouchedMaps(List.of(1L, 2L), true, 60, since, NOW))
+                .containsExactly(2L);
+    }
+
+    @Test
+    void weeklyStreaksAreTheNthLongestOfEachWeekAndZeroWhenYouSetLess() {
+        score(player, map(), 900_000, 800, 1, true).setStreak115(12);
+        score(player, map(), 900_000, 800, 2, false).setStreak115(9);
+        score(player, map(), 900_000, 800, 3, true).setStreak115(4);
+        score(player, map(), 900_000, 800, 10, true).setStreak115(15);
+        score(player, map(), 900_000, 800, 11, true);
+        flush();
+        Instant since = NOW.minus(84, ChronoUnit.DAYS);
+
+        assertThat(scoreRepository.findWeeklyStreaks(player.getId(), category.getId(), since, 1))
+                .containsExactly(15, 12);
+        assertThat(scoreRepository.findWeeklyStreaks(player.getId(), category.getId(), since, 2))
+                .containsExactly(9, 0);
+    }
+
+    @ParameterizedTest(name = "in {0} of your weeks -> {1}")
+    @CsvSource(nullValues = "-", value = { "0.75, -", "0.5, 1", "0.05, 2" })
+    void usualPassesAreHowManyMapsYouPassSomeoneOnInThatShareOfYourWeeks(double share, Integer maps) {
+        User rival = user(2L, 50.0);
+        for (int daysAgo : new int[] { 1, 2, 10 }) {
+            MapDifficulty map = map();
+            score(rival, map, 900_000, 800, 60, true);
+            score(player, map, 910_000, 810, daysAgo, true);
+        }
+        for (int daysAgo : new int[] { 17, 24 }) {
+            MapDifficulty map = map();
+            score(rival, map, 920_000, 820, 60, true);
+            score(player, map, 910_000, 810, daysAgo, true);
+        }
+        MapDifficulty theirsIsNewer = map();
+        score(player, theirsIsNewer, 910_000, 810, 3, true);
+        score(rival, theirsIsNewer, 900_000, 800, 2, true);
+        flush();
+        Instant since = NOW.minus(84, ChronoUnit.DAYS);
+
+        assertThat(scoreRepository.findUsualPasses(player.getId(), category.getId(), List.of(2L), since, 604_800, 3,
+                share)).extracting(PassCount::getMaps).isEqualTo(maps == null ? List.of() : List.of(maps));
+        assertThat(scoreRepository.findUsualPasses(player.getId(), category.getId(), List.of(2L), since, 604_800, 5,
+                share)).isEmpty();
+    }
+
+    @Test
+    void weeklyClearsLeaveClanMissionsOutAndOnlyCountDailiesAndWeeklies() {
+        Clan clan = Clan.builder().name("Night Owls").tag("NOW").slug("night-owls").build();
+        entityManager.persist(clan);
+        cleared(MissionPool.daily, 100, 1);
+        cleared(MissionPool.weekly, 200, 2);
+        cleared(MissionPool.event, 50, 2);
+        cleared(MissionPool.daily, 90, 9);
+        UserMission shared = clear(MissionPool.clan, 150, 2).user(null).clan(clan).build();
+        entityManager.persist(shared);
+        entityManager.persist(clear(MissionPool.clan, 150, 2).clan(clan).parentMission(shared).build());
+        flush();
+
+        assertThat(missionRepository.findWeeklyClears(List.of(player.getId()), NOW.minus(28, ChronoUnit.DAYS), NOW))
+                .extracting(MissionCycle::getClears, MissionCycle::getXp)
+                .containsExactlyInAnyOrder(tuple(2L, 350.0), tuple(1L, 90.0));
+    }
+
+    private void cleared(MissionPool pool, int xp, int daysAgo) {
+        entityManager.persist(clear(pool, xp, daysAgo).build());
+    }
+
+    private UserMission.UserMissionBuilder clear(MissionPool pool, int xp, int daysAgo) {
+        MissionTemplate template = entityManager.createQuery(
+                "SELECT t FROM MissionTemplate t WHERE t.code = 'weekly_worst_section'", MissionTemplate.class)
+                .getSingleResult();
+        return UserMission.builder().user(player).template(template).pool(pool).status(MissionStatus.completed)
+                .completedAt(NOW.minus(daysAgo, ChronoUnit.DAYS)).xpReward(xp).assignedAt(NOW)
+                .expiresAt(NOW.plusSeconds(60));
     }
 
     @Test
@@ -241,6 +355,21 @@ class MissionScoreQueryTest extends PostgresQueryTest {
 
         assertThat(scoreRepository.findRecentPbAccGains(player.getId(), category.getId(), PAGE))
                 .containsExactly(0.005, 0.02);
+    }
+
+    @Test
+    void weeklyBestsAreYourHighestPbOfEachWeekBestFirst() {
+        score(player, map(), 900_000, 700, 1, true);
+        score(player, map(), 900_000, 650, 2, true);
+        score(player, map(), 900_000, 990, 3, false).setSupersedesReason("Worse score");
+        score(player, map(), 900_000, 800, 10, true);
+        score(player, map(), 900_000, 950, 90, true);
+        flush();
+
+        assertThat(scoreRepository.findWeeklyBestAps(player.getId(), category.getId(), NOW.minus(84, ChronoUnit.DAYS)))
+                .containsExactly(800.0, 700.0);
+        assertThat(scoreRepository.findWeeklyBestAps(player.getId(), UUID.randomUUID(),
+                NOW.minus(84, ChronoUnit.DAYS))).isEmpty();
     }
 
     @Test
@@ -272,7 +401,7 @@ class MissionScoreQueryTest extends PostgresQueryTest {
         MissionTemplate template = entityManager.createQuery(
                 "SELECT t FROM MissionTemplate t WHERE t.code = 'weekly_worst_section'", MissionTemplate.class)
                 .getSingleResult();
-        MissionNoteTarget target = MissionNoteTarget.builder().from(30).to(50).group(NoteGroup.top_row).cut(107)
+        MissionNoteTarget target = MissionNoteTarget.builder().from(30).to(50).pattern(ChartPattern.CROSSOVER).cut(107)
                 .average(110.5).startsAt(30.5).endsAt(49.0).build();
         UserMission mission = UserMission.builder().user(player).template(template).pool(MissionPool.weekly)
                 .category(category).band(MissionBand.hard).status(MissionStatus.active).xpReward(100)

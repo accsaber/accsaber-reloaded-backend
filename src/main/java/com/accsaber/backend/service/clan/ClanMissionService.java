@@ -101,13 +101,12 @@ public class ClanMissionService {
             return 0.0;
         }
         EventMissionTargets targets = template.getEventTargets();
-        Number base = switch (template.getType().getAxis()) {
-            case XP -> targets.xp();
-            case AP -> targets.ap();
-            case COUNT, SECONDS -> targets.count();
-            case BINARY -> null;
+        double target = switch (template.getType().getAxis()) {
+            case XP -> Math.min(targets.xp(), mission.getTargetXp());
+            case AP -> Math.min(targets.ap(), mission.getTargetAp());
+            case COUNT, SECONDS -> Math.min(targets.count(), mission.getTargetCount());
+            case BINARY -> 0;
         };
-        return base == null ? 0.0
-                : base.doubleValue() / clanProperties.getRosterReferenceMembers() * clanProperties.getMissionMinShare();
+        return target / clanProperties.getRosterReferenceMembers() * clanProperties.getMissionMinShare();
     }
 }

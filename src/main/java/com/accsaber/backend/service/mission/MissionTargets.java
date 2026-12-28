@@ -22,9 +22,8 @@ class MissionTargets {
     MissionTarget targetFor(MissionRequest request) {
         return switch (request.template().getType()) {
             case PLAY_N_MAPS, NO_PAUSE_N, BATCH_PLAY_N -> countTarget(request, pace.plays(request));
-            case SCORES_N -> request.draw().pool() == MissionPool.clan
-                    ? clanScoresTarget(request.on(easyOrMedium(request)))
-                    : countTarget(request, pace.pbs(request));
+            case SCORES_N -> scoresTarget(
+                    request.draw().pool() == MissionPool.clan ? request.on(easyOrMedium(request)) : request);
             case XP_IN_WINDOW -> xpTarget(request.on(easyOrMedium(request)));
             case ACC_ON_MAP, AP_ON_MAP -> mapTargets.accOrAp(request);
             case PLAY_SPECIFIC_MAP -> mapTargets.mapOfTheDay(request.on(MissionBand.easy));
@@ -47,7 +46,7 @@ class MissionTargets {
             case ACC_FLOOR_ON_MAP -> playTargets.accFloor(request);
             case HALF_PB_ON_MAP -> playTargets.halfPb(request);
             case TRAILING_PB_ON_MAP -> playTargets.trailingPb(request);
-            case NOTE_GROUP_ACC_ON_MAP -> playTargets.noteGroup(request);
+            case NOTE_GROUP_ACC_ON_MAP -> playTargets.weakSpot(request);
             case STREAK_SUM_N, SNIPE_RIVAL_ANY_MAP, AP_GAIN_OVERALL, PB_RANKED_BEFORE_N, PB_ABOVE_THRESHOLD,
                     CAMPAIGN_COMPLETE_N, MISSIONS_COMPLETE_N, DISTINCT_MAPS_N, SNIPE_CLANMATE_ANY_MAP,
                     MEMBERS_PLAY_MAP_N ->
@@ -63,10 +62,8 @@ class MissionTargets {
         return MissionTarget.of(request.band(), mission -> mission.targetCount(count));
     }
 
-    private static MissionTarget clanScoresTarget(MissionRequest request) {
-        int min = request.minCount();
-        Integer max = request.template().getTargetCountMax();
-        return countTarget(request, min + request.rng().nextInt(Math.max(1, (max != null ? max : 3) - min + 1)));
+    private MissionTarget scoresTarget(MissionRequest request) {
+        return countTarget(request, pace.pbs(request));
     }
 
     private MissionTarget xpTarget(MissionRequest request) {

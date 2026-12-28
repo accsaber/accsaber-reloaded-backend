@@ -46,6 +46,10 @@ public final class StaffPrincipals {
         return auth != null ? linkedUserIdOf(auth) : null;
     }
 
+    public static boolean isStaff(Authentication auth) {
+        return roleOrNull(auth) != null;
+    }
+
     public static boolean canViewCampaignDrafts(Authentication auth) {
         StaffRole role = roleOrNull(auth);
         return role == StaffRole.ADMIN || role == StaffRole.CAMPAIGN_CURATOR;

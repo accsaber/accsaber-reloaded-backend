@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.IntStream;
 
@@ -25,7 +26,10 @@ import com.accsaber.backend.model.entity.mission.MissionPool;
 import com.accsaber.backend.model.entity.mission.MissionTemplate;
 import com.accsaber.backend.model.entity.mission.UserMission;
 import com.accsaber.backend.model.entity.score.Score;
+import com.accsaber.backend.model.entity.user.User;
 import com.accsaber.backend.repository.score.ScoreRepository;
+import com.accsaber.backend.repository.score.ScoreRepository.PassCount;
+import com.accsaber.backend.repository.user.UserCategorySkillRepository;
 
 class MissionScoreTargetsTest {
 
@@ -33,8 +37,8 @@ class MissionScoreTargetsTest {
 
     private final ScoreRepository scoreRepository = mock(ScoreRepository.class);
     private final MissionPace pace = mock(MissionPace.class);
-    private final MissionScoreTargets targets = new MissionScoreTargets(scoreRepository, null,
-            pace);
+    private final UserCategorySkillRepository skillRepository = mock(UserCategorySkillRepository.class);
+    private final MissionScoreTargets targets = new MissionScoreTargets(scoreRepository, skillRepository, pace);
     private final Category category = Category.builder().id(UUID.randomUUID()).build();
 
     @ParameterizedTest(name = "{0} stale scores on {1} -> {2}+ AP, {3} maps")
@@ -74,11 +78,15 @@ class MissionScoreTargetsTest {
         assertThat(mission.getTargetAcc()).isEqualTo(acc);
     }
 
-    @ParameterizedTest(name = "{0} scores on {1} -> top {2}, {3}+ AP")
-    @CsvSource({ "100, easy, 30, 971", "100, extreme, 5, 996", "24, easy, 12, 989" })
-    void topPlayDepthNeverPassesHalfYourScores(int scores, MissionBand band, int depth, double threshold) {
+    @ParameterizedTest(name = "{0} active weeks on {1} -> top {2}, {3}+ AP")
+    @CsvSource({ "4, easy, 40, 961", "4, medium, 20, 981", "4, extreme, 1, 1000", "2, easy, 40, 961",
+            "2, extreme, 2, 999" })
+    void topPlaySpotComesFromYourWeeksOrYourNumberOfScores(int weeks, MissionBand band, int depth,
+            double threshold) {
         when(scoreRepository.findActiveApsByUserAndCategoryOrderByApDesc(USER_ID, category.getId()))
-                .thenReturn(IntStream.range(0, scores).mapToObj(i -> 999.6 - i).toList());
+                .thenReturn(IntStream.range(0, 100).mapToObj(i -> 999.6 - i).toList());
+        when(scoreRepository.findWeeklyBestAps(eq(USER_ID), eq(category.getId()), any()))
+                .thenReturn(IntStream.of(0, 19, 39, 59).limit(weeks).mapToObj(i -> 999.6 - i).toList());
 
         UserMission mission = targets.newTopPlay(request(band, null)).aim().apply(UserMission.builder()).build();
 
@@ -96,6 +104,26 @@ class MissionScoreTargetsTest {
 
         assertThat(mission.getTargetAcc()).isEqualTo(gain);
         assertThat(targets.pbAccGain(request(band, null))).isNull();
+    }
+
+    private record Passes(Long getUserId, int getMaps) implements PassCount {
+    }
+
+    @Test
+    void youPassSomeoneWhoIsAheadOnAsManyMapsAsYouUsuallyDo() {
+        when(skillRepository.findNearestUserIds(eq(category.getId()), eq(USER_ID), eq(50.0), eq(12.0), eq(false),
+                any(), any())).thenReturn(List.of(1L, 2L, 3L));
+        when(scoreRepository.findUsualPasses(eq(USER_ID), eq(category.getId()), eq(List.of(1L, 2L, 3L)), any(),
+                eq(604_800L), eq(3), eq(0.20))).thenReturn(List.of(new Passes(2L, 4), new Passes(3L, 1)));
+        when(scoreRepository.findPlayersAheadOnMaps(USER_ID, category.getId(), Set.of(2L, 3L), 6))
+                .thenReturn(List.of(User.builder().id(2L).build()));
+
+        UserMission mission = targets.passPlayer(request(MissionBand.hard, null)).aim().apply(UserMission.builder())
+                .build();
+
+        assertThat(mission.getTargetPlayer().getId()).isEqualTo(2L);
+        assertThat(mission.getTargetCount()).isEqualTo(4);
+        assertThat(targets.passPlayer(request(MissionBand.easy, null))).isNull();
     }
 
     private MissionRequest request(MissionBand band, Integer days) {

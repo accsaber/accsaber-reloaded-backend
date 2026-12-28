@@ -9,6 +9,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -18,10 +19,12 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.accsaber.backend.model.dto.request.score.PlayFilter;
+import com.accsaber.backend.model.dto.response.score.CoachingResponse;
 import com.accsaber.backend.model.dto.response.score.PlayDetailResponse;
 import com.accsaber.backend.model.dto.response.score.PlayNoteResponse;
 import com.accsaber.backend.model.dto.response.score.PlayResponse;
 import com.accsaber.backend.security.PlayerUserDetails;
+import com.accsaber.backend.service.coach.CoachService;
 import com.accsaber.backend.service.score.PlayQueryService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -35,6 +38,7 @@ import lombok.RequiredArgsConstructor;
 public class PlayController {
 
     private final PlayQueryService playQueryService;
+    private final CoachService coachService;
 
     @Operation(summary = "Plays", description = "Every attempt sent by the plugin, newest first. Filter by "
             + "mapDifficultyId and endType. With a mapDifficultyId you can also filter by fullCombo and by minAccuracy "
@@ -70,5 +74,17 @@ public class PlayController {
             @PathVariable Instant endedAt,
             @AuthenticationPrincipal PlayerUserDetails principal) {
         return ResponseEntity.ok(playQueryService.findNotes(userId, endedAt, PlayerUserDetails.idOrNull(principal)));
+    }
+
+    @Operation(summary = "CoACCh on a play", description = "Supporters and staff only for now. top has the ids of the "
+            + "findings to show first, and every note is its position in the list from /notes. cost is how much "
+            + "accuracy it took from the play in percent, negative if it helped. Don't add them up, findings can share "
+            + "the same notes.")
+    @GetMapping("/{endedAt}/coaching")
+    public ResponseEntity<CoachingResponse> getCoaching(
+            @PathVariable Long userId,
+            @PathVariable Instant endedAt,
+            Authentication authentication) {
+        return ResponseEntity.ok(coachService.coach(userId, endedAt, authentication));
     }
 }

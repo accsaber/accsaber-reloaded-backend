@@ -27,7 +27,6 @@ import com.accsaber.backend.model.entity.map.MapDifficultyStatus;
 import com.accsaber.backend.model.entity.mission.MissionTemplate;
 import com.accsaber.backend.model.entity.mission.MissionTrigger;
 import com.accsaber.backend.model.entity.mission.MissionType;
-import com.accsaber.backend.model.entity.mission.NoteGroup;
 import com.accsaber.backend.model.entity.mission.UserMission;
 import com.accsaber.backend.model.entity.score.Play;
 import com.accsaber.backend.model.entity.score.PlayEndType;
@@ -36,6 +35,7 @@ import com.accsaber.backend.repository.map.MapDifficultyRepository;
 import com.accsaber.backend.repository.mission.UserMissionRepository;
 import com.accsaber.backend.service.infra.ModifierCacheService;
 import com.accsaber.backend.service.map.NoteLayoutService;
+import com.accsaber.backend.util.pattern.ChartPattern;
 
 class MissionPlayListenerTest {
 
@@ -97,9 +97,9 @@ class MissionPlayListenerTest {
     }
 
     @ParameterizedTest(name = "{0} at {1} -> {2}")
-    @CsvSource({ "left_hand, 106, 1", "left_hand, 106.01, 0", "right_hand, 112, 1" })
-    void groupAverageOnlyCountsTheGroup(NoteGroup group, double average, double credited) {
-        MissionNoteTarget target = MissionNoteTarget.builder().to(80).group(group).average(average).build();
+    @CsvSource({ "OUTER_LANE, 106, 1", "OUTER_LANE, 106.01, 0", ", 109, 1", ", 109.01, 0" })
+    void averageCountsThePatternOrElseEveryNote(ChartPattern pattern, double average, double credited) {
+        MissionNoteTarget target = MissionNoteTarget.builder().to(80).pattern(pattern).average(average).build();
 
         assertThat(credit(mission(MissionType.NOTE_GROUP_ACC_ON_MAP, target),
                 play(PlayEndType.completed, i -> i % 2 == 0 ? 106 : 112), false)).isEqualTo(credited);
