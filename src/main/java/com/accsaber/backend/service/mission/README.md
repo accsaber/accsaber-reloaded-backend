@@ -48,7 +48,7 @@ Anything that's just a count (play n, scores n, no pause, latest batch, 115s, pl
 - "usually" is the median of your days with something on them, out of the last 30. Weeklies use weeks, out of the last 4. The current one is left out as it isn't over yet
 - everything is read from your own history: score rows for plays, PBs and XP, recorded plays for the rest
 - with less than 2 of those days you just get the template minimum
-- plays, 115s and playtime only count your usual up to half of `target_count_max`, so extreme tops out right at the max and the other bands stay under it. The weeklies stop at 9/14/23/35 plays in a category, that's like 2 hours on extreme. We don't wanna overwhelm people, and someone doing 5 hours of tech a week could've been asked for 10
+- plays, 115s and playtime only count your usual up to half of `target_count_max`, so extreme tops out right at the max and the other bands stay under it. The weeklies stop at 8/12/20/30 plays in a category, that's like an hour and a half on extreme. We don't wanna overwhelm people, and someone doing 5 hours of tech a week could've been asked for 10
 - `target_count_min` and `target_count_max` are just the limits. For 115s they count plays and for playtime they're minutes
 - "Everyone sets scores", the clan one, does this per member too, always on easy or medium
 
@@ -105,7 +105,7 @@ These use the `plays` that plugin v1.2.3+ sends, so quits and restarts are in th
 `PluginSubmitService.submit` publishes a `PlaySubmittedEvent` after the score step, `MissionPlayListener` gets it on `taskExecutor` and `MissionPlayEvaluator` says what the play is worth. A play the plugin sends twice is stored and announced once. The listener locks your open play missions first, because queued plays can all come in at the same time.
 
 - **CUTS_115_N** - 115s over every play, quits included. The target is your median 115s per completed play in the last 14 days times the plays you'd be asked for on your pace, rounded to 10. Needs 3 plays.
-- **PLAYTIME_IN_WINDOW** - minutes on the daily/weekly template and on the response, seconds on the row. `MissionMapper` converts it back. A play adds how far you got, capped at the length of the map. Stops at 30/50/80/120 minutes, daily and weekly. It asked someone for 340 minutes of tech in a week once, and half the people play under 15 in a category.
+- **PLAYTIME_IN_WINDOW** - minutes on the daily/weekly template and on the response, seconds on the row. `MissionMapper` converts it back. A play adds how far you got, capped at the length of the map. Stops at 30/50/80/120 minutes on the daily and 25/40/60/95 on the weekly. It asked someone for 340 minutes of tech in a week once, and half the people play under 15 in a category.
 - **NO_RESTART_STREAK_N** - n completed plays in a row. The pace here is your longest run of the day. Anything that isn't a completion puts it back to 0, except a play with no `endType`, that one does nothing.
 - **MIN_CUT_ON_MAP** - nothing under a cut on some part of a map. `section` says which part:
   - `whole` - the 2nd, 3rd, 4th or 6th lowest cut of your PB. It was the lowest up to the 4th before, and more than 1 in 3 of the best players got extreme within three tries
