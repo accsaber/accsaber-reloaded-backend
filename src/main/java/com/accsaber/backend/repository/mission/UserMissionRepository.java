@@ -425,7 +425,9 @@ public interface UserMissionRepository extends JpaRepository<UserMission, UUID> 
         @Query("""
                         SELECT m.id FROM UserMission m
                         JOIN m.user u
-                        WHERE m.pool = com.accsaber.backend.model.entity.mission.MissionPool.event
+                        WHERE m.pool IN (com.accsaber.backend.model.entity.mission.MissionPool.event,
+                                         com.accsaber.backend.model.entity.mission.MissionPool.daily,
+                                         com.accsaber.backend.model.entity.mission.MissionPool.weekly)
                           AND m.status = com.accsaber.backend.model.entity.mission.MissionStatus.active
                           AND u.active = true
                           AND u.banned = false
@@ -434,7 +436,7 @@ public interface UserMissionRepository extends JpaRepository<UserMission, UUID> 
                                OR m.progressAp >= m.targetAp)
                         ORDER BY m.completedAt ASC NULLS LAST, m.assignedAt ASC
                         """)
-        List<UUID> findReachedEventMissionIds();
+        List<UUID> findReachedMissionIds();
 
         long countByUser_IdAndTemplate_IdAndStatus(Long userId, UUID templateId, MissionStatus status);
 

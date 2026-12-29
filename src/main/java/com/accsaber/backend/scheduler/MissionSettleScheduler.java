@@ -15,7 +15,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class EventMissionSettleScheduler {
+public class MissionSettleScheduler {
 
     private final UserMissionRepository userMissionRepository;
     private final MissionProgressService missionProgressService;
@@ -29,16 +29,16 @@ public class EventMissionSettleScheduler {
             return;
         }
         int settled = 0;
-        for (UUID missionId : userMissionRepository.findReachedEventMissionIds()) {
+        for (UUID missionId : userMissionRepository.findReachedMissionIds()) {
             try {
                 missionProgressService.settleReached(missionId);
                 settled++;
             } catch (Exception e) {
-                log.error("Failed to settle event mission {}: {}", missionId, e.getMessage(), e);
+                log.error("Failed to settle mission {}: {}", missionId, e.getMessage(), e);
             }
         }
         if (settled > 0) {
-            log.info("Settled {} event missions", settled);
+            log.info("Settled {} missions", settled);
         }
     }
 }

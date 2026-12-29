@@ -22,7 +22,7 @@ import com.accsaber.backend.model.entity.user.User;
 
 import jakarta.persistence.EntityManager;
 
-class EventMissionSettleQueryTest extends PostgresQueryTest {
+class MissionSettleQueryTest extends PostgresQueryTest {
 
     private static final Instant NOW = Instant.now().truncatedTo(ChronoUnit.MICROS);
 
@@ -80,6 +80,10 @@ class EventMissionSettleQueryTest extends PostgresQueryTest {
                 streaks(125, NOW.minus(1, ChronoUnit.DAYS)));
         UUID earlier = persistMission(persistUser(76561190000000203L, false), streakTemplate,
                 streaks(180, NOW.minus(2, ChronoUnit.DAYS)));
+        UUID daily = persistMission(persistUser(76561190000000207L, false), streakTemplate, m -> {
+            streaks(125, NOW).accept(m);
+            m.setPool(MissionPool.daily);
+        });
         persistMission(persistUser(76561190000000204L, false), streakTemplate, streaks(124, null));
         persistMission(persistUser(76561190000000205L, true), streakTemplate, streaks(150, null));
         persistMission(alice, persistTemplate(MissionType.XP_IN_WINDOW), m -> {
@@ -87,7 +91,7 @@ class EventMissionSettleQueryTest extends PostgresQueryTest {
             m.setProgressCount(7999);
         });
 
-        assertThat(userMissionRepository.findReachedEventMissionIds()).containsExactly(earlier, later, unstamped);
+        assertThat(userMissionRepository.findReachedMissionIds()).containsExactly(earlier, later, daily, unstamped);
     }
 
     @Test

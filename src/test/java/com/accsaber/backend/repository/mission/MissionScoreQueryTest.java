@@ -443,6 +443,20 @@ class MissionScoreQueryTest extends PostgresQueryTest {
     }
 
     @Test
+    void shareOfScoresBelowApOnlyCountsYourActiveOnes() {
+        MapDifficulty improved = map();
+        score(player, improved, 900_000, 800, 5, true);
+        score(player, improved, 890_000, 700, 9, false);
+        score(player, map(), 900_000, 900, 5, true);
+        score(player, map(), 900_000, 600, 5, true);
+        score(player, map(), 900_000, 500, 5, true);
+        score(user(2L, 50.0), improved, 800_000, 100, 5, true);
+        flush();
+
+        assertThat(scoreRepository.findShareOfScoresBelowAp(player.getId(), category.getId(), 800)).isEqualTo(0.5);
+    }
+
+    @Test
     void noteTargetsSurviveTheDatabaseAndTheirMissionsCanBeLocked() {
         MissionTemplate template = entityManager.createQuery(
                 "SELECT t FROM MissionTemplate t WHERE t.code = 'weekly_worst_section'", MissionTemplate.class)

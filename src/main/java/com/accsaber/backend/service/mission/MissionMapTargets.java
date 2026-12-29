@@ -99,8 +99,14 @@ class MissionMapTargets {
                 mission -> mission.targetMapDifficulty(difficulty));
     }
 
-    private static MissionBand pbBand(MissionRequest request, Optional<Score> pb) {
-        return pb.isPresent() ? request.band() : MissionBand.easy;
+    private MissionBand pbBand(MissionRequest request, Optional<Score> pb) {
+        double beaten = pb.map(score -> scoreRepository.findShareOfScoresBelowAp(request.userId(),
+                request.category().getId(), score.getAp())).orElse(0.0);
+        if (beaten >= 0.9)
+            return MissionBand.extreme;
+        if (beaten >= 0.8)
+            return MissionBand.hard;
+        return beaten >= 0.4 ? MissionBand.medium : MissionBand.easy;
     }
 
     private MissionBand bandAgainstPb(MissionRequest request, Optional<Score> pb) {

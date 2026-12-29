@@ -87,19 +87,31 @@ class MissionMapTargetsTest {
 
     @Test
     void thePopularMapIsLookedUpOncePerRollAndIsEasyWithoutAPb() {
-        MapDifficulty popular = MapDifficulty.builder().id(UUID.randomUUID()).build();
-        when(scoreRepository.findMostPlayedMapId(eq(categoryId), anyInt(), any())).thenReturn(popular.getId());
-        when(difficultyRepository.findById(popular.getId())).thenReturn(Optional.of(popular));
-        when(scoreRepository.findByUser_IdAndMapDifficulty_IdAndActiveTrue(USER_ID, popular.getId()))
-                .thenReturn(Optional.empty(), Optional.of(Score.builder().build()));
+        MapDifficulty popular = popularMap();
 
-        MissionTarget withoutPb = targets.newPb(request(MissionBand.hard, 0));
-        MissionTarget withPb = targets.newPb(request(MissionBand.hard, 0));
+        targets.newPb(request(MissionBand.hard, 0));
+        MissionTarget target = targets.newPb(request(MissionBand.hard, 0));
 
-        assertThat(withoutPb.band()).isEqualTo(MissionBand.easy);
-        assertThat(withPb.band()).isEqualTo(MissionBand.hard);
-        assertThat(withPb.aim().apply(UserMission.builder()).build().getTargetMapDifficulty()).isSameAs(popular);
+        assertThat(target.band()).isEqualTo(MissionBand.easy);
+        assertThat(target.aim().apply(UserMission.builder()).build().getTargetMapDifficulty()).isSameAs(popular);
         verify(scoreRepository, times(1)).findMostPlayedMapId(any(), anyInt(), any());
+    }
+
+    @ParameterizedTest(name = "a PB over {0} of your scores, rolled {1} -> {2}")
+    @CsvSource({
+            "0.39, extreme, easy",
+            "0.42, extreme, medium",
+            "0.79, easy, medium",
+            "0.80, easy, hard",
+            "0.90, easy, extreme"
+    })
+    void howGoodThePbIsDecidesTheBandAndNotTheRoll(double beaten, MissionBand rolled, MissionBand expected) {
+        MapDifficulty popular = popularMap();
+        when(scoreRepository.findByUser_IdAndMapDifficulty_IdAndActiveTrue(USER_ID, popular.getId()))
+                .thenReturn(Optional.of(Score.builder().ap(982.0).build()));
+        when(scoreRepository.findShareOfScoresBelowAp(USER_ID, categoryId, 982.0)).thenReturn(beaten);
+
+        assertThat(targets.newPb(request(rolled, 0)).band()).isEqualTo(expected);
     }
 
     @Test
@@ -116,6 +128,13 @@ class MissionMapTargetsTest {
         MissionTarget target = targets.newPb(request(MissionBand.hard, 0, false));
 
         assertThat(target.aim().apply(UserMission.builder()).build().getTargetMapDifficulty()).isSameAs(forgotten);
+    }
+
+    private MapDifficulty popularMap() {
+        MapDifficulty popular = MapDifficulty.builder().id(UUID.randomUUID()).build();
+        when(scoreRepository.findMostPlayedMapId(eq(categoryId), anyInt(), any())).thenReturn(popular.getId());
+        when(difficultyRepository.findById(popular.getId())).thenReturn(Optional.of(popular));
+        return popular;
     }
 
     private MissionRequest request(MissionBand band, double shift) {

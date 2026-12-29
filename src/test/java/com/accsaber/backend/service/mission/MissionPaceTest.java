@@ -67,6 +67,15 @@ class MissionPaceTest {
                 .isEqualTo(expected);
     }
 
+    @ParameterizedTest(name = "{0} -> {1} in a row")
+    @CsvSource({ "easy, 4", "hard, 10", "extreme, 15" })
+    void runsInARowStopThereTooSoEasyIsNeverAskedForTheMaximum(MissionBand band, int expected) {
+        PlayCycle day = new PlayedCycle(40, 40, 0);
+        when(playRepository.findCycles(any(), any(), any(), any(), anyLong())).thenReturn(List.of(day, day));
+
+        assertThat(pace.playsInARow(request(MissionPool.daily, band))).isEqualTo(expected);
+    }
+
     private void givenPbs(MissionPool pool, long... pbs) {
         Duration cycle = Duration.ofDays(pool == MissionPool.daily ? 1 : 7);
         Instant until = EXPIRES.minus(cycle);

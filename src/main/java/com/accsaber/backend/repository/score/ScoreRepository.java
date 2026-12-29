@@ -108,6 +108,15 @@ public interface ScoreRepository extends JpaRepository<Score, UUID> {
         Double findMaxApInCategory(@Param("categoryId") UUID categoryId);
 
         @Query("""
+                        SELECT AVG(CASE WHEN s.ap < :ap THEN 1.0 ELSE 0.0 END) FROM Score s
+                        WHERE s.user.id = :userId
+                          AND s.mapDifficulty.category.id = :categoryId
+                          AND s.active = true
+                        """)
+        double findShareOfScoresBelowAp(@Param("userId") Long userId, @Param("categoryId") UUID categoryId,
+                        @Param("ap") double ap);
+
+        @Query("""
                         SELECT MAX(s.weightedAp) FROM Score s
                         WHERE s.user.id = :userId
                           AND s.mapDifficulty.category.id = :categoryId

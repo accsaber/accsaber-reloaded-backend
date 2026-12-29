@@ -63,7 +63,7 @@ public class MissionPace {
     }
 
     int playsInARow(MissionRequest request) {
-        return paced(request, usual(playCycles(request), PlayCycle::getInARow));
+        return pacedUpToMax(request, usual(playCycles(request), PlayCycle::getInARow));
     }
 
     int minutes(MissionRequest request) {
