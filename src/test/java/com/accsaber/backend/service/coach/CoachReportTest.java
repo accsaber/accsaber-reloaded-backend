@@ -83,9 +83,9 @@ class CoachReportTest {
     }
 
     @Test
-    void laneChangeTipDependsOnTheTimeThereIs() {
-        assertThat(laneChanges(0.3)).contains("ample, relaxed swing");
-        assertThat(laneChanges(0.6)).contains("shorter, more precise swing");
+    void crossoverTipDependsOnTheTimeThereIs() {
+        assertThat(crossovers(0.3)).contains("ample, relaxed swing");
+        assertThat(crossovers(0.6)).isEqualTo(CoachTips.of(ChartPattern.OUTER_CROSSOVER));
     }
 
     @Test
@@ -199,7 +199,7 @@ class CoachReportTest {
 
         Finding praise = byId(coach(clean)).get("never-low");
 
-        assertThat(praise.text()).isEqualTo("You hit no lower than 111 on crossovers! Keep it up.");
+        assertThat(praise.text()).isEqualTo("You hit no lower than 111 on inner crossovers! Keep it up.");
         assertThat(byId(coach(low))).doesNotContainKey("never-low");
     }
 
@@ -260,12 +260,12 @@ class CoachReportTest {
                 IntStream.range(20, 40).toArray());
     }
 
-    private static String laneChanges(double seconds) {
+    private static String crossovers(double seconds) {
         List<PlayNoteResponse> notes = swings(i -> hit(i * seconds, RIGHT, i % 4 == 3 ? 0 : 2, 1, i % 2, 12));
         CoachRun run = new CoachRun(played(notes, null, null), null, List.of(), null);
         PatternNotes patterns = PatternNotes.of(run);
-        return new CoachAdvice(run, patterns).on(ChartPattern.LANE_CHANGE, RIGHT,
-                ChartPattern.LANE_CHANGE.notesIn(patterns.steps()));
+        return new CoachAdvice(run, patterns).on(ChartPattern.OUTER_CROSSOVER, RIGHT,
+                ChartPattern.OUTER_CROSSOVER.notesIn(patterns.steps()));
     }
 
     private static String palmUps(List<PlayNoteResponse> notes, double turned) {

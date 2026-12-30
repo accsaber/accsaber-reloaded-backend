@@ -167,12 +167,13 @@ class ResponseJsonShapeTest {
         assertThat(json(new PlayNoteResponse(8, 4.0, 1, 3, 2, 8, ScoreType.miss, null, null, null, null)).toString())
                 .isEqualTo("{\"beat\":8,\"time\":4,\"hand\":1,\"x\":3,\"y\":2,\"direction\":8,\"type\":\"miss\"}");
 
-        assertThat(json(new CoachingResponse(List.of("crossover"), List.of(), List.of(new CoachingResponse.Finding(
-                "crossover", CoachingResponse.Kind.problem, "CROSSOVER", null, "text", "advice", 0.21, 91.0,
+        assertThat(json(new CoachingResponse(List.of("inner-crossover"), List.of(), List.of(
+                new CoachingResponse.Finding("inner-crossover", CoachingResponse.Kind.problem, "INNER_CROSSOVER", null,
+                "text", "advice", 0.21, 91.0,
                 new CoachingResponse.Peers(93, 24, 6), List.of(4), List.of(new CoachingResponse.Clip(4, 61, 62.8)),
                 null)))).toString())
-                .isEqualTo("{\"top\":[\"crossover\"],\"sections\":[],\"findings\":[{\"id\":\"crossover\","
-                        + "\"kind\":\"problem\",\"tip\":\"CROSSOVER\",\"text\":\"text\",\"try\":\"advice\","
+                .isEqualTo("{\"top\":[\"inner-crossover\"],\"sections\":[],\"findings\":[{\"id\":\"inner-crossover\","
+                        + "\"kind\":\"problem\",\"tip\":\"INNER_CROSSOVER\",\"text\":\"text\",\"try\":\"advice\","
                         + "\"cost\":0.21,\"accuracy\":91,\"peers\":{\"accuracy\":93,\"players\":24,\"beaten\":6},"
                         + "\"notes\":[4],\"worst\":[{\"note\":4,\"from\":61,\"to\":62.8}]}]}");
 
@@ -591,11 +592,12 @@ class ResponseJsonShapeTest {
                 .pool(MissionPool.daily).build();
         var response = MissionMapper.from(UserMission.builder().id(UUID.randomUUID()).template(template)
                 .pool(MissionPool.daily).status(MissionStatus.active)
-                .noteTarget(MissionNoteTarget.builder().to(300).pattern(ChartPattern.CROSSOVER).average(111.25)
+                .noteTarget(MissionNoteTarget.builder().to(300).pattern(ChartPattern.INNER_CROSSOVER).average(111.25)
                         .pbAverage(110.5).build())
                 .build());
 
-        String expected = "{\"from\":0,\"to\":300,\"pattern\":\"CROSSOVER\",\"average\":111.25,\"pbAverage\":110.5}";
+        String expected = "{\"from\":0,\"to\":300,\"pattern\":\"INNER_CROSSOVER\",\"average\":111.25,"
+                + "\"pbAverage\":110.5}";
         assertThat(json(response).get("noteTarget").toString()).isEqualTo(expected);
         ObjectMapper socketMapper = PlainDoubleJackson2Module.mapper();
         assertThat(socketMapper.readTree(socketMapper.writeValueAsString(response)).get("noteTarget").toString())

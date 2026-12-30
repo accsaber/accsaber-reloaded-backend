@@ -461,8 +461,8 @@ class MissionScoreQueryTest extends PostgresQueryTest {
         MissionTemplate template = entityManager.createQuery(
                 "SELECT t FROM MissionTemplate t WHERE t.code = 'weekly_worst_section'", MissionTemplate.class)
                 .getSingleResult();
-        MissionNoteTarget target = MissionNoteTarget.builder().from(30).to(50).pattern(ChartPattern.CROSSOVER).cut(107)
-                .average(110.5).startsAt(30.5).endsAt(49.0).build();
+        MissionNoteTarget target = MissionNoteTarget.builder().from(30).to(50).pattern(ChartPattern.INNER_CROSSOVER)
+                .cut(107).average(110.5).startsAt(30.5).endsAt(49.0).build();
         UserMission mission = UserMission.builder().user(player).template(template).pool(MissionPool.weekly)
                 .category(category).band(MissionBand.hard).status(MissionStatus.active).xpReward(100)
                 .noteTarget(target).assignedAt(NOW).expiresAt(NOW.plusSeconds(60)).build();

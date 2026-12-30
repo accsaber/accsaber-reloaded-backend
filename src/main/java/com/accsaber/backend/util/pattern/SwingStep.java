@@ -40,10 +40,6 @@ public record SwingStep(ChartSwing swing, ChartSwing previous, ChartSwing before
         return previous != null && previous.downSwing() == swing.downSwing();
     }
 
-    boolean changesLane() {
-        return previous != null && Math.abs(previous.last().x() - swing.x()) >= 2;
-    }
-
     boolean changesRow() {
         return previous != null && Math.abs(previous.last().y() - swing.y()) >= 2;
     }

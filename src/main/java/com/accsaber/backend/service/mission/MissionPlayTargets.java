@@ -52,9 +52,9 @@ public class MissionPlayTargets {
     private static final int WORST_SECTION_PLAYERS = 100;
     private static final int WORST_SECTION_MIN_PLAYERS = 5;
     private static final Set<ChartPattern> WEAK_SPOT_PATTERNS = EnumSet.of(ChartPattern.OUTER_LANE,
-            ChartPattern.CROSSOVER, ChartPattern.INNER_LANE_IN, ChartPattern.INNER_LANE_OUT, ChartPattern.FACE_NOTE,
-            ChartPattern.LANE_CHANGE, ChartPattern.PALM_UP, ChartPattern.WRISTROLL, ChartPattern.DIAGONAL,
-            ChartPattern.SIDEWAYS, ChartPattern.BOTTOM_ROW_UPCUT);
+            ChartPattern.INNER_CROSSOVER, ChartPattern.OUTER_CROSSOVER, ChartPattern.INNER_LANE_IN,
+            ChartPattern.INNER_LANE_OUT, ChartPattern.FACE_NOTE, ChartPattern.PALM_UP, ChartPattern.WRISTROLL,
+            ChartPattern.DIAGONAL, ChartPattern.SIDEWAYS, ChartPattern.BOTTOM_ROW_UPCUT);
     private static final int MIN_PATTERN_NOTES = 15;
     private static final int WEAKEST_PATTERNS = 3;
     private static final int LOWEST_CUT_ASKED = 100;

@@ -21,7 +21,7 @@ record PatternNotes(CoachRun run, List<SwingStep> steps) {
 
     Stream<ChartPattern> usable() {
         return Arrays.stream(ChartPattern.values())
-                .filter(pattern -> pattern.canBeOn(run.played().categoryCode()));
+                .filter(pattern -> pattern != ChartPattern.CROSSOVER && pattern.canBeOn(run.played().categoryCode()));
     }
 
     List<SwingStep> stepsOn(int[] notes) {

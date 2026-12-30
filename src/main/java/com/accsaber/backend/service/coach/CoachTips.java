@@ -14,16 +14,13 @@ final class CoachTips {
             case OUTER_LANE_UP ->
                 "Cheese the angle here! Cut them diagonally outward in one direct swing so you don't have to circle.";
             case OUTER_LANE_DOWN -> "You can cheese the angle here too, one direct swing tilted a bit outward.";
-            case CROSSOVER ->
+            case CROSSOVER, INNER_CROSSOVER, OUTER_CROSSOVER ->
                 "Go for a direct hit with as little circling as you can, and move your body with the note. Hilting "
                         + "these is extremely hard if you don't.";
             case INNER_LANE_IN, INNER_LANE_OUT ->
                 "Reset your swing to the center of your body, then swing up or down and cheese the angle if you have "
                         + "the time.";
             case FACE_NOTE -> "Reset your swing to the center of your body, then cut them straight.";
-            case LANE_CHANGE ->
-                "You have time on most of these. Reset to the center of your body and go for a shorter, more precise "
-                        + "swing.";
             case ROW_CHANGE ->
                 "Hilting is your biggest friend here. Reset to the center and swing to the next note calmly, they're "
                         + "easier than they look.";

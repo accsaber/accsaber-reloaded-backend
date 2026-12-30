@@ -139,10 +139,10 @@ class MissionMapperTest {
         UserMission mission = mission(MissionType.MIN_CUT_ON_MAP);
         mission.getTemplate().setDescription("{notes} notes, {cut}, {from} to {to}, {half}, {pattern} {average}");
         mission.setNoteTarget(MissionNoteTarget.builder().from(40).to(60).cut(107).startsAt(59.4).endsAt(125.9)
-                .pattern(ChartPattern.CROSSOVER).average(110.5).build());
+                .pattern(ChartPattern.INNER_CROSSOVER).average(110.5).build());
 
         assertThat(MissionMapper.from(mission).getDescription())
-                .isEqualTo("20 notes, 107, 0:59 to 2:05, second half, crossovers 110.50");
+                .isEqualTo("20 notes, 107, 0:59 to 2:05, second half, inner crossovers 110.50");
     }
 
     @Test

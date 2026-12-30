@@ -3,6 +3,7 @@ package com.accsaber.backend.util.pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -42,6 +43,16 @@ class ChartFlowTest {
 
         assertThat(rolls(hypnotize)).isEmpty();
         assertThat(times(hypnotize, ChartPattern.STACK)).containsExactly(42.19);
+    }
+
+    @Test
+    void crossoversAreTheTwoLanesOfTheOtherHand() {
+        List<SwingStep> steps = ChartFlow.read(IntStream.range(0, 8)
+                .mapToObj(i -> new TimedNote(i, i / 4, i % 4, 0, i % 2)).toList());
+
+        assertThat(times(steps, ChartPattern.CROSSOVER)).containsExactly(2.0, 3.0, 4.0, 5.0);
+        assertThat(times(steps, ChartPattern.INNER_CROSSOVER)).containsExactly(2.0, 5.0);
+        assertThat(times(steps, ChartPattern.OUTER_CROSSOVER)).containsExactly(3.0, 4.0);
     }
 
     private static TimedNote note(double time, int x, int y, int direction) {

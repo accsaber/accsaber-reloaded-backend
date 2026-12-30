@@ -33,7 +33,7 @@ final class CoachAdvice {
             case OUTER_LANE_UP, OUTER_LANE_DOWN ->
                 CoachTips.of(outwardTilt(notes) >= CHEESED_DEGREES ? ChartPattern.OUTER_LANE : pattern);
             case TOP_ROW_DOWNCUT -> topRowDowncuts(notes);
-            case LANE_CHANGE -> laneChanges(notes);
+            case INNER_CROSSOVER, OUTER_CROSSOVER -> crossovers(pattern, notes);
             case PALM_DOWN -> palmDowns(notes);
             case STACK -> mostly(notes, step -> step.swing().isOuterLane())
                     ? "You can't angle cheese outer lane stacks. Move your body towards the outer lane and treat the "
@@ -50,10 +50,12 @@ final class CoachAdvice {
         return 2 * steps.stream().filter(wanted).count() > steps.size();
     }
 
-    private String laneChanges(int[] notes) {
-        return mostly(notes, step -> step.swing().time() - step.previous().time() < CLOSE_SECONDS)
-                ? "Most of these come right after the last note, so go for an ample, relaxed swing."
-                : CoachTips.of(ChartPattern.LANE_CHANGE);
+    private String crossovers(ChartPattern pattern, int[] notes) {
+        return mostly(notes, step -> step.previous() != null
+                && step.swing().time() - step.previous().time() < CLOSE_SECONDS)
+                        ? "Most of these come right after the last note, so go for an ample, relaxed swing and move "
+                                + "your body with it."
+                        : CoachTips.of(pattern);
     }
 
     private String palmDowns(int[] notes) {
