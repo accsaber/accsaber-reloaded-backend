@@ -56,7 +56,7 @@ public class MissionController {
         return ResponseEntity.ok(missionRerollService.rerollsLeft(PlayerUserDetails.require(principal).getUserId()));
     }
 
-    @Operation(summary = "Reroll a mission", description = "Swaps an unfinished daily or weekly for another type. "
+    @Operation(summary = "Reroll a mission", description = "Swaps an unfinished daily or weekly for a random one. "
             + "The difficulty and the item stay, your progress doesn't.")
     @PostMapping("/{missionId}/reroll")
     public ResponseEntity<MissionResponse> reroll(@AuthenticationPrincipal PlayerUserDetails principal,

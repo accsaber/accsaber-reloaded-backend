@@ -54,7 +54,8 @@ public class MissionPlayTargets {
     private static final Set<ChartPattern> WEAK_SPOT_PATTERNS = EnumSet.of(ChartPattern.OUTER_LANE,
             ChartPattern.INNER_CROSSOVER, ChartPattern.OUTER_CROSSOVER, ChartPattern.INNER_LANE_IN,
             ChartPattern.INNER_LANE_OUT, ChartPattern.FACE_NOTE, ChartPattern.PALM_UP, ChartPattern.WRISTROLL,
-            ChartPattern.DIAGONAL, ChartPattern.SIDEWAYS, ChartPattern.BOTTOM_ROW_UPCUT);
+            ChartPattern.DIAGONAL, ChartPattern.HORIZONTAL, ChartPattern.BOTTOM_ROW_UPCUT, ChartPattern.STACK,
+            ChartPattern.TOWER, ChartPattern.WINDOW);
     private static final int MIN_PATTERN_NOTES = 15;
     private static final int WEAKEST_PATTERNS = 3;
     private static final int LOWEST_CUT_ASKED = 100;

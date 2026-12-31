@@ -62,8 +62,8 @@ final class CoachAdvice {
         if (mostly(notes, step -> step.previous() != null && step.previous().isPalmUp())) {
             return "Go straight from the palm up into these, all in one motion.";
         }
-        return mostly(notes, step -> step.previous() != null && step.previous().isSideways())
-                ? "You're coming from a sideways note on most of these, so hit them sideways too."
+        return mostly(notes, step -> step.previous() != null && step.previous().isHorizontal())
+                ? "You're coming from a horizontal on most of these, so hit them horizontally too."
                 : CoachTips.of(ChartPattern.PALM_DOWN);
     }
 

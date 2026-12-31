@@ -65,12 +65,12 @@ class MissionRerollServiceTest {
     }
 
     @Test
-    void theNewMissionIsAnotherTypeWithTheSameBandAndItem() {
+    void theNewMissionKeepsTheBandAndTheItem() {
         UserMission old = open(MissionPool.daily, MissionBand.hard);
         old.setItemReward(crate);
-        when(builder.pickAndBuild(any(), eq(List.of(xpGoal, newScores)), eq(Set.of())))
+        when(builder.pickAndBuild(any(), eq(List.of(snipe, xpGoal, newScores)), eq(Set.of())))
                 .thenReturn(built(xpGoal, MissionBand.easy));
-        when(builder.pickAndBuild(any(), eq(List.of(newScores)), eq(Set.of())))
+        when(builder.pickAndBuild(any(), eq(List.of(snipe, newScores)), eq(Set.of())))
                 .thenReturn(built(newScores, MissionBand.hard));
 
         MissionResponse rerolled = service.reroll(USER_ID, old.getId());
@@ -82,13 +82,17 @@ class MissionRerollServiceTest {
     }
 
     @Test
-    void aWeeklyKeepsItsCategoryAndNeverGainsAnItem() {
+    void aWeeklyCanLandInAnotherCategoryAndNeverGainsAnItem() {
         UserMission old = open(MissionPool.weekly, MissionBand.extreme);
-        old.setCategory(Category.builder().id(UUID.randomUUID()).code("tech_acc").build());
+        Category trueAcc = Category.builder().id(UUID.randomUUID()).code("true_acc").build();
+        Category techAcc = Category.builder().id(UUID.randomUUID()).code("tech_acc").build();
+        old.setCategory(trueAcc);
+        when(assignment.contextFor(USER_ID))
+                .thenReturn(new MissionAssignmentContext(USER_ID, List.of(trueAcc, techAcc), Map.of(), Map.of()));
         UserMission replacement = built(newScores, MissionBand.extreme);
-        replacement.setCategory(old.getCategory());
+        replacement.setCategory(techAcc);
         replacement.setItemReward(crate);
-        when(builder.pickAndBuildForCategory(any(), eq(List.of(xpGoal, newScores)), eq(old.getCategory()), any()))
+        when(builder.pickAndBuildForCategory(any(), any(), eq(techAcc), any()))
                 .thenReturn(replacement);
 
         MissionResponse rerolled = service.reroll(USER_ID, old.getId());

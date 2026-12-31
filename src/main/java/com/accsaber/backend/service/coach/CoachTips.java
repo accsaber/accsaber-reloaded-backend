@@ -26,13 +26,13 @@ final class CoachTips {
                         + "easier than they look.";
             case PALM_UP ->
                 "Rotate your wrist more and bring your arm towards the opposite side of your face. If you prefer "
-                        + "hitting them sideways, angle cheese them instead.";
-            case PALM_DOWN -> "Hit them sideways. If the note before was a palm up, you can go straight out of it.";
+                        + "hitting them horizontally, angle cheese them instead.";
+            case PALM_DOWN -> "Hit them horizontally. If the note before was a palm up, you can go straight out of it.";
             case WRISTROLL, ROLL_90 ->
-                "Rotate your wrist more, or cheese the angle a bit better if you prefer hitting them sideways.";
+                "Rotate your wrist more, or cheese the angle a bit better if you prefer hitting them horizontally.";
             case ROLL_135 -> "You get plenty of time to reposition here. Reset to the center, then hit the next note.";
             case DIAGONAL -> "Hit them as straight from the center as possible.";
-            case SIDEWAYS -> "Angle cheese them! Go straight from the center of your body to the note.";
+            case HORIZONTAL -> "Angle cheese them! Go straight from the center of your body to the note.";
             case BOTTOM_ROW_UPCUT ->
                 "Lower your body a bit, it helps you pick up more swing before the note. The more centered your "
                         + "swings, the better.";

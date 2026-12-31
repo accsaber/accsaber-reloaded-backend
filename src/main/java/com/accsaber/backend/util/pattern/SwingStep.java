@@ -33,7 +33,7 @@ public record SwingStep(ChartSwing swing, ChartSwing previous, ChartSwing before
     }
 
     private static boolean isFlat(ChartSwing swing) {
-        return swing.isSideways() && swing.roll() == 90;
+        return swing.isHorizontal() && swing.roll() == 90;
     }
 
     boolean isReset() {

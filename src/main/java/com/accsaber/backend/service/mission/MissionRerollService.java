@@ -2,12 +2,14 @@ package com.accsaber.backend.service.mission;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
+import java.util.function.Function;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.accsaber.backend.exception.ConflictException;
 import com.accsaber.backend.exception.ResourceNotFoundException;
 import com.accsaber.backend.model.dto.response.mission.MissionResponse;
+import com.accsaber.backend.model.entity.Category;
 import com.accsaber.backend.model.entity.mission.MissionPool;
 import com.accsaber.backend.model.entity.mission.MissionStatus;
 import com.accsaber.backend.model.entity.mission.MissionTemplate;
@@ -71,22 +74,33 @@ public class MissionRerollService {
         MissionPoolCache cache = assignmentService.loadPoolCache();
         MissionDraw draw = new MissionDraw(assignmentService.contextFor(mission.getUser().getId()),
                 mission.getExpiresAt(), mission.getPool(), new Random(), cache, mission.getBand());
-        boolean daily = mission.getPool() == MissionPool.daily;
-        List<MissionTemplate> templates = (daily ? cache.daily() : cache.weekly()).stream()
-                .filter(t -> t.getType() != mission.getTemplate().getType())
-                .collect(Collectors.toCollection(ArrayList::new));
-        while (!templates.isEmpty()) {
-            UserMission built = daily
-                    ? builderService.pickAndBuild(draw, templates, Set.of())
-                    : builderService.pickAndBuildForCategory(draw, templates, mission.getCategory(), null);
-            if (built == null) {
-                break;
-            }
-            if (built.getBand() == mission.getBand()) {
-                return built;
-            }
-            templates.remove(built.getTemplate());
+        UserMission built = mission.getPool() == MissionPool.daily
+                ? rollInBand(draw, cache.daily(), templates -> builderService.pickAndBuild(draw, templates, Set.of()))
+                : rollWeekly(draw);
+        if (built == null) {
+            throw new ConflictException("There's no other mission for you right now. You keep this one and your reroll");
         }
-        throw new ConflictException("There's no other mission for you right now. You keep this one and your reroll");
+        return built;
+    }
+
+    private UserMission rollWeekly(MissionDraw draw) {
+        List<Category> categories = new ArrayList<>(draw.ctx().activeCategories());
+        Collections.shuffle(categories, draw.rng());
+        return categories.stream()
+                .map(category -> rollInBand(draw, draw.cache().weekly(),
+                        templates -> builderService.pickAndBuildForCategory(draw, templates, category, null)))
+                .filter(Objects::nonNull)
+                .findFirst().orElse(null);
+    }
+
+    private static UserMission rollInBand(MissionDraw draw, List<MissionTemplate> pool,
+            Function<List<MissionTemplate>, UserMission> roll) {
+        List<MissionTemplate> templates = new ArrayList<>(pool);
+        UserMission built = roll.apply(templates);
+        while (built != null && built.getBand() != draw.forcedBand()) {
+            templates.remove(built.getTemplate());
+            built = templates.isEmpty() ? null : roll.apply(templates);
+        }
+        return built;
     }
 }

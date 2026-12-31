@@ -36,7 +36,7 @@ class ChartFlowTest {
     }
 
     @Test
-    void sidewaysIntoAStraightDownIsANormalNote() {
+    void horizontalIntoAStraightDownIsANormalNote() {
         List<SwingStep> hypnotize = ChartFlow.read(List.of(new TimedNote(42.19, LEFT, 2, 1, 3),
                 new TimedNote(42.19, LEFT, 3, 1, 3), new TimedNote(42.66, LEFT, 0, 1, 2),
                 new TimedNote(43.13, LEFT, 0, 0, 1), new TimedNote(43.36, LEFT, 1, 2, 0)));
@@ -53,6 +53,16 @@ class ChartFlowTest {
         assertThat(times(steps, ChartPattern.CROSSOVER)).containsExactly(2.0, 3.0, 4.0, 5.0);
         assertThat(times(steps, ChartPattern.INNER_CROSSOVER)).containsExactly(2.0, 5.0);
         assertThat(times(steps, ChartPattern.OUTER_CROSSOVER)).containsExactly(3.0, 4.0);
+    }
+
+    @Test
+    void stacksTowersAndWindowsNeverOverlap() {
+        List<SwingStep> steps = read(note(1, 2, 0, 1), note(1, 2, 1, 1), note(2, 2, 0, 0), note(2, 2, 1, 0),
+                note(2, 2, 2, 0), note(3, 2, 0, 1), note(3, 2, 2, 1));
+
+        assertThat(times(steps, ChartPattern.STACK)).containsExactly(1.0);
+        assertThat(times(steps, ChartPattern.TOWER)).containsExactly(2.0);
+        assertThat(times(steps, ChartPattern.WINDOW)).containsExactly(3.0);
     }
 
     private static TimedNote note(double time, int x, int y, int direction) {

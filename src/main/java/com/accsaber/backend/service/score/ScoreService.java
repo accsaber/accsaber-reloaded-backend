@@ -24,6 +24,7 @@ import com.accsaber.backend.model.entity.map.MapDifficultyStatus;
 import com.accsaber.backend.model.entity.score.Score;
 import com.accsaber.backend.model.entity.score.ScoreModifierLink;
 import com.accsaber.backend.model.entity.user.User;
+import com.accsaber.backend.model.event.ScoreImportedEvent;
 import com.accsaber.backend.model.event.ScorePausesKnownEvent;
 import com.accsaber.backend.model.event.ScoreSubmittedEvent;
 import com.accsaber.backend.repository.ModifierRepository;
@@ -298,6 +299,7 @@ public class ScoreService {
             scoreRepository.saveAndFlush(history);
             saveModifierLinks(history, modifiers);
             updateUserXp(user.getId(), xpGained);
+            publishImported(history, difficulty);
             return;
         }
 
@@ -318,6 +320,18 @@ public class ScoreService {
         saveModifierLinks(saved, modifiers);
 
         updateUserXp(user.getId(), xpGained);
+        publishImported(saved, difficulty);
+    }
+
+    private void publishImported(Score score, MapDifficulty difficulty) {
+        Instant playedAt = score.getTimeSet();
+        Instant rankedAt = difficulty.getRankedAt();
+        if (playedAt == null || rankedAt == null || playedAt.isBefore(rankedAt)) {
+            return;
+        }
+        int rank = scoreRepository.countActiveScoresRankedAbove(difficulty.getId(), score.getAp(), playedAt) + 1;
+        eventPublisher.publishEvent(new ScoreImportedEvent(
+                scoreQueryService.mapToResponse(score).toBuilder().rankWhenSet(rank).build()));
     }
 
     record RecalcResult(Long userId, UUID categoryId, UUID difficultyId) {

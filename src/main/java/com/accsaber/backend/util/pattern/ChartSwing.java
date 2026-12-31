@@ -88,7 +88,7 @@ public record ChartSwing(int hand, double time, List<Note> notes, boolean dot, i
         return direction >= UP_IN;
     }
 
-    public boolean isSideways() {
+    public boolean isHorizontal() {
         return direction == IN || direction == OUT;
     }
 
@@ -115,12 +115,23 @@ public record ChartSwing(int hand, double time, List<Note> notes, boolean dot, i
     }
 
     boolean isStack() {
-        return notes.size() > 1 && !isSlider()
-                && degreesBetween(line(), CUTS[direction]) < OFF_THE_ARROW;
+        return notes.size() == 2 && isInLine() && !hasGap();
+    }
+
+    boolean isTower() {
+        return notes.size() > 2 && isInLine();
     }
 
     boolean isWindow() {
-        return notes.size() == 2 && isStack() && Math.max(Math.abs(line()[0]), Math.abs(line()[1])) > 1;
+        return notes.size() == 2 && isInLine() && hasGap();
+    }
+
+    private boolean isInLine() {
+        return !isSlider() && degreesBetween(line(), CUTS[direction]) < OFF_THE_ARROW;
+    }
+
+    private boolean hasGap() {
+        return Math.max(Math.abs(line()[0]), Math.abs(line()[1])) > 1;
     }
 
     private double[] line() {

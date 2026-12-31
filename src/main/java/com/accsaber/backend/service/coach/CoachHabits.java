@@ -134,7 +134,7 @@ final class CoachHabits {
     private void highOrLow(int hand) {
         int[] notes = along(hand, CutSides.LEFT, CutSides.RIGHT);
         double bias = bias(notes);
-        addBias("HEIGHT", hand, notes, bias, bias < 0 ? "low on sideways notes" : "high on sideways notes",
+        addBias("HEIGHT", hand, notes, bias, bias < 0 ? "low on horizontals" : "high on horizontals",
                 (bias > 0 ? "Lower your swing a bit. " : "")
                         + "Swing directly from the center of your body to the note instead of circling.");
     }

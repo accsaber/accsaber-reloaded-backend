@@ -239,7 +239,7 @@ class CoachReportTest {
                 : hit(i, RIGHT, 2, i % 2 == 0 ? 0 : 1, i % 2 == 0 ? DOWN : UP, 14 + i % 2));
 
         assertThat(palmUps(notes, 130)).startsWith("You're already turning your palm up, nice!");
-        assertThat(palmUps(notes, -30)).startsWith("You're hitting these sideways.");
+        assertThat(palmUps(notes, -30)).startsWith("You're hitting these horizontally.");
     }
 
     @Test

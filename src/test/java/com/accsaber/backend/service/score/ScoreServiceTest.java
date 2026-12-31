@@ -45,6 +45,7 @@ import com.accsaber.backend.model.entity.map.MapDifficulty;
 import com.accsaber.backend.model.entity.map.MapDifficultyStatus;
 import com.accsaber.backend.model.entity.score.Score;
 import com.accsaber.backend.model.entity.user.User;
+import com.accsaber.backend.model.event.ScoreImportedEvent;
 import com.accsaber.backend.model.event.ScorePausesKnownEvent;
 import com.accsaber.backend.model.event.ScoreSubmittedEvent;
 import com.accsaber.backend.repository.ModifierRepository;
@@ -580,6 +581,46 @@ class ScoreServiceTest {
                         assertThatThrownBy(() -> scoreService.submit(buildRequest(950_000)))
                                         .isInstanceOf(ValidationException.class)
                                         .hasMessageContaining("Banned");
+                }
+        }
+
+        @Nested
+        class SubmitForBackfill {
+
+                private static final Instant RANKED_AT = Instant.parse("2026-12-01T00:00:00Z");
+
+                @BeforeEach
+                void setUp() {
+                        rankedDifficulty.setRankedAt(RANKED_AT);
+                        when(userRepository.findById(activeUser.getId())).thenReturn(Optional.of(activeUser));
+                        when(apCalculationService.calculateRawAP(anyDouble(), anyDouble(), any()))
+                                        .thenReturn(new APResult(500.0, 0.5));
+                        when(scoreRepository.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
+                }
+
+                private SubmitScoreRequest playedAt(Instant timeSet) {
+                        SubmitScoreRequest request = buildRequest(950_000);
+                        request.setTimeSet(timeSet);
+                        return request;
+                }
+
+                @Test
+                void aPlayFromAfterTheRankingIsAnnouncedWithTheRankItHasHere() {
+                        when(scoreRepository.countActiveScoresRankedAbove(rankedDifficulty.getId(), 500.0, RANKED_AT))
+                                        .thenReturn(237);
+
+                        scoreService.submitForBackfill(playedAt(RANKED_AT), rankedDifficulty, 10.0);
+
+                        ArgumentCaptor<ScoreImportedEvent> event = ArgumentCaptor.forClass(ScoreImportedEvent.class);
+                        verify(eventPublisher).publishEvent(event.capture());
+                        assertThat(event.getValue().score().getRankWhenSet()).isEqualTo(238);
+                }
+
+                @Test
+                void aPlayFromBeforeTheRankingStaysSilent() {
+                        scoreService.submitForBackfill(playedAt(RANKED_AT.minusSeconds(1)), rankedDifficulty, 10.0);
+
+                        verify(eventPublisher, never()).publishEvent(any(ScoreImportedEvent.class));
                 }
         }
 

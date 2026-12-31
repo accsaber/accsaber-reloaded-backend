@@ -50,6 +50,7 @@ import com.accsaber.backend.model.entity.score.Score;
 import com.accsaber.backend.model.entity.user.User;
 import com.accsaber.backend.model.entity.user.UserRelationType;
 import com.accsaber.backend.model.event.CampaignCompletedEvent;
+import com.accsaber.backend.model.event.ScoreImportedEvent;
 import com.accsaber.backend.model.event.ScorePausesKnownEvent;
 import com.accsaber.backend.model.event.SharedMissionCompletedEvent;
 import com.accsaber.backend.model.event.ScoreSubmittedEvent;
@@ -1154,6 +1155,27 @@ class MissionProgressServiceTest {
 
                         assertThat(noPause.getProgressCount()).isEqualTo(progress);
                         assertThat(playN.getProgressCount()).isZero();
+                }
+
+                @ParameterizedTest(name = "{0} played {1}s after it was assigned -> {2}")
+                @CsvSource({ "SNIPE_PLAYER_ON_MAP, 0, completed", "SNIPE_PLAYER_ON_MAP, -1, active",
+                                "AP_GAIN_OVERALL, 60, active" })
+                void anImportedScoreCountsForTheMissionsYouAlreadyHad(MissionType type, long seconds,
+                                MissionStatus expected) {
+                        Instant assignedAt = Instant.now().minusSeconds(3600);
+                        UserMission m = mission(type);
+                        m.setAssignedAt(assignedAt);
+                        m.setTargetMapDifficulty(MapDifficulty.builder().id(mapDifficultyId).build());
+                        m.setTargetScore(999_999);
+                        m.setTargetAp(1.0);
+                        givenMissions(m);
+                        lenient().when(statisticsRepository.findActiveApGainOverPrevious(USER_ID, OVERALL))
+                                        .thenReturn(Optional.of(5.0));
+
+                        service.onScoreImported(new ScoreImportedEvent(score(true).toBuilder()
+                                        .timeSet(assignedAt.plusSeconds(seconds)).build()));
+
+                        assertThat(m.getStatus()).isEqualTo(expected);
                 }
 
                 @ParameterizedTest(name = "active {0}, {2} -> {1} -> {3}")

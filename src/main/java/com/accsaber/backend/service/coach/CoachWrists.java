@@ -34,7 +34,7 @@ final class CoachWrists {
             return turned.getAsDouble() >= PALM_IS_UP
                     ? "You're already turning your palm up, nice! Now bring your arm towards the opposite side of your "
                             + "face and move your body to make room for it."
-                    : "You're hitting these sideways. Cheese the angle for now and slowly get used to turning your "
+                    : "You're hitting these horizontally. Cheese the angle for now and slowly get used to turning your "
                             + "palm up, like if you're receiving something.";
         }
         return turned.getAsDouble() >= HALF ? CoachTips.of(pattern)

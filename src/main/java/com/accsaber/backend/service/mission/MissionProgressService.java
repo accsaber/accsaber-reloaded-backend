@@ -1,6 +1,7 @@
 package com.accsaber.backend.service.mission;
 
 import java.time.Instant;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -33,6 +34,7 @@ import com.accsaber.backend.model.entity.mission.UserMission;
 import com.accsaber.backend.model.entity.user.User;
 import com.accsaber.backend.model.event.CampaignCompletedEvent;
 import com.accsaber.backend.model.event.MissionCompletedEvent;
+import com.accsaber.backend.model.event.ScoreImportedEvent;
 import com.accsaber.backend.model.event.ScorePausesKnownEvent;
 import com.accsaber.backend.model.event.ScoreSubmittedEvent;
 import com.accsaber.backend.model.event.SharedMissionCompletedEvent;
@@ -78,13 +80,27 @@ public class MissionProgressService {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void onScoreImported(ScoreImportedEvent event) {
+        ScoreResponse score = event.score();
+        userMissionRepository.findActiveByUserForUpdate(Long.valueOf(score.getUserId()),
+                EnumSet.allOf(MissionType.class));
+        evaluateAllForUser(score, mission -> mission.getTemplate().getType() != MissionType.AP_GAIN_OVERALL
+                && wasAssignedBy(mission, score.getTimeSet()));
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onScorePausesKnown(ScorePausesKnownEvent event) {
         Instant playedAt = event.score().getTimeSet();
         if (playedAt == null) {
             return;
         }
         evaluateAllForUser(event.score(), mission -> mission.getTemplate().getType() == MissionType.NO_PAUSE_N
-                && !playedAt.isBefore(mission.getAssignedAt()));
+                && wasAssignedBy(mission, playedAt));
+    }
+
+    private static boolean wasAssignedBy(UserMission mission, Instant playedAt) {
+        return !playedAt.isBefore(mission.getAssignedAt());
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)

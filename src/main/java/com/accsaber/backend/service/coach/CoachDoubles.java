@@ -35,7 +35,9 @@ final class CoachDoubles {
                 harder("outer lane note", ChartPattern.OUTER_LANE),
                 harder("wristroll", ChartPattern.WRISTROLL),
                 harder("palm up", ChartPattern.PALM_UP),
-                harder("stack", ChartPattern.STACK));
+                harder("stack", ChartPattern.STACK),
+                harder("tower", ChartPattern.TOWER),
+                harder("window", ChartPattern.WINDOW));
     }
 
     private Harder harder(String name, ChartPattern pattern) {
