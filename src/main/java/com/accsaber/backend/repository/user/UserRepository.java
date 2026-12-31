@@ -139,9 +139,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query("SELECT u.itemEssence FROM User u WHERE u.id = :id")
     java.util.Optional<Long> findItemEssenceById(@Param("id") Long id);
 
-    @Query("SELECT u.reservedEssence FROM User u WHERE u.id = :id")
-    java.util.Optional<Long> findReservedEssenceById(@Param("id") Long id);
-
     @Modifying
     @Transactional
     @Query("""

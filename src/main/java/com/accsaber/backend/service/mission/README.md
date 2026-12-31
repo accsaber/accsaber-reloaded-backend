@@ -48,7 +48,7 @@ Anything that's just a count (play n, scores n, no pause, latest batch, 115s, pl
 - "usually" is the median of your days with something on them, out of the last 30. Weeklies use weeks, out of the last 4. The current one is left out as it isn't over yet
 - everything is read from your own history: score rows for plays, PBs and XP, recorded plays for the rest
 - with less than 2 of those days you just get the template minimum
-- plays, 115s and playtime only count your usual up to half of `target_count_max`, so extreme tops out right at the max and the other bands stay under it. The weeklies stop at 8/12/20/30 plays in a category, that's like an hour and a half on extreme. We don't wanna overwhelm people, and someone doing 5 hours of tech a week could've been asked for 10
+- plays, 115s, playtime and the daily PBs only count your usual up to half of `target_count_max`, so extreme tops out right at the max and the other bands stay under it. The weeklies stop at 8/12/20/30 plays in a category, that's like an hour and a half on extreme. We don't wanna overwhelm people, and someone doing 5 hours of tech a week could've been asked for 10
 - `target_count_min` and `target_count_max` are just the limits. For 115s they count plays and for playtime they're minutes
 - "Everyone sets scores", the clan one, does this per member too, always on easy or medium
 
@@ -76,7 +76,7 @@ We went for about 75/55/35/15% of the people who played that day or week finishi
 ### On anything in the category
 
 - **PLAY_N_MAPS** - just a count, no map picked. Partial attempts count unless you set `requirePass`.
-- **SCORES_N** - n PBs.
+- **SCORES_N** - n PBs. The daily stops at 1/2/3/5, as the other dailies stop at 3/5/8/12 plays and you get around 6 PBs every 10 plays. It used to go up to 20, more PBs than the plays we ask for.
 - **BATCH_PLAY_N** - play maps from the latest batch. "Latest" is checked when you play, so it follows a new release, and whatever you did on the old batch stays. `requirePb` makes it PBs only, `requirePass` (the daily has it) makes it passes only.
 - **XP_IN_WINDOW** - the score XP of your usual day times the band multiplier (0.50 easy, 0.75 medium), never under 100. Every XP source counts, other missions too. It used to be your total XP / 365 and that only ever goes up, so people with every map done got goals way over what they can do in a day.
 - **STREAK_N_IN_CATEGORY** - n scores with a streak, 1 to 5 of them depending on how many PBs you usually get. Then it takes your nth longest streak of each of your last 12 weeks and asks for one you'd reach in 70/40/15/5% of those. Weeks with less than n scores count as 0. Under 3 active weeks it's one score, off your category streak times 0.7/1/1.3/1.6. Nothing under a 3 streak gets built, so under 600 AP you'll barely see this one.
@@ -209,6 +209,7 @@ Use `progressValue` / `targetValue`. The raw columns depend on the type (`progre
 ## 5. Where stuff lives
 
 - `MissionAssignmentService` - cron, rollout, login, the context
+- `MissionRerollService` - the 3 swaps a week
 - `MissionBuilderService` - template pick, bands, item rolls, building the row
 - `MissionTargets` - which class makes the target of each type
 - `MissionMapTargets` - acc, AP and PB on a map, and the most and least played maps

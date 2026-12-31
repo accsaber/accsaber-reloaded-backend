@@ -4,5 +4,6 @@ public enum MissionStatus {
     active,
     completed,
     expired,
-    voided
+    voided,
+    rerolled
 }

@@ -154,7 +154,7 @@ public class MissionAssignmentService {
         return userMissionRepository.countCurrentCycle(userId, pool, Instant.now()) > 0;
     }
 
-    private MissionPoolCache loadPoolCache() {
+    public MissionPoolCache loadPoolCache() {
         List<MissionTemplate> daily = templateRepository.findByPoolAndActiveTrue(MissionPool.daily);
         List<MissionTemplate> weekly = templateRepository.findByPoolAndActiveTrue(MissionPool.weekly);
         List<Item> poolable = itemRepository.findByMissionPoolableTrueAndActiveTrueAndDeprecatedFalse();

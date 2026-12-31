@@ -47,6 +47,14 @@ class MissionPaceTest {
         assertThat(pace.pbs(request(MissionPool.daily, band))).isEqualTo(count);
     }
 
+    @ParameterizedTest(name = "{0} -> {1} PBs")
+    @CsvSource({ "easy, 4", "medium, 6", "hard, 10", "extreme, 15" })
+    void aDayOfPbsStopsThereTooSoGrindersStillGetFourDifferentCounts(MissionBand band, int expected) {
+        givenPbs(MissionPool.daily, 40, 40);
+
+        assertThat(pace.dailyPbs(request(MissionPool.daily, band))).isEqualTo(expected);
+    }
+
     @Test
     void oneActiveWeekIsNoPaceSoTheTemplateMinimumIsUsed() {
         givenPbs(MissionPool.weekly, 0, 9);

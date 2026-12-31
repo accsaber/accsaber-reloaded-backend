@@ -1,5 +1,7 @@
 package com.accsaber.backend.model.dto.response.item;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import lombok.Builder;
 import lombok.Getter;
 
@@ -8,5 +10,7 @@ import lombok.Getter;
 public class EssenceBalanceResponse {
 
     private long balance;
-    private long reserved;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Long reserved;
 }

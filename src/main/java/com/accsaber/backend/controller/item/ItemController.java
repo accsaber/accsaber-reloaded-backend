@@ -248,12 +248,12 @@ public class ItemController {
         return ResponseEntity.ok(redeemCodeService.redeem(me, request.code()));
     }
 
-    @Operation(summary = "Your essence", description = "You get essence from disintegrating items and "
-            + "spend it on the market.")
-    @GetMapping("/users/me/essence")
+    @Operation(summary = "A player's essence", description = "You get essence from disintegrating items and "
+            + "spend it on the market. reserved only shows on your own.")
+    @GetMapping("/users/{userId}/essence")
     public ResponseEntity<EssenceBalanceResponse> getEssenceBalance(
+            @PathVariable Long userId,
             @AuthenticationPrincipal PlayerUserDetails principal) {
-        Long me = PlayerUserDetails.require(principal).getUserId();
-        return ResponseEntity.ok(itemDisintegrationService.getEssence(me));
+        return ResponseEntity.ok(itemDisintegrationService.getEssence(userId, PlayerUserDetails.idOrNull(principal)));
     }
 }

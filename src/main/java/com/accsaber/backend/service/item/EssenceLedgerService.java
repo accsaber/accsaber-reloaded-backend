@@ -28,11 +28,6 @@ public class EssenceLedgerService {
         return userRepository.findItemEssenceById(resolvedUserId).orElse(0L);
     }
 
-    @Transactional(readOnly = true)
-    public long reserved(Long resolvedUserId) {
-        return userRepository.findReservedEssenceById(resolvedUserId).orElse(0L);
-    }
-
     public void credit(Long resolvedUserId, long amount, EssenceReason reason, UUID refId) {
         creditAll(resolvedUserId, reason, Map.of(refId, amount));
     }

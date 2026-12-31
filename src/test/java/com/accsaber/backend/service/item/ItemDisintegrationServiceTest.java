@@ -66,6 +66,19 @@ class ItemDisintegrationServiceTest {
     private ItemDisintegrationService itemDisintegrationService;
 
     @Test
+    void reservedEssenceOnlyShowsToItsOwner() {
+        User owner = User.builder().id(USER_ID).name("player").itemEssence(80L).reservedEssence(20L).build();
+        when(duplicateUserService.resolvePrimaryUserId(USER_ID)).thenReturn(USER_ID);
+        when(userRepository.requireActive(USER_ID)).thenReturn(owner);
+
+        assertThat(itemDisintegrationService.getEssence(USER_ID, USER_ID).getReserved()).isEqualTo(20L);
+        assertThat(itemDisintegrationService.getEssence(USER_ID, 8L)).satisfies(essence -> {
+            assertThat(essence.getBalance()).isEqualTo(80L);
+            assertThat(essence.getReserved()).isNull();
+        });
+    }
+
+    @Test
     void disintegrateWholeLinkAddsEssenceAndDeletesLink() {
         UserItemLink link = link(LINK_ID, item("material", 50L, false), 1L);
         stubOwnedLinks(link);

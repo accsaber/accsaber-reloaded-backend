@@ -24,6 +24,7 @@ import com.accsaber.backend.model.entity.item.Item;
 import com.accsaber.backend.model.entity.item.TradeStatus;
 import com.accsaber.backend.model.entity.item.UserItemDisintegration;
 import com.accsaber.backend.model.entity.item.UserItemLink;
+import com.accsaber.backend.model.entity.user.User;
 import com.accsaber.backend.model.event.InventoryChangedEvent;
 import com.accsaber.backend.repository.item.UserItemDisintegrationRepository;
 import com.accsaber.backend.repository.item.UserItemLinkRepository;
@@ -47,11 +48,11 @@ public class ItemDisintegrationService {
     private final ItemEquipService itemEquipService;
     private final ApplicationEventPublisher eventPublisher;
 
-    public EssenceBalanceResponse getEssence(Long userId) {
-        Long resolved = duplicateUserService.resolvePrimaryUserId(userId);
+    public EssenceBalanceResponse getEssence(Long userId, Long viewerId) {
+        User user = userRepository.requireActive(duplicateUserService.resolvePrimaryUserId(userId));
         return EssenceBalanceResponse.builder()
-                .balance(essenceLedgerService.balance(resolved))
-                .reserved(essenceLedgerService.reserved(resolved))
+                .balance(user.getItemEssence())
+                .reserved(user.getId().equals(viewerId) ? user.getReservedEssence() : null)
                 .build();
     }
 

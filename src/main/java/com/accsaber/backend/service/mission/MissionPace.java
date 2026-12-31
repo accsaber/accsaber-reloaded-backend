@@ -50,6 +50,10 @@ public class MissionPace {
         return paced(request, usualPbs(request));
     }
 
+    int dailyPbs(MissionRequest request) {
+        return pacedUpToMax(request, usualPbs(request));
+    }
+
     double usualPbs(MissionRequest request) {
         return usual(scoreCycles(request), ScoreCycle::getPbs);
     }

@@ -63,7 +63,8 @@ class MissionTargets {
     }
 
     private MissionTarget scoresTarget(MissionRequest request) {
-        return countTarget(request, pace.pbs(request));
+        return countTarget(request,
+                request.draw().pool() == MissionPool.daily ? pace.dailyPbs(request) : pace.pbs(request));
     }
 
     private MissionTarget xpTarget(MissionRequest request) {

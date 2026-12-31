@@ -68,7 +68,8 @@ public class MissionStatisticsService {
                 + " COUNT(DISTINCT m.user_id) AS players,"
                 + " COUNT(DISTINCT m.user_id) FILTER (WHERE m.status = 'completed') AS players_completed,"
                 + " COALESCE(SUM(m.xp_reward) FILTER (WHERE m.status = 'completed'), 0) AS xp_paid,"
-                + " BOOL_OR(t.repeatable) AS repeatable"
+                + " BOOL_OR(t.repeatable) AS repeatable,"
+                + " COUNT(*) FILTER (WHERE m.status = 'rerolled') AS rerolled"
                 + " FROM user_missions m"
                 + " JOIN mission_templates t ON t.id = m.template_id"
                 + " LEFT JOIN categories c ON c.id = m.category_id"
@@ -99,6 +100,7 @@ public class MissionStatisticsService {
                     .assigned(assigned)
                     .completed(completed)
                     .expired(num(row[11]))
+                    .rerolled(num(row[22]))
                     .stillOpen(num(row[12]))
                     .completionRate(rate(completed, assigned))
                     .progressed(tracksProgress ? progressed : null)
@@ -131,7 +133,8 @@ public class MissionStatisticsService {
                 + " COUNT(DISTINCT m.user_id) AS players,"
                 + " COUNT(DISTINCT m.user_id) FILTER (WHERE m.status = 'completed') AS players_completed,"
                 + " COALESCE(SUM(m.xp_reward) FILTER (WHERE m.status = 'completed'), 0) AS xp_paid,"
-                + " BOOL_OR(t.repeatable) AS repeatable"
+                + " BOOL_OR(t.repeatable) AS repeatable,"
+                + " COUNT(*) FILTER (WHERE m.status = 'rerolled') AS rerolled"
                 + " FROM user_missions m"
                 + " JOIN mission_templates t ON t.id = m.template_id"
                 + " WHERE m.user_id IS NOT NULL AND m.template_id = :templateId";
@@ -151,6 +154,7 @@ public class MissionStatisticsService {
                     .assigned(assigned)
                     .completed(completed)
                     .expired(num(row[8]))
+                    .rerolled(num(row[17]))
                     .stillOpen(num(row[9]))
                     .completionRate(rate(completed, assigned))
                     .averageHoursToComplete(dbl(row[10]))

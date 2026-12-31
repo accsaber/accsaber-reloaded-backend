@@ -130,10 +130,11 @@ class StatisticsQueryIntegrationTest extends PostgresQueryTest {
         }
 
         @Test
-        @DisplayName("assigned equals completed plus expired plus still open")
+        @DisplayName("assigned equals completed plus expired plus rerolled plus still open")
         void assignedAddsUp() {
             persistMission(m -> m.status(MissionStatus.completed).completedAt(Instant.now()));
             persistMission(m -> m.status(MissionStatus.expired));
+            persistMission(m -> m.status(MissionStatus.rerolled));
             persistMission(m -> m.status(MissionStatus.active));
             entityManager.flush();
 
@@ -141,7 +142,10 @@ class StatisticsQueryIntegrationTest extends PostgresQueryTest {
                     .getCalibration(NO_FILTER, PageRequest.of(0, 20))
                     .getContent().get(0);
 
-            assertThat(row.getCompleted() + row.getExpired() + row.getStillOpen()).isEqualTo(row.getAssigned());
+            assertThat(row.getRerolled()).isEqualTo(1);
+            assertThat(missionStats.getByTier(playN.getId(), NO_FILTER).get(0).getRerolled()).isEqualTo(1);
+            assertThat(row.getCompleted() + row.getExpired() + row.getRerolled() + row.getStillOpen())
+                    .isEqualTo(row.getAssigned());
         }
     }
 

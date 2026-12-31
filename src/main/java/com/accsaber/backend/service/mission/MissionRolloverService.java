@@ -35,6 +35,11 @@ public class MissionRolloverService {
         };
     }
 
+    public Instant weekStart(Instant now) {
+        return dayOf(now).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+                .atTime(ROLLOVER).atZone(ZoneId.systemDefault()).toInstant();
+    }
+
     public long deterministicSeed(Long userId, LocalDate date, MissionPool pool) {
         long base = (long) date.getYear() * 1000 + date.getDayOfYear();
         return (userId ^ Long.rotateLeft(base, 17)) * 0x9E3779B97F4A7C15L

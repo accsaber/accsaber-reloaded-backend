@@ -438,6 +438,14 @@ public interface UserMissionRepository extends JpaRepository<UserMission, UUID> 
                         """)
         List<UUID> findReachedMissionIds();
 
+        @Query("""
+                        SELECT COUNT(m) FROM UserMission m
+                        WHERE m.user.id = :userId
+                          AND m.status = com.accsaber.backend.model.entity.mission.MissionStatus.rerolled
+                          AND m.assignedAt >= :since
+                        """)
+        long countRerolledSince(@Param("userId") Long userId, @Param("since") Instant since);
+
         long countByUser_IdAndTemplate_IdAndStatus(Long userId, UUID templateId, MissionStatus status);
 
         long countByTemplate_IdAndUserIsNullAndStatus(UUID templateId, MissionStatus status);

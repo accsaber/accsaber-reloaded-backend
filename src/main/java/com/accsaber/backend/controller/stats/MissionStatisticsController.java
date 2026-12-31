@@ -42,8 +42,8 @@ public class MissionStatisticsController {
     private final CategoryService categoryService;
 
     @Operation(summary = "Mission calibration table", description = "One row per template, band and skill tier. "
-            + "Missions voided by staff don't count. Filters take several values. skillMin and skillMax filter by "
-            + "the raw skill value. minAssigned hides rare combos.")
+            + "Missions voided by staff don't count, rerolled ones do. Filters take several values. "
+            + "skillMin and skillMax filter by the raw skill value. minAssigned hides rare combos.")
     @GetMapping("/calibration")
     public ResponseEntity<Page<MissionCalibrationResponse>> getCalibration(
             @RequestParam(required = false) List<MissionPool> pool,

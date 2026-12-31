@@ -28,6 +28,7 @@ public class MissionCalibrationResponse {
     private long assigned;
     private long completed;
     private long expired;
+    private long rerolled;
     private long stillOpen;
     private Double completionRate;
 
