@@ -165,6 +165,8 @@ public interface ClanWarHitRepository extends JpaRepository<ClanWarHit, UUID> {
         return findBreakXp(warId).stream().collect(Collectors.toMap(BreakXpView::getUserId, BreakXpView::getXp));
     }
 
+    boolean existsByAttackerScore_IdInOrVictimScore_IdIn(List<UUID> attackerScoreIds, List<UUID> victimScoreIds);
+
     List<ClanWarHit> findByWar_IdAndVictim_IdAndVictimCycle(UUID warId, Long victimId, int victimCycle);
 
     @Query(value = """

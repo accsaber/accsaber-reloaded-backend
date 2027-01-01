@@ -136,6 +136,19 @@ public interface UserItemLinkRepository extends JpaRepository<UserItemLink, UUID
         @Query("SELECT l FROM UserItemLink l WHERE l.id IN :ids ORDER BY l.id")
         List<UserItemLink> findAllByIdForUpdate(@Param("ids") Collection<UUID> ids);
 
+        @Lock(LockModeType.PESSIMISTIC_WRITE)
+        @Query("""
+                        SELECT l FROM UserItemLink l
+                        WHERE l.user.id = :userId AND l.source = :source AND l.sourceId IN :sourceIds
+                          AND l.item.stackable = false AND l.escrowed = false
+                          AND NOT EXISTS (SELECT 1 FROM UserItemTradeItem ti
+                                WHERE ti.userItemLink = l
+                                AND ti.trade.status = com.accsaber.backend.model.entity.item.TradeStatus.pending)
+                        ORDER BY l.id
+                        """)
+        List<UserItemLink> findRevocableForUpdate(@Param("userId") Long userId, @Param("source") ItemSource source,
+                        @Param("sourceIds") Collection<String> sourceIds);
+
         @Query("""
                         SELECT DISTINCT ci FROM UserItemLink l
                         JOIN UserItemCrateSource cs

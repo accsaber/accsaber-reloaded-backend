@@ -25,6 +25,7 @@ import com.accsaber.backend.service.media.CdnSyncService;
 import com.accsaber.backend.service.milestone.MilestoneEvaluationService;
 import com.accsaber.backend.service.milestone.MilestoneService;
 import com.accsaber.backend.service.score.CampaignScoreBackfillService;
+import com.accsaber.backend.service.score.ScoreCorrectionService;
 import com.accsaber.backend.service.score.ScoreImportService;
 import com.accsaber.backend.service.score.ScoreIngestionService;
 import com.accsaber.backend.service.score.ScoreRecalculationService;
@@ -42,6 +43,7 @@ public class AdminJobService {
     private final JobRegistry registry;
     private final ScoreRecalculationService scoreRecalculationService;
     private final XPReweightService xpReweightService;
+    private final ScoreCorrectionService scoreCorrectionService;
     private final ScoreImportService scoreImportService;
     private final UserScoreBackfillService userScoreBackfillService;
     private final CampaignScoreBackfillService campaignScoreBackfillService;
@@ -113,6 +115,8 @@ public class AdminJobService {
             case RECALCULATE_XP_SCORES -> xpReweightService.reweightAllScores();
             case RECALCULATE_XP_TOTALS -> xpReweightService.recalculateTotalXpForAllUsers();
             case RECALCULATE_XP_USER -> xpReweightService.recalculateTotalXpForUser(request.getUserId());
+            case REMOVE_SCORE ->
+                scoreCorrectionService.removeScores(request.getUserId(), request.getDifficultyId());
 
             case BACKFILL_SCORES_ALL -> scoreImportService.backfillAllRankedDifficulties();
             case BACKFILL_SCORES_DIFFICULTY ->
@@ -152,13 +156,12 @@ public class AdminJobService {
     }
 
     private String describe(RunJobRequest request) {
+        String player = request.getUserId() != null ? " user " + request.getUserId() : "";
         if (request.getDifficultyId() != null) {
-            return "difficulty " + request.getDifficultyId();
+            return "difficulty " + request.getDifficultyId() + player;
         }
         if (request.getCampaignId() != null) {
-            return request.getUserId() != null
-                    ? "campaign " + request.getCampaignId() + " user " + request.getUserId()
-                    : "campaign " + request.getCampaignId();
+            return "campaign " + request.getCampaignId() + player;
         }
         if (request.getUserId() != null) {
             return "user " + request.getUserId();

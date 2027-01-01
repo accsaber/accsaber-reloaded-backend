@@ -107,6 +107,14 @@ public class MilestoneEvaluationService {
         return completeAll(userId, milestoneRepository.findActiveUncompletedForUser(userId), null);
     }
 
+    @Transactional(readOnly = true)
+    public List<Milestone> findUnmet(Long userId, List<Milestone> milestones) {
+        Map<UUID, Progress> results = evaluateAll(milestones, userId);
+        return milestones.stream()
+                .filter(m -> !isCompleted(m, results.getOrDefault(m.getId(), EMPTY_PROGRESS).value()))
+                .toList();
+    }
+
     private EvaluationResult completeAll(Long userId, List<Milestone> uncompleted, Score newScore) {
         if (uncompleted.isEmpty()) {
             return new EvaluationResult(List.of(), List.of());

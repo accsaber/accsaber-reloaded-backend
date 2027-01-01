@@ -24,6 +24,7 @@ import com.accsaber.backend.model.entity.mission.MissionSection;
 import com.accsaber.backend.model.entity.score.Play;
 import com.accsaber.backend.repository.map.MapDifficultyRepository;
 import com.accsaber.backend.repository.score.PlayRepository;
+import com.accsaber.backend.service.infra.ModifierCacheService;
 import com.accsaber.backend.service.map.NoteDifficultyService;
 import com.accsaber.backend.service.map.NoteLayoutService;
 import com.accsaber.backend.service.score.NoteLosses;
@@ -66,6 +67,7 @@ public class MissionPlayTargets {
     private final MapDifficultyRepository mapDifficultyRepository;
     private final NoteLayoutService noteLayoutService;
     private final NoteDifficultyService noteDifficultyService;
+    private final ModifierCacheService modifierCacheService;
     private final MissionPace pace;
 
     private record PbPlay(MapDifficulty difficulty, PlayNotes notes) {
@@ -295,7 +297,8 @@ public class MissionPlayTargets {
     }
 
     private PbPlay pickPb(MissionRequest request) {
-        List<Instant> pbs = playRepository.findPbPlayTimes(request.userId(), request.category().getId(),
+        List<Instant> pbs = playRepository.findNormalSpeedPbTimes(request.userId(), request.category().getId(),
+                modifierCacheService.getSpeedUpIds().toArray(UUID[]::new),
                 ScoreService.PLAY_MATCH_WINDOW.toSeconds(), PB_PLAYS);
         if (pbs.isEmpty())
             return MissionBuilderService.failBuild("no-recorded-pb");

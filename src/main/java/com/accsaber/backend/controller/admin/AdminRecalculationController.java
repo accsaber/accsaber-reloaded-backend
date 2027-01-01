@@ -10,7 +10,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.accsaber.backend.service.score.ScoreCorrectionService;
 import com.accsaber.backend.service.skill.SkillService;
 import com.accsaber.backend.service.stats.StatisticsService;
 
@@ -25,7 +24,6 @@ import lombok.RequiredArgsConstructor;
 @Tag(name = "Admin - Operations")
 public class AdminRecalculationController {
 
-    private final ScoreCorrectionService scoreCorrectionService;
     private final StatisticsService statisticsService;
     private final SkillService skillService;
 
@@ -36,15 +34,5 @@ public class AdminRecalculationController {
         statisticsService.recalculate(userId, categoryId);
         skillService.upsertSkill(userId, categoryId);
         return ResponseEntity.accepted().build();
-    }
-
-    @Operation(summary = "Remove a misattributed score",
-            description = "Deactivates the score, takes back the XP and recalculates rankings and stats.")
-    @PostMapping("/scores/remove")
-    public ResponseEntity<Void> removeScore(@RequestParam Long userId,
-            @RequestParam UUID mapDifficultyId,
-            @RequestParam(required = false) String reason) {
-        scoreCorrectionService.removeScore(userId, mapDifficultyId, reason);
-        return ResponseEntity.ok().build();
     }
 }

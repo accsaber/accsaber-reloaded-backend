@@ -424,6 +424,27 @@ public interface UserMissionRepository extends JpaRepository<UserMission, UUID> 
 
         @Query("""
                         SELECT m.id FROM UserMission m
+                        WHERE m.user.id = :userId
+                          AND m.pool IN (com.accsaber.backend.model.entity.mission.MissionPool.daily,
+                                         com.accsaber.backend.model.entity.mission.MissionPool.weekly)
+                          AND m.status = com.accsaber.backend.model.entity.mission.MissionStatus.completed
+                          AND EXISTS (SELECT 1 FROM Score s
+                                      WHERE s.id IN :scoreIds
+                                        AND (m.completedAt = s.timeSet
+                                             OR m.completedAt BETWEEN s.createdAt AND s.createdAt + 1 minute))
+                        """)
+        List<UUID> findIdsCompletedByScores(@Param("userId") Long userId, @Param("scoreIds") List<UUID> scoreIds);
+
+        @Modifying
+        @Query("""
+                        UPDATE UserMission m
+                        SET m.status = com.accsaber.backend.model.entity.mission.MissionStatus.voided
+                        WHERE m.id IN :ids
+                        """)
+        void voidAll(@Param("ids") List<UUID> ids);
+
+        @Query("""
+                        SELECT m.id FROM UserMission m
                         JOIN m.user u
                         WHERE m.pool IN (com.accsaber.backend.model.entity.mission.MissionPool.event,
                                          com.accsaber.backend.model.entity.mission.MissionPool.daily,

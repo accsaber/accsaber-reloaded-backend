@@ -295,7 +295,7 @@ class PlayQueryTest extends PostgresQueryTest {
     }
 
     @Test
-    void missionsReadCompletedRankedPlaysAndTheOnesThatAreAPb() {
+    void missionsReadCompletedRankedPlaysAndNormalSpeedPbs() {
         User player = User.builder().id(1L).name("player").country("ES").build();
         entityManager.persist(player);
         MapDifficulty ranked = difficulty("a", MapDifficultyStatus.RANKED);
@@ -304,7 +304,13 @@ class PlayQueryTest extends PostgresQueryTest {
         improved.setActive(false);
         entityManager.persist(improved);
         entityManager.persist(score(player, ranked, ENDED.minusSeconds(3)));
+        MapDifficulty spedUp = difficulty("c", MapDifficultyStatus.RANKED);
+        entityManager.persist(score(player, spedUp, ENDED.minusSeconds(7200)));
         entityManager.flush();
+        UUID fasterSong = UUID.randomUUID();
+        UUID superFast = UUID.randomUUID();
+        playRepository.record(play(spedUp.getId(), PlayEndType.completed).endedAt(ENDED.minusSeconds(7200))
+                .modifierIds(new UUID[] { superFast }).build());
         playRepository.record(play(ranked.getId(), PlayEndType.completed).cuts(new byte[] { 1 }).build());
         playRepository.record(play(ranked.getId(), PlayEndType.completed).endedAt(ENDED.minusSeconds(600))
                 .cuts(new byte[] { 2 }).build());
@@ -316,7 +322,10 @@ class PlayQueryTest extends PostgresQueryTest {
         assertThat(playRepository.findRecentCuts(1L, null, ENDED.minusSeconds(100), PageRequest.of(0, 5))).hasSize(1);
         assertThat(playRepository.findRecentCuts(1L, UUID.randomUUID(), ENDED.minusSeconds(3600),
                 PageRequest.of(0, 5))).isEmpty();
-        assertThat(playRepository.findPbPlayTimes(1L, null, WINDOW, PageRequest.of(0, 5))).containsExactly(ENDED);
+        assertThat(playRepository.findNormalSpeedPbTimes(1L, null, new UUID[] { fasterSong, superFast }, WINDOW,
+                PageRequest.of(0, 5))).containsExactly(ENDED);
+        assertThat(playRepository.findNormalSpeedPbTimes(1L, null, new UUID[0], WINDOW, PageRequest.of(0, 5)))
+                .containsExactly(ENDED, ENDED.minusSeconds(7200));
     }
 
     @Test

@@ -1,71 +1,48 @@
 package com.accsaber.backend.service.score;
 
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
-import com.accsaber.backend.exception.ResourceNotFoundException;
-import com.accsaber.backend.model.entity.score.Score;
-import com.accsaber.backend.repository.score.ScoreRepository;
-import com.accsaber.backend.repository.user.UserRepository;
+import com.accsaber.backend.model.entity.map.MapDifficulty;
+import com.accsaber.backend.repository.map.MapDifficultyRepository;
+import com.accsaber.backend.service.item.LevelUpAwardService;
 import com.accsaber.backend.service.map.MapDifficultyStatisticsService;
-import com.accsaber.backend.service.skill.SkillService;
-import com.accsaber.backend.service.stats.RankingService;
-import com.accsaber.backend.service.stats.StatisticsService;
+import com.accsaber.backend.service.milestone.MilestoneRevocationService;
+import com.accsaber.backend.service.score.ScoreRecalculationService.PlayerRecalc;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 
-@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ScoreCorrectionService {
 
-        private final ScoreRepository scoreRepository;
-        private final UserRepository userRepository;
-        private final MapDifficultyStatisticsService mapDifficultyStatisticsService;
-        private final StatisticsService statisticsService;
-        private final RankingService rankingService;
-        private final ScoreRankingService scoreRankingService;
-        private final SkillService skillService;
+    private final ScoreDeletionService scoreDeletionService;
+    private final MapDifficultyRepository mapDifficultyRepository;
+    private final ScoreRankingService scoreRankingService;
+    private final MapDifficultyStatisticsService mapDifficultyStatisticsService;
+    private final ScoreRecalculationService scoreRecalculationService;
+    private final MilestoneRevocationService milestoneRevocationService;
+    private final LevelUpAwardService levelUpAwardService;
 
-        @Transactional
-        public void removeScore(Long userId, UUID mapDifficultyId, String reason) {
-                List<UUID> scoreIds = scoreRepository.findIdsByUserAndDifficulty(userId, mapDifficultyId);
-                if (scoreIds.isEmpty()) {
-                        throw new ResourceNotFoundException(
-                                        "Scores for user " + userId + " on difficulty " + mapDifficultyId);
-                }
+    @Async("taskExecutor")
+    public CompletableFuture<Void> removeScores(Long userId, UUID mapDifficultyId) {
+        List<UUID> milestoneIds = scoreDeletionService.delete(userId, mapDifficultyId);
+        mapDifficultyRepository.findByIdAndActiveTrueWithCategory(mapDifficultyId)
+                .ifPresent(difficulty -> recalculate(userId, difficulty));
+        milestoneRevocationService.revokeUnmet(userId, milestoneIds);
+        levelUpAwardService.rebuildXpAfterLoss(userId);
+        return CompletableFuture.completedFuture(null);
+    }
 
-                Score activeScore = scoreRepository
-                                .findByUser_IdAndMapDifficulty_IdAndActiveTrue(userId, mapDifficultyId)
-                                .orElse(null);
-                UUID categoryId = activeScore != null
-                                ? activeScore.getMapDifficulty().getCategory().getId()
-                                : null;
-
-                scoreRepository.nullifySupersedesReferences(scoreIds);
-                scoreRepository.nullifyTopPlayReferences(scoreIds);
-                scoreRepository.nullifyMilestoneScoreReferences(scoreIds);
-                scoreRepository.deleteMergeScoreActions(scoreIds);
-                scoreRepository.hardDeleteByIds(scoreIds);
-                scoreRepository.flush();
-
-                log.info("Hard-deleted {} score(s) for user {} on difficulty {} - reason: {}",
-                                scoreIds.size(), userId, mapDifficultyId, reason);
-
-                userRepository.rebuildXpTotals(null);
-                scoreRankingService.reassignRanks(mapDifficultyId);
-
-                if (categoryId != null) {
-                        mapDifficultyStatisticsService.recalculate(
-                                        activeScore.getMapDifficulty(), userId);
-                        statisticsService.recalculate(userId, categoryId);
-                        final UUID finalCategoryId = categoryId;
-                        rankingService.updateRankingsAsync(categoryId,
-                                        () -> skillService.upsertSkill(userId, finalCategoryId));
-                }
-        }
+    private void recalculate(Long userId, MapDifficulty difficulty) {
+        scoreRankingService.reassignRanks(difficulty.getId());
+        mapDifficultyStatisticsService.recalculate(difficulty, userId);
+        scoreRecalculationService.recalculatePlayers(difficulty.getCategory(), Set.of(userId),
+                PlayerRecalc.SCORE_REMOVAL);
+    }
 }

@@ -9,6 +9,7 @@ import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -76,6 +77,17 @@ public interface UserMilestoneLinkRepository extends JpaRepository<UserMilestone
                         AND uml.milestone.id IN :milestoneIds
                         """)
         Set<UUID> findCompletedMilestoneIds(@Param("userId") Long userId,
+                        @Param("milestoneIds") List<UUID> milestoneIds);
+
+        @Query("""
+                        SELECT uml.milestone.id FROM UserMilestoneLink uml
+                        WHERE uml.completed = true AND uml.achievedWithScore.id IN :scoreIds
+                        """)
+        List<UUID> findMilestoneIdsAchievedWith(@Param("scoreIds") List<UUID> scoreIds);
+
+        @Modifying
+        @Query("DELETE FROM UserMilestoneLink uml WHERE uml.user.id = :userId AND uml.milestone.id IN :milestoneIds")
+        void deleteByUser_IdAndMilestone_IdIn(@Param("userId") Long userId,
                         @Param("milestoneIds") List<UUID> milestoneIds);
 
         @Query(value = """

@@ -150,9 +150,10 @@ public interface PlayRepository extends JpaRepository<Play, Play.Key> {
     List<PlayCycle> findCycles(@Param("userIds") Collection<Long> userIds, @Param("categoryId") UUID categoryId,
             @Param("since") Instant since, @Param("until") Instant until, @Param("cycleSeconds") long cycleSeconds);
 
-    @Query("SELECT p.endedAt" + COMPLETED_RANKED + " AND " + IS_PB + " ORDER BY p.endedAt DESC")
-    List<Instant> findPbPlayTimes(@Param("userId") Long userId, @Param("categoryId") UUID categoryId,
-            @Param("window") long window, Pageable pageable);
+    @Query("SELECT p.endedAt" + COMPLETED_RANKED + " AND NOT array_intersects(p.modifierIds, :speedUpIds) AND " + IS_PB
+            + " ORDER BY p.endedAt DESC")
+    List<Instant> findNormalSpeedPbTimes(@Param("userId") Long userId, @Param("categoryId") UUID categoryId,
+            @Param("speedUpIds") UUID[] speedUpIds, @Param("window") long window, Pageable pageable);
 
     @Query(value = """
             SELECT DISTINCT ON (p.user_id) p.cuts

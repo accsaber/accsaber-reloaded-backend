@@ -47,6 +47,10 @@ public class ModifierCacheService {
         return containsAny(modifierIds, snapshot().noFailIds());
     }
 
+    public Set<UUID> getSpeedUpIds() {
+        return snapshot().speedUpIds();
+    }
+
     public boolean containsSpeedUp(Collection<UUID> modifierIds) {
         return containsAny(modifierIds, snapshot().speedUpIds());
     }

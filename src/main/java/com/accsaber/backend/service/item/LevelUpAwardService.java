@@ -1,5 +1,7 @@
 package com.accsaber.backend.service.item;
 
+import java.util.List;
+import java.util.stream.IntStream;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -70,6 +72,20 @@ public class LevelUpAwardService {
             return;
         userRepository.addClanXp(userId, delta);
         addXp(userId, delta);
+    }
+
+    @Transactional
+    public void rebuildXpAfterLoss(Long userId) {
+        int oldLevel = currentLevel(userId);
+        userRepository.rebuildXpTotals(userId);
+        List<String> lostLevels = IntStream.rangeClosed(currentLevel(userId) + 1, oldLevel)
+                .mapToObj(String::valueOf)
+                .toList();
+        itemAwardService.revokeGrants(userId, ItemSource.level, lostLevels);
+    }
+
+    private int currentLevel(Long userId) {
+        return levelService.calculateLevel(userRepository.findTotalXpById(userId).orElse(0.0)).getLevel();
     }
 
     private void processLevelUps(Long userId, Double oldXp, Double xpDelta) {

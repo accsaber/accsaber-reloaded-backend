@@ -14,6 +14,16 @@ public interface UserMilestoneSetBonusRepository extends JpaRepository<UserMiles
     boolean existsByUser_IdAndMilestoneSet_Id(Long userId, UUID milestoneSetId);
 
     @Query("""
+            SELECT b FROM UserMilestoneSetBonus b
+            WHERE b.user.id = :userId
+              AND EXISTS (SELECT 1 FROM UserMilestoneLink l
+                          WHERE l.user.id = :userId AND l.milestone.id IN :milestoneIds
+                            AND l.milestone.milestoneSet = b.milestoneSet AND l.completedAt <= b.claimedAt)
+            """)
+    List<UserMilestoneSetBonus> findClaimedWith(@Param("userId") Long userId,
+            @Param("milestoneIds") List<UUID> milestoneIds);
+
+    @Query("""
             SELECT COALESCE(SUM(umsb.milestoneSet.setBonusXp), 0) FROM UserMilestoneSetBonus umsb
             WHERE umsb.user.id = :userId
             """)

@@ -27,6 +27,8 @@ public interface UserCampaignScoreRepository extends JpaRepository<UserCampaignS
         List<UserCampaignScore> findWithScoreByUser_IdAndCampaign_IdInAndActiveTrue(Long userId,
                         Collection<UUID> campaignIds);
 
+        boolean existsByScore_IdIn(List<UUID> scoreIds);
+
         @Query("""
                         SELECT ucs FROM UserCampaignScore ucs
                         WHERE ucs.campaign.id = :campaignId AND ucs.active = true AND ucs.rewardsPaid = false

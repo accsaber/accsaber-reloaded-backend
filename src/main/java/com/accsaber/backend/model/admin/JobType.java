@@ -39,6 +39,14 @@ public enum JobType {
             "The same rebuild as above, for a single player. Reach for this after a merge or an unmerge.",
             JobField.required("userId", JobFieldKind.USER, "Player", RunJobRequest::getUserId)),
 
+    REMOVE_SCORE(JobGroup.RECALCULATION, "Remove score from user",
+            "Deletes every score a player has on one map difficulty, for a play that isn't theirs. It also takes back"
+                    + " the XP, the milestones and dailies or weeklies that play completed, and their items if the"
+                    + " player still has them. It stops if the score counted in a clan war hit or a campaign node.",
+            JobField.required("userId", JobFieldKind.USER, "Player", RunJobRequest::getUserId),
+            JobField.required("difficultyId", JobFieldKind.MAP_DIFFICULTY, "Map difficulty",
+                    RunJobRequest::getDifficultyId)),
+
     BACKFILL_SCORES_ALL(JobGroup.SCORE_BACKFILL, "Backfill every ranked difficulty",
             "Pulls scores from BeatLeader and ScoreSaber for the whole ranked pool. This takes hours."),
 

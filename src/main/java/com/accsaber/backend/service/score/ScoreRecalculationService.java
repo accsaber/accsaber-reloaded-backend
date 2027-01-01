@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 
 import com.accsaber.backend.model.dto.APResult;
 import com.accsaber.backend.model.entity.Curve;
+import com.accsaber.backend.model.entity.Category;
 import com.accsaber.backend.model.entity.map.MapDifficulty;
 import com.accsaber.backend.model.entity.map.MapDifficultyStatus;
 import com.accsaber.backend.model.entity.score.Score;
@@ -80,7 +81,6 @@ public class ScoreRecalculationService {
             return CompletableFuture.completedFuture(null);
         }
 
-        UUID categoryId = difficulty.getCategory().getId();
         scoreRankingService.reassignRanks(difficulty.getId());
         mapDifficultyStatisticsService.recalculate(difficulty, null);
         try {
@@ -88,8 +88,7 @@ public class ScoreRecalculationService {
         } catch (Exception e) {
             log.error("XP reweight failed for difficulty {}: {}", difficulty.getId(), e.getMessage());
         }
-        recalculatePlayers(Map.of(categoryId, affected),
-                difficulty.getCategory().isCountForOverall() ? Set.of(categoryId) : Set.of(), PlayerRecalc.AP_CHANGE);
+        recalculatePlayers(difficulty.getCategory(), affected, PlayerRecalc.AP_CHANGE);
         log.info("Recalculation complete for difficulty {} ({} users affected)", difficulty.getId(), affected.size());
         return CompletableFuture.completedFuture(null);
     }
@@ -299,6 +298,7 @@ public class ScoreRecalculationService {
     public enum PlayerRecalc {
         AP_CHANGE(true, true, true),
         SCORE_IMPORT(false, false, true),
+        SCORE_REMOVAL(true, false, false),
         MERGE(false, false, false);
 
         private final boolean sweepEngagedSkills;
@@ -310,6 +310,11 @@ public class ScoreRecalculationService {
             this.rebuildAllXp = rebuildAllXp;
             this.evaluateMilestones = evaluateMilestones;
         }
+    }
+
+    public void recalculatePlayers(Category category, Set<Long> users, PlayerRecalc scope) {
+        recalculatePlayers(Map.of(category.getId(), users),
+                category.isCountForOverall() ? Set.of(category.getId()) : Set.of(), scope);
     }
 
     public void recalculatePlayers(Map<UUID, Set<Long>> usersByCategory, Set<UUID> overallCategoryIds,

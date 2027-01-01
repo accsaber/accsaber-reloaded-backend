@@ -19,7 +19,8 @@ public class RunJobRequest {
         @NotNull
         private JobType type;
 
-        @Schema(description = "Required by RECALCULATE_AP_DIFFICULTY and BACKFILL_SCORES_DIFFICULTY.")
+        @Schema(description = "Required by RECALCULATE_AP_DIFFICULTY, BACKFILL_SCORES_DIFFICULTY and"
+                        + " REMOVE_SCORE.")
         private UUID difficultyId;
 
         @Schema(description = "Required by RECALCULATE_AP_DIFFICULTIES and BACKFILL_SCORES_DIFFICULTIES.")
@@ -35,7 +36,8 @@ public class RunJobRequest {
                         + " and by RESETTLE_CAMPAIGN.")
         private UUID campaignId;
 
-        @Schema(description = "Required by BACKFILL_SCORES_USER, BACKFILL_MILESTONES_USER and RECALCULATE_XP_USER."
+        @Schema(description = "Required by BACKFILL_SCORES_USER, BACKFILL_MILESTONES_USER, RECALCULATE_XP_USER"
+                        + " and REMOVE_SCORE."
                         + " Optional for BACKFILL_CAMPAIGN_LEGACY and RESETTLE_CAMPAIGN"
                         + " - leave it off to sweep every participant.")
         private Long userId;

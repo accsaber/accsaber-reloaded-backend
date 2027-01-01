@@ -213,6 +213,10 @@ public interface ClanWarRepository extends JpaRepository<ClanWar, UUID> {
             """, nativeQuery = true)
     int markScored(@Param("warId") UUID warId, @Param("scoreId") UUID scoreId);
 
+    @Modifying
+    @Query(value = "DELETE FROM clan_war_scored_plays WHERE score_id IN (:scoreIds)", nativeQuery = true)
+    void forgetScored(@Param("scoreIds") List<UUID> scoreIds);
+
     interface UnscoredPlayView {
         UUID getWarId();
 

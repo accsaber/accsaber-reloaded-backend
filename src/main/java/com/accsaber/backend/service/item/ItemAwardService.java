@@ -58,11 +58,22 @@ public class ItemAwardService {
     public void revokeAward(UUID linkId) {
         UserItemLink link = userItemLinkRepository.findById(linkId)
                 .orElseThrow(() -> new ResourceNotFoundException("UserItemLink", linkId));
-        Long ownerId = link.getUser().getId();
-        String typeKey = link.getItem().getType().getKey();
-        userItemLinkRepository.delete(link);
+        revoke(link.getUser().getId(), List.of(link));
+    }
+
+    @Transactional
+    public void revokeGrants(Long userId, ItemSource source, Collection<String> sourceIds) {
+        revoke(userId, userItemLinkRepository.findRevocableForUpdate(userId, source, sourceIds));
+    }
+
+    private void revoke(Long ownerId, List<UserItemLink> links) {
+        Set<UUID> equipped = itemEquipService.equippedLinkIds(ownerId);
+        userItemLinkRepository.deleteAll(links);
         userItemLinkRepository.flush();
-        itemEquipService.clearEquippedIfLinkGone(ownerId, linkId, typeKey);
+        links.stream()
+                .filter(link -> equipped.contains(link.getId()))
+                .forEach(link -> itemEquipService.clearEquippedIfLinkGone(ownerId, link.getId(),
+                        link.getItem().getType().getKey()));
     }
 
     @Transactional

@@ -35,6 +35,7 @@ import com.accsaber.backend.model.entity.score.Play;
 import com.accsaber.backend.model.entity.score.PlayEndType;
 import com.accsaber.backend.repository.map.MapDifficultyRepository;
 import com.accsaber.backend.repository.score.PlayRepository;
+import com.accsaber.backend.service.infra.ModifierCacheService;
 import com.accsaber.backend.service.map.NoteDifficultyService;
 import com.accsaber.backend.service.map.NoteLayoutService;
 import com.accsaber.backend.util.pattern.ChartPattern;
@@ -45,9 +46,10 @@ class MissionPlayTargetsTest {
     private final MapDifficultyRepository difficultyRepository = mock(MapDifficultyRepository.class);
     private final NoteLayoutService noteLayoutService = mock(NoteLayoutService.class);
     private final NoteDifficultyService noteDifficultyService = mock(NoteDifficultyService.class);
+    private final ModifierCacheService modifierCacheService = mock(ModifierCacheService.class);
     private final MissionPace pace = mock(MissionPace.class);
     private final MissionPlayTargets targets = new MissionPlayTargets(playRepository, difficultyRepository,
-            noteLayoutService, noteDifficultyService, pace);
+            noteLayoutService, noteDifficultyService, modifierCacheService, pace);
     private final Category category = Category.builder().id(UUID.randomUUID()).build();
     private final MapDifficulty difficulty = RecordedPlays.difficulty();
 
@@ -158,7 +160,7 @@ class MissionPlayTargetsTest {
 
     @Test
     void playersWithoutARecordedPbGetAnotherMission() {
-        when(playRepository.findPbPlayTimes(any(), any(), anyLong(), any())).thenReturn(List.of());
+        when(playRepository.findNormalSpeedPbTimes(any(), any(), any(), anyLong(), any())).thenReturn(List.of());
 
         assertThat(targets.halfPb(request(MissionBand.easy, null))).isNull();
     }
@@ -169,7 +171,7 @@ class MissionPlayTargetsTest {
 
     private void givenPb(IntUnaryOperator points) {
         Play play = RecordedPlays.play(difficulty, PlayEndType.completed, points).build();
-        when(playRepository.findPbPlayTimes(eq(42L), eq(category.getId()), anyLong(), any()))
+        when(playRepository.findNormalSpeedPbTimes(eq(42L), eq(category.getId()), any(), anyLong(), any()))
                 .thenReturn(List.of(play.getEndedAt()));
         when(playRepository.findById(new Play.Key(42L, play.getEndedAt()))).thenReturn(Optional.of(play));
         when(difficultyRepository.findById(difficulty.getId())).thenReturn(Optional.of(difficulty));
